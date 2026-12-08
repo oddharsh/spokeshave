@@ -39,14 +39,12 @@
 // `assertClassIntegrity` runs the census again on the result to prove the
 // rename moved every position and nothing else.
 import { transformSync as stripTypes } from "amaro";
-import { dirname, join, basename } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join, basename } from "node:path";
+import * as yukuAst from "./yuku-ast.ts";
 
-const lib = join(dirname(fileURLToPath(import.meta.resolve("terser"))), "lib");
-const { parse } = await import(pathToFileURL(join(lib, "parse.js")).href);
-// `any` here is terser's internal AST and scope objects, which ship no types.
-const A: any = await import(pathToFileURL(join(lib, "ast.js")).href);
-await import(pathToFileURL(join(lib, "scope.js")).href);
+const { parse } = yukuAst;
+// `any`: yuku-ast.ts presents yuku's tree in terser's untyped AST shapes.
+const A: any = yukuAst;
 
 /** One class position: `name` sits at `[start, start + name.length)` of `file`. */
 export type ClassPosition = { file: string; start: number; name: string };
