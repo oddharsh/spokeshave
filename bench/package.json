@@ -17,7 +17,7 @@
     "eslint-scope": "9.1.2",
     "meriyah": "7.4.4",
     "oxc-parser": "0.162.0",
-    "terser": "5.51.2",
+    "terser": "5.51.3",
     "yuku": "0.30.0"
   },
   "devDependencies": {
