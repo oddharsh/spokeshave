@@ -11,7 +11,7 @@ this file included.
 - One crate per language and layer: `shave_<lang>_<layer>` (`shave_css_minifier`,
   `shave_ecma_dialect`). `shave` is the driver; `shave_diagnostics` is the error type.
 - Every minifier crate exposes `pub fn minify(source: &str, options: &Options)
-  -> Result<String, Vec<Diagnostic>>`. `Options` gains fields with defaults.
+-> Result<String, Vec<Diagnostic>>`. `Options` gains fields with defaults.
 - Each crate has a README (purpose, what it does, what it refuses, the unsafe
   assumptions it makes, how to test), `examples/`, and `tests/fixtures/<case>/`
   with `input.*`, a hand-maintained `output.*`, and optional `options.json`.

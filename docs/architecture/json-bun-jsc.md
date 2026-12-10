@@ -26,9 +26,9 @@ B). The bench reads each file into a JS string once, outside the timer
 decode and the final encode back to bytes aren't counted. The Rust engines
 time bytes in and bytes out. Tables: [nonjs-bench.md](nonjs-bench.md).
 
-| Layer | ms |
-|---|---|
-| `JSON.parse` | 1.71 |
+| Layer            | ms   |
+| ---------------- | ---- |
+| `JSON.parse`     | 1.71 |
 | `JSON.stringify` | 0.99 |
 
 Every input file already equals `JSON.stringify(JSON.parse(x))` (226/226), so
@@ -37,13 +37,13 @@ three engines are compared against.
 
 ## Size by layer
 
-| Layer | Files | Lines |
-|---|---|---|
-| Lexer + parser (one class) | `LiteralParser.cpp`, `LiteralParser.h` | 3,036 + 391 |
-| String and Structure cache | `JSONCache.h`, `JSONCache.cpp`, `JSONCacheInlines.h` | 348 + 167 + 691 |
-| `JSON` object, stringify (general + fast), parse entry | `JSONObject.cpp` | 4,247 |
-| Escape table | `Source/WTF/wtf/text/EscapedFormsForJSON.h` | 54 |
-| Number printing | `Source/WTF/wtf/zmij/zmij.h`, `zmij.cc.h` | 902 + 2,296 |
+| Layer                                                  | Files                                                | Lines           |
+| ------------------------------------------------------ | ---------------------------------------------------- | --------------- |
+| Lexer + parser (one class)                             | `LiteralParser.cpp`, `LiteralParser.h`               | 3,036 + 391     |
+| String and Structure cache                             | `JSONCache.h`, `JSONCache.cpp`, `JSONCacheInlines.h` | 348 + 167 + 691 |
+| `JSON` object, stringify (general + fast), parse entry | `JSONObject.cpp`                                     | 4,247           |
+| Escape table                                           | `Source/WTF/wtf/text/EscapedFormsForJSON.h`          | 54              |
+| Number printing                                        | `Source/WTF/wtf/zmij/zmij.h`, `zmij.cc.h`            | 902 + 2,296     |
 
 ## 1. Tokenize
 

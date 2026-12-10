@@ -17,18 +17,18 @@ fonts, transforms, gradients) get parsed past tokens, and only to rewrite them.
 
 `wc -l`, non-test Go only.
 
-| Layer | Files | Lines |
-|---|---|---|
-| Lexer | `internal/css_lexer/css_lexer.go` | 1,083 |
-| Parser: rules, at-rules, declarations | `internal/css_parser/css_parser.go` | 2,529 |
-| Selectors, media queries, nesting | `css_parser_selector.go`, `css_parser_media.go`, `css_nesting.go` | 1,030 + 412 + 511 |
-| Declaration rewrites (14 files) | `internal/css_parser/css_decls*.go` | 4,198 |
-| of which colors and gradients | `css_decls_color.go`, `css_decls_gradient.go` | 938 + 1,038 |
-| Color space math | `internal/css_parser/css_color_spaces.go` | 620 |
-| `calc()` reduction | `internal/css_parser/css_reduce_calc.go` | 605 |
-| AST | `internal/css_ast/css_ast.go` | 1,580 |
-| Known-property table | `internal/css_ast/css_decl_table.go` | 698 |
-| Printer | `internal/css_printer/css_printer.go` | 1,323 |
+| Layer                                 | Files                                                             | Lines             |
+| ------------------------------------- | ----------------------------------------------------------------- | ----------------- |
+| Lexer                                 | `internal/css_lexer/css_lexer.go`                                 | 1,083             |
+| Parser: rules, at-rules, declarations | `internal/css_parser/css_parser.go`                               | 2,529             |
+| Selectors, media queries, nesting     | `css_parser_selector.go`, `css_parser_media.go`, `css_nesting.go` | 1,030 + 412 + 511 |
+| Declaration rewrites (14 files)       | `internal/css_parser/css_decls*.go`                               | 4,198             |
+| of which colors and gradients         | `css_decls_color.go`, `css_decls_gradient.go`                     | 938 + 1,038       |
+| Color space math                      | `internal/css_parser/css_color_spaces.go`                         | 620               |
+| `calc()` reduction                    | `internal/css_parser/css_reduce_calc.go`                          | 605               |
+| AST                                   | `internal/css_ast/css_ast.go`                                     | 1,580             |
+| Known-property table                  | `internal/css_ast/css_decl_table.go`                              | 698               |
+| Printer                               | `internal/css_printer/css_printer.go`                             | 1,323             |
 
 About 14,600 lines in all, a quarter of Lightning's.
 

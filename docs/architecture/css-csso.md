@@ -21,18 +21,18 @@ it different: they move declarations between rules to merge them.
 
 `wc -l`, non-test JS only.
 
-| Layer | Files | Lines |
-|---|---|---|
-| Tokenizer + token stream | `css-tree:lib/tokenizer/*.js` | 1,397 |
-| Parser core | `css-tree:lib/parser/*.js` | 462 |
-| Node types (parse + generate per type, 44 files) | `css-tree:lib/syntax/node/*.js` | 2,400 |
-| Generator | `css-tree:lib/generator/*.js` | 376 |
-| Walker | `css-tree:lib/walker/*.js` | 291 |
-| Lexer (value grammar matching, unused by csso's compress) | `css-tree:lib/lexer/*.js` | 2,999 |
-| Driver | `lib/compress.js`, `index.js`, `syntax.js`, `usage.js`, `utils.js` | 460 |
-| Clean | `lib/clean/*.js` | 252 |
-| Replace | `lib/replace/**/*.js` | 876 |
-| Restructure | `lib/restructure/**/*.js` | 1,673 |
+| Layer                                                     | Files                                                              | Lines |
+| --------------------------------------------------------- | ------------------------------------------------------------------ | ----- |
+| Tokenizer + token stream                                  | `css-tree:lib/tokenizer/*.js`                                      | 1,397 |
+| Parser core                                               | `css-tree:lib/parser/*.js`                                         | 462   |
+| Node types (parse + generate per type, 44 files)          | `css-tree:lib/syntax/node/*.js`                                    | 2,400 |
+| Generator                                                 | `css-tree:lib/generator/*.js`                                      | 376   |
+| Walker                                                    | `css-tree:lib/walker/*.js`                                         | 291   |
+| Lexer (value grammar matching, unused by csso's compress) | `css-tree:lib/lexer/*.js`                                          | 2,999 |
+| Driver                                                    | `lib/compress.js`, `index.js`, `syntax.js`, `usage.js`, `utils.js` | 460   |
+| Clean                                                     | `lib/clean/*.js`                                                   | 252   |
+| Replace                                                   | `lib/replace/**/*.js`                                              | 876   |
+| Restructure                                               | `lib/restructure/**/*.js`                                          | 1,673 |
 
 csso's own code is 3,266 lines. The value-grammar lexer is
 **(unverified: unused by compress)**; I didn't trace every call.

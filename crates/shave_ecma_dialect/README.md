@@ -14,21 +14,21 @@ Each one returns `Err` with a `Diagnostic` at the construct's span. A census
 of the site's 27 client scripts on 2026-12-07 found 0 uses of each, except
 where noted.
 
-| Construct | Why refuse |
-| --- | --- |
-| `with` | Makes every name inside dynamic, so no binding can be renamed. |
-| `eval`, direct or indirect (`(0, eval)`, `window.eval`) | Reads and writes scopes by name at runtime. |
-| `Function(...)`, `new Function(...)` | Compiles code from strings, which sees globals by name. |
-| `Proxy`, `Reflect` | Turn property access into arbitrary code. |
-| Getters and setters (`get x() {}`, `set x(v) {}`) | Turn a property read or write into a call, so dropping an unused read changes behavior. |
-| `Object.defineProperty` | Same hazard as getters, installed at runtime. |
-| Classes and `#private` | Unused by the site. Refusing them keeps scope analysis to functions and blocks. |
-| Generators (`function*`, `yield`) | Unused. |
-| Labels | Unused. |
-| `.toString()` on a value known to be a function | Exposes the source text, so any rewrite inside the function is observable. |
-| `arguments` as a reference | Recommended. The census counted 2, but both are object keys (`arguments: args`). An AST walk finds 0 real references, so no file fails. |
-| Block-level function declarations in scripts | Recommended. Annex B hoisting is the trap behind site gotcha 121 (/lwe/fuse threw on click). 2 files fail: `lens-tools.js:528` (`addRow`) and `notepad.js:270` (`outside`), both fixable as `var f = function` or by hoisting to the function body. |
-| `window[expr] = ...` with a non-literal key | A computed global write can create any global, so cross-file renaming can't be proven safe. |
+| Construct                                               | Why refuse                                                                                                                                                                                                                                          |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `with`                                                  | Makes every name inside dynamic, so no binding can be renamed.                                                                                                                                                                                      |
+| `eval`, direct or indirect (`(0, eval)`, `window.eval`) | Reads and writes scopes by name at runtime.                                                                                                                                                                                                         |
+| `Function(...)`, `new Function(...)`                    | Compiles code from strings, which sees globals by name.                                                                                                                                                                                             |
+| `Proxy`, `Reflect`                                      | Turn property access into arbitrary code.                                                                                                                                                                                                           |
+| Getters and setters (`get x() {}`, `set x(v) {}`)       | Turn a property read or write into a call, so dropping an unused read changes behavior.                                                                                                                                                             |
+| `Object.defineProperty`                                 | Same hazard as getters, installed at runtime.                                                                                                                                                                                                       |
+| Classes and `#private`                                  | Unused by the site. Refusing them keeps scope analysis to functions and blocks.                                                                                                                                                                     |
+| Generators (`function*`, `yield`)                       | Unused.                                                                                                                                                                                                                                             |
+| Labels                                                  | Unused.                                                                                                                                                                                                                                             |
+| `.toString()` on a value known to be a function         | Exposes the source text, so any rewrite inside the function is observable.                                                                                                                                                                          |
+| `arguments` as a reference                              | Recommended. The census counted 2, but both are object keys (`arguments: args`). An AST walk finds 0 real references, so no file fails.                                                                                                             |
+| Block-level function declarations in scripts            | Recommended. Annex B hoisting is the trap behind site gotcha 121 (/lwe/fuse threw on click). 2 files fail: `lens-tools.js:528` (`addRow`) and `notepad.js:270` (`outside`), both fixable as `var f = function` or by hoisting to the function body. |
+| `window[expr] = ...` with a non-literal key             | A computed global write can create any global, so cross-file renaming can't be proven safe.                                                                                                                                                         |
 
 `this` stays allowed inside `function` bodies. All 4 references (in
 `lens-tools.js`, lines 860 to 891) are event-listener receivers. The minifier

@@ -16,13 +16,13 @@ what that costs.
 Warm, in-process, 30 iterations, median over 74 site pages (4,718,065 B).
 Tables and method in `nonjs-bench.md`.
 
-| Run | Median | Throughput |
-|---|---|---|
-| Tokenizer into a no-op sink | 22.4 ms | 210 MB/s |
-| Tokenizer + tree builder into `RcDom` | 31.8 ms | 148 MB/s |
-| Serialize the `RcDom` back out | 3.0 ms | 1.57 GB/s |
-| minify-html, whole minify (for scale) | 32.6 ms | 145 MB/s |
-| lol_html passthrough (for scale) | 2.2 ms | 2.1 GB/s |
+| Run                                   | Median  | Throughput |
+| ------------------------------------- | ------- | ---------- |
+| Tokenizer into a no-op sink           | 22.4 ms | 210 MB/s   |
+| Tokenizer + tree builder into `RcDom` | 31.8 ms | 148 MB/s   |
+| Serialize the `RcDom` back out        | 3.0 ms  | 1.57 GB/s  |
+| minify-html, whole minify (for scale) | 32.6 ms | 145 MB/s   |
+| lol_html passthrough (for scale)      | 2.2 ms  | 2.1 GB/s   |
 
 So the tokenizer alone takes 70% of the parse, and the tree costs 9.4 ms on
 top. The no-op sink is `NoopSink` in
@@ -32,20 +32,20 @@ top. The no-op sink is `NoopSink` in
 
 `wc -l`, non-test Rust (lines before the first `#[cfg(test)]`).
 
-| Layer | Files | Lines |
-|---|---|---|
-| Tokenizer state machine | `html5ever/src/tokenizer/mod.rs` | 3,108 |
-| Character references | `html5ever/src/tokenizer/char_ref/mod.rs` | 438 |
-| Tokenizer states, token types | `tokenizer/states.rs`, `interface.rs` | 131 + 141 |
-| Tree builder core (scope, adoption agency) | `html5ever/src/tree_builder/mod.rs` | 1,901 |
-| Insertion-mode rules | `html5ever/src/tree_builder/rules.rs` | 1,701 |
-| Tag sets, modes, doctype data | `tag_sets.rs`, `types.rs`, `data.rs` | 109 + 111 + 170 |
-| Serializer | `html5ever/src/serialize/mod.rs` | 289 |
-| Input queue, small char set | `markup5ever/util/buffer_queue.rs`, `smallcharset.rs` | 267 + 70 |
-| `TreeSink` trait | `markup5ever/interface/tree_builder.rs` | 307 |
-| Reference DOM | `rcdom/lib.rs` | 675 |
-| Tendril (string type) | `tendril/src/tendril.rs`, `stream.rs`, `fmt.rs` | 1,612 + 422 + 516 |
-| Entity table (data) | `web_atoms/entities.rs` | 2,233 |
+| Layer                                      | Files                                                 | Lines             |
+| ------------------------------------------ | ----------------------------------------------------- | ----------------- |
+| Tokenizer state machine                    | `html5ever/src/tokenizer/mod.rs`                      | 3,108             |
+| Character references                       | `html5ever/src/tokenizer/char_ref/mod.rs`             | 438               |
+| Tokenizer states, token types              | `tokenizer/states.rs`, `interface.rs`                 | 131 + 141         |
+| Tree builder core (scope, adoption agency) | `html5ever/src/tree_builder/mod.rs`                   | 1,901             |
+| Insertion-mode rules                       | `html5ever/src/tree_builder/rules.rs`                 | 1,701             |
+| Tag sets, modes, doctype data              | `tag_sets.rs`, `types.rs`, `data.rs`                  | 109 + 111 + 170   |
+| Serializer                                 | `html5ever/src/serialize/mod.rs`                      | 289               |
+| Input queue, small char set                | `markup5ever/util/buffer_queue.rs`, `smallcharset.rs` | 267 + 70          |
+| `TreeSink` trait                           | `markup5ever/interface/tree_builder.rs`               | 307               |
+| Reference DOM                              | `rcdom/lib.rs`                                        | 675               |
+| Tendril (string type)                      | `tendril/src/tendril.rs`, `stream.rs`, `fmt.rs`       | 1,612 + 422 + 516 |
+| Entity table (data)                        | `web_atoms/entities.rs`                               | 2,233             |
 
 ## 1. Tokenize
 

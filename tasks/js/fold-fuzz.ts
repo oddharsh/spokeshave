@@ -26,15 +26,34 @@ const random = () => {
 const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)]!;
 let call = 0;
 const f = () => `f(${call++})`;
-const cond = () => pick([() => `c${pick([0, 1, 2])}`, () => `!c${pick([0, 1, 2])}`, () => `${f()}&&c${pick([0, 1, 2])}`, () => `(${f()},c${pick([0, 1, 2])})`])();
+const cond = () =>
+  pick([
+    () => `c${pick([0, 1, 2])}`,
+    () => `!c${pick([0, 1, 2])}`,
+    () => `${f()}&&c${pick([0, 1, 2])}`,
+    () => `(${f()},c${pick([0, 1, 2])})`,
+  ])();
 const w = () => `w${pick([0, 1, 2])}`;
-const literal = () => pick(["7", "\"s\"", "!0", "null", "-3"]);
+const literal = () => pick(["7", '"s"', "!0", "null", "-3"]);
 // Single-use bindings for the inliner: literal and call initializers, calls to
 // local functions, and a call from a scope whose parameter shadows a name the
 // function reads.
 // Constant strings for the joiner: both quotes, each quote inside the other,
 // escaped quotes, and \\0 beside a digit (joined, that would be an octal escape).
-const str = () => pick([`"q"`, `'s'`, `"d\\"q"`, `'s\\'q'`, `'has"dq'`, `"has'sq"`, `"\\0"`, `"1"`, `"\\\\0"`, `"\\x41"`, `""`]);
+const str = () =>
+  pick([
+    `"q"`,
+    `'s'`,
+    `"d\\"q"`,
+    `'s\\'q'`,
+    `'has"dq'`,
+    `"has'sq"`,
+    `"\\0"`,
+    `"1"`,
+    `"\\\\0"`,
+    `"\\x41"`,
+    `""`,
+  ]);
 const strings = () =>
   pick([
     () => `${str()}+${str()}`,
@@ -77,7 +96,8 @@ function stmt(depth: number): string {
   if (depth === 0) {
     // Hoisted, so a call can run before a `var` it reads; g2 calls only itself.
     options.push(
-      () => `function g${pick([0, 1])}(){f(${call++});return ${pick([w, () => `c${pick([0, 1, 2])}`, literal])()}}`,
+      () =>
+        `function g${pick([0, 1])}(){f(${call++});return ${pick([w, () => `c${pick([0, 1, 2])}`, literal])()}}`,
       () => `function g2(){if(c0)return 0;return g2()}`,
       // A `let` after an early exit, read by a closure written before it: the
       // exit must not move it into a block.
@@ -110,9 +130,16 @@ function stmt(depth: number): string {
   }
   return pick(options)();
 }
-const stmts = (depth: number) => Array.from({ length: 1 + Math.floor(random() * 4) }, () => stmt(depth)).join("");
+const stmts = (depth: number) =>
+  Array.from({ length: 1 + Math.floor(random() * 4) }, () => stmt(depth)).join(
+    "",
+  );
 
-const programs = Array.from({ length: total }, () => `function p(c0,c1,c2){${pick(["", '"use"+" strict";', '"use strict";'])}var v0=-1,v1=-2;${stmts(0)}${stmts(0)}}`);
+const programs = Array.from(
+  { length: total },
+  () =>
+    `function p(c0,c1,c2){${pick(["", '"use"+" strict";', '"use strict";'])}var v0=-1,v1=-2;${stmts(0)}${stmts(0)}}`,
+);
 const dir = mkdtempSync(join(tmpdir(), "shave-fold-fuzz-"));
 const binary = join(import.meta.dir, "../../target/release/examples/minify");
 
@@ -122,7 +149,8 @@ function minifyAll(sources: string[]): string[] {
     const path = join(dir, `${i % 64}.js`);
     writeFileSync(path, source);
     const out = Bun.spawnSync([binary, path, "script"]);
-    if (out.exitCode !== 0) throw new Error(`program ${i}: ${out.stderr}\n${source}`);
+    if (out.exitCode !== 0)
+      throw new Error(`program ${i}: ${out.stderr}\n${source}`);
     return out.stdout.toString();
   });
 }
@@ -138,7 +166,9 @@ function trace(code: string): string {
   for (let mask = 0; mask < 8; mask++) {
     log.push(`|${mask}:`);
     try {
-      log.push(`=${vm.runInContext(`p.call({k:9},${mask & 1},${(mask >> 1) & 1},${(mask >> 2) & 1})`, context)}`);
+      log.push(
+        `=${vm.runInContext(`p.call({k:9},${mask & 1},${(mask >> 1) & 1},${(mask >> 2) & 1})`, context)}`,
+      );
     } catch (error) {
       log.push(`!${(error as Error).name}`);
     }
@@ -153,7 +183,10 @@ let tried = 0;
 for (let i = 0; i < total; i++) {
   const want = trace(programs[i]!);
   if (trace(outputs[i]!) !== want) {
-    if (failed++ < 5) console.log(`FAIL program ${i}\n  source ${programs[i]}\n  output ${outputs[i]}`);
+    if (failed++ < 5)
+      console.log(
+        `FAIL program ${i}\n  source ${programs[i]}\n  output ${outputs[i]}`,
+      );
   }
   const planted = outputs[i]!.replace("&&", "||");
   if (planted !== outputs[i]) {
@@ -163,5 +196,7 @@ for (let i = 0; i < total; i++) {
 }
 const before = programs.reduce((n, p) => n + p.length, 0);
 const after = outputs.reduce((n, p) => n + p.length, 0);
-console.log(`${failed}/${total} programs differ; ${before} -> ${after} B; planted && to || caught ${caught}/${tried}`);
+console.log(
+  `${failed}/${total} programs differ; ${before} -> ${after} B; planted && to || caught ${caught}/${tried}`,
+);
 process.exit(failed === 0 ? 0 : 1);

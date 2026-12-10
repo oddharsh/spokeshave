@@ -45,25 +45,25 @@ thread, in process, after 5 warm-up runs per file.
 
 ## Layers
 
-| Engine | Layer | Median ms (27 files) | p10..p90 ms | MB/s |
-| --- | --- | ---: | ---: | ---: |
-| oxc | parse | 1.34 | 1.29..1.45 | 483.9 |
-| oxc | semantic | 1.26 | 1.21..1.32 | 516.9 |
-| oxc | compress | 4.80 | 4.59..5.10 | 135.3 |
-| oxc | mangle-semantic | 1.01 | 0.96..1.05 | 643.1 |
-| oxc | mangle | 0.19 | 0.17..0.21 | 3423.8 |
-| oxc | codegen | 0.85 | 0.81..0.90 | 768.9 |
-| swc-next | parse | 1.05 | 1.01..1.15 | 616.9 |
-| swc-next | semantic | 0.77 | 0.73..0.79 | 844.3 |
-| swc-next | minify (compress + mangle, fused) | 4.78 | 4.48..5.06 | 136.1 |
-| swc-next | compress-only | 4.09 | 3.91..4.39 | 158.9 |
-| swc-next | mangle-only | 2.07 | 1.97..2.17 | 314.0 |
-| swc-next | codegen | 1.15 | 1.09..1.20 | 566.9 |
-| terser | parse | 39.48 | 37.57..42.94 | 16.5 |
-| terser | compress | 340.26 | 327.93..351.48 | 1.9 |
-| terser | scope | 15.51 | 14.79..16.79 | 41.9 |
-| terser | mangle | 35.42 | 33.34..39.80 | 18.3 |
-| terser | output | 22.48 | 20.39..24.99 | 28.9 |
+| Engine   | Layer                             | Median ms (27 files) |    p10..p90 ms |   MB/s |
+| -------- | --------------------------------- | -------------------: | -------------: | -----: |
+| oxc      | parse                             |                 1.34 |     1.29..1.45 |  483.9 |
+| oxc      | semantic                          |                 1.26 |     1.21..1.32 |  516.9 |
+| oxc      | compress                          |                 4.80 |     4.59..5.10 |  135.3 |
+| oxc      | mangle-semantic                   |                 1.01 |     0.96..1.05 |  643.1 |
+| oxc      | mangle                            |                 0.19 |     0.17..0.21 | 3423.8 |
+| oxc      | codegen                           |                 0.85 |     0.81..0.90 |  768.9 |
+| swc-next | parse                             |                 1.05 |     1.01..1.15 |  616.9 |
+| swc-next | semantic                          |                 0.77 |     0.73..0.79 |  844.3 |
+| swc-next | minify (compress + mangle, fused) |                 4.78 |     4.48..5.06 |  136.1 |
+| swc-next | compress-only                     |                 4.09 |     3.91..4.39 |  158.9 |
+| swc-next | mangle-only                       |                 2.07 |     1.97..2.17 |  314.0 |
+| swc-next | codegen                           |                 1.15 |     1.09..1.20 |  566.9 |
+| terser   | parse                             |                39.48 |   37.57..42.94 |   16.5 |
+| terser   | compress                          |               340.26 | 327.93..351.48 |    1.9 |
+| terser   | scope                             |                15.51 |   14.79..16.79 |   41.9 |
+| terser   | mangle                            |                35.42 |   33.34..39.80 |   18.3 |
+| terser   | output                            |                22.48 |   20.39..24.99 |   28.9 |
 
 What the layers say:
 
@@ -78,17 +78,17 @@ What the layers say:
 
 ## Whole pipelines
 
-| Pipeline | Median ms | MB/s |
-| --- | ---: | ---: |
-| oxc, sum of 6 layers (Rust) | 9.45 | 68.8 |
-| swc-next, parse + minify + codegen (Rust) | 6.97 | 93.2 |
-| terser, sum of 5 layers | 453.16 | 1.4 |
-| oxc-npm, whole call | 8.02 | 81.0 |
-| esbuild transformSync | 31.89 | 20.4 |
-| Bun.Transpiler, minify | 5.35 | 121.4 |
-| Bun.build, minify | 18.29 | 35.5 |
-| @swc/wasm minifySync (WebAssembly) | 65.37 | 9.9 |
-| terser minify_sync | 445.26 | 1.5 |
+| Pipeline                                  | Median ms |  MB/s |
+| ----------------------------------------- | --------: | ----: |
+| oxc, sum of 6 layers (Rust)               |      9.45 |  68.8 |
+| swc-next, parse + minify + codegen (Rust) |      6.97 |  93.2 |
+| terser, sum of 5 layers                   |    453.16 |   1.4 |
+| oxc-npm, whole call                       |      8.02 |  81.0 |
+| esbuild transformSync                     |     31.89 |  20.4 |
+| Bun.Transpiler, minify                    |      5.35 | 121.4 |
+| Bun.build, minify                         |     18.29 |  35.5 |
+| @swc/wasm minifySync (WebAssembly)        |     65.37 |   9.9 |
+| terser minify_sync                        |    445.26 |   1.5 |
 
 oxc through napi beats the same code layered in Rust by 1.4 ms. I think
 that's mimalloc (napi's global allocator) against the system allocator here,
@@ -100,15 +100,15 @@ WebAssembly, so its 65 ms says nothing about native SWC.
 
 Brotli q11, summed over the 27 files. The sources compress to 187,972 B.
 
-| Engine | Parse + print | + compress | + compress + mangle |
-| --- | ---: | ---: | ---: |
-| oxc | 107,925 | 106,217 | 96,734 |
-| swc-next | 107,975 | 105,592 | 96,579 |
-| terser | 107,698 | 105,119 | 96,050 |
-| esbuild | | | 98,112 |
-| Bun.Transpiler | | | 98,459 |
-| Bun.build | | | 98,390 |
-| @swc/wasm | | | 96,232 |
+| Engine         | Parse + print | + compress | + compress + mangle |
+| -------------- | ------------: | ---------: | ------------------: |
+| oxc            |       107,925 |    106,217 |              96,734 |
+| swc-next       |       107,975 |    105,592 |              96,579 |
+| terser         |       107,698 |    105,119 |              96,050 |
+| esbuild        |               |            |              98,112 |
+| Bun.Transpiler |               |            |              98,459 |
+| Bun.build      |               |            |              98,390 |
+| @swc/wasm      |               |            |              96,232 |
 
 Printing alone takes 43% off the sources. Compression takes another 1.6%
 (oxc) to 2.4% (terser), and mangling another 8.5 to 8.9%. On these files,
@@ -159,12 +159,12 @@ tasks/bench/target/release/parse <out-dir>/bench-corpus.json parse.json
 
 Measured 2026-12-08, median ms over the 27 files:
 
-| Engine | Parse | Scope |
-| --- | ---: | ---: |
-| swc-next | 0.85 | 0.54 |
-| oxc | 0.98 | 0.99 |
-| shave | 2.12 | 0.84 |
-| swc 48.1.1 | 4.09 | |
+| Engine     | Parse | Scope |
+| ---------- | ----: | ----: |
+| swc-next   |  0.85 |  0.54 |
+| oxc        |  0.98 |  0.99 |
+| shave      |  2.12 |  0.84 |
+| swc 48.1.1 |  4.09 |       |
 
 `BENCH_PLANT=shave/parse` moved shave's parse to 4.16 ms, so the harness sees
 a 2x change. The JS-hosted parsers (yuku, oxc raw transfer, acorn and others)
@@ -179,26 +179,26 @@ runs, and had to keep the `astdump` output byte-identical over the corpus plus
 `tasks/js/hard-cases.js` and `scope-cases.js`. A step stayed only when all its
 paired runs beat the best's.
 
-| Step | Change | Minsum, best to candidate | Verdict |
-| --- | --- | --- | --- |
-| 0 | baseline | 1.895 | |
-| 1+3 | `memchr` over comment bytes; reserve AST tables from source length | 1.895 to 1.786 | kept |
-| 2 | one-token lookahead buffer | +6.0% | reverted |
-| 4 | box `Diagnostic` in `R` | +5.1% | reverted |
-| 5 | keywords packed into a `u64` | +2.6% | reverted |
-| 6 | 256-entry byte-class table for identifiers and blanks | 1.824 to 1.637 | kept |
-| 7 | `x =>` decided after the parse, no `peek` | 1.643 to 1.588 | kept |
-| 8 | one shared stack for statement and argument lists | 1.596 to 1.509 | kept |
-| 9 | the same stack for template, paren and array lists | 1.501 to 1.467 | kept |
-| 10 | keyword match split by length first | +0.1% | reverted |
-| 11 | string scan off the class table | 1.469 to 1.444 | kept |
-| 12 | `TRIVIA` class bit: return from `skip_trivia` early | 1.438 to 1.413 | kept |
-| 13 | `memchr3` for template text | 1.416 to 1.405 | kept |
-| 14 | lexer error path `#[cold]`, out of `bump` | 1.408 to 1.376 | kept |
-| 15 | `unexpected` and `refuse` `#[cold]` | 1.390 to 1.330 | kept |
-| 16 | lexer `error` and `refuse` `#[cold]` | +2.2% | reverted |
-| 17 | box `Diagnostic` again, after 14 and 15 | +1.4% | reverted |
-| 18 | skip `keyword()` unless 2 to 10 lowercase letters | +1.9% | reverted |
+| Step | Change                                                             | Minsum, best to candidate | Verdict  |
+| ---- | ------------------------------------------------------------------ | ------------------------- | -------- |
+| 0    | baseline                                                           | 1.895                     |          |
+| 1+3  | `memchr` over comment bytes; reserve AST tables from source length | 1.895 to 1.786            | kept     |
+| 2    | one-token lookahead buffer                                         | +6.0%                     | reverted |
+| 4    | box `Diagnostic` in `R`                                            | +5.1%                     | reverted |
+| 5    | keywords packed into a `u64`                                       | +2.6%                     | reverted |
+| 6    | 256-entry byte-class table for identifiers and blanks              | 1.824 to 1.637            | kept     |
+| 7    | `x =>` decided after the parse, no `peek`                          | 1.643 to 1.588            | kept     |
+| 8    | one shared stack for statement and argument lists                  | 1.596 to 1.509            | kept     |
+| 9    | the same stack for template, paren and array lists                 | 1.501 to 1.467            | kept     |
+| 10   | keyword match split by length first                                | +0.1%                     | reverted |
+| 11   | string scan off the class table                                    | 1.469 to 1.444            | kept     |
+| 12   | `TRIVIA` class bit: return from `skip_trivia` early                | 1.438 to 1.413            | kept     |
+| 13   | `memchr3` for template text                                        | 1.416 to 1.405            | kept     |
+| 14   | lexer error path `#[cold]`, out of `bump`                          | 1.408 to 1.376            | kept     |
+| 15   | `unexpected` and `refuse` `#[cold]`                                | 1.390 to 1.330            | kept     |
+| 16   | lexer `error` and `refuse` `#[cold]`                               | +2.2%                     | reverted |
+| 17   | box `Diagnostic` again, after 14 and 15                            | +1.4%                     | reverted |
+| 18   | skip `keyword()` unless 2 to 10 lowercase letters                  | +1.9%                     | reverted |
 
 The climb stopped at 3 flat steps. Re-measured afterwards, least-loaded of 3
 runs: shave parse 1.30 ms, oxc 0.88, swc-next 0.79 (scope: 0.75, 0.90, 0.51).
@@ -214,18 +214,18 @@ less 200, put the lexer at 10.1M instructions and 2.1M cycles a pass: IPC 4.7
 and 132 instructions a token. The lexer is bound by instruction count, so
 steps that delete instructions win and steps aimed at branch misses don't.
 
-| Step | Change | Minsum, best to candidate | Verdict |
-| --- | --- | --- | --- |
-| R1 | SWAR blank runs in `skip_trivia` | 1.304 to 1.534 | reverted |
-| L1 | one space, or a line feed and its spaces (`spaces_end`), skipped in `next` | 1.312 to 1.299 | kept |
-| L2 | `PUNCT` table and `IDENT_START` tested before `scan`, `scan` out of line | +3.7% | reverted |
-| L2b | the same with `scan` left inlinable | 1.296 to 1.275 | kept |
-| L3 | SWAR identifier scan (`ident_end`, `ident_parts`) | 1.275 to 1.249 | kept |
-| L4 | keywords in a 128-slot perfect hash | -1.5%, then +1.6% on a rerun | reverted |
-| L5 | SWAR string body scan (`string_stop`) | 1.260 to 1.229 | kept |
-| L6 | `skip_trivia` out of line | +1.5% | reverted |
-| L7 | `identifier` inlined into `next` | 1.238 to 1.207 | kept |
-| L8 | `.` before a name skips `scan` | -0.2% | reverted |
+| Step | Change                                                                     | Minsum, best to candidate    | Verdict  |
+| ---- | -------------------------------------------------------------------------- | ---------------------------- | -------- |
+| R1   | SWAR blank runs in `skip_trivia`                                           | 1.304 to 1.534               | reverted |
+| L1   | one space, or a line feed and its spaces (`spaces_end`), skipped in `next` | 1.312 to 1.299               | kept     |
+| L2   | `PUNCT` table and `IDENT_START` tested before `scan`, `scan` out of line   | +3.7%                        | reverted |
+| L2b  | the same with `scan` left inlinable                                        | 1.296 to 1.275               | kept     |
+| L3   | SWAR identifier scan (`ident_end`, `ident_parts`)                          | 1.275 to 1.249               | kept     |
+| L4   | keywords in a 128-slot perfect hash                                        | -1.5%, then +1.6% on a rerun | reverted |
+| L5   | SWAR string body scan (`string_stop`)                                      | 1.260 to 1.229               | kept     |
+| L6   | `skip_trivia` out of line                                                  | +1.5%                        | reverted |
+| L7   | `identifier` inlined into `next`                                           | 1.238 to 1.207               | kept     |
+| L8   | `.` before a name skips `scan`                                             | -0.2%                        | reverted |
 
 After L1, `skip_trivia` runs on 1,822 of 76,713 tokens. R1 lost because most
 tokens have 0 or 1 blank before them, where the byte loop predicts well and the
@@ -246,20 +246,20 @@ Each step was judged on instructions retired and cycles from `/usr/bin/time
 A/A put the floor at 0.15% instructions and 1.5% cycles. A step stays when
 instructions drop well past the floor and cycles don't rise past it.
 
-| Step | Change | Instructions | Cycles | Verdict |
-| --- | --- | ---: | ---: | --- |
-| F1 | `#[inline(always)]` on `primary` and `left_hand_side` | +1.42% | +0.5% | reverted |
-| F2 | binary operators on an explicit `op_stack` in place of one call per level | -0.64% | +0.1% | kept |
-| F3 | `#[inline(always)]` on `conditional` and `binary` | +0.10% | +0.9% | reverted |
-| F4 | errors out of band: `Result<T, Failed>` with a zero-sized `Failed` | -0.53% | -2.8% | kept |
-| F5 | contextual words compared as bytes (`spells`) | -2.08% | +0.1% | kept |
-| F6 | property, declarator and template-part lists on shared stacks | -4.61% | -4.1% | kept |
-| F7 | function, property, declarator, span and comment tables reserved from source length | -2.08% | -3.6% | kept |
-| F8 | pool lists of 4 or fewer pushed by loop, skipping `memmove` | -0.80% | -1.8% | kept |
-| F9 | `left_hand_side` inlined alone | -0.22% | -0.8% | reverted, inside noise |
-| F10 | `scan` out of line | +2.08% | +3.9% | reverted |
-| F11 | `bin_op` as a 256-entry table indexed by `Kind as u8` | +0.77% | -0.5% | reverted; third flat step |
-| F12 | the table carries each operator's precedence, and `op_stack` keeps it | +0.20%, +0.21% | -1.4%, -0.7% | reverted, inside noise (wall time -2.0% median, ranges overlap); climb stopped |
+| Step | Change                                                                              |   Instructions |       Cycles | Verdict                                                                        |
+| ---- | ----------------------------------------------------------------------------------- | -------------: | -----------: | ------------------------------------------------------------------------------ |
+| F1   | `#[inline(always)]` on `primary` and `left_hand_side`                               |         +1.42% |        +0.5% | reverted                                                                       |
+| F2   | binary operators on an explicit `op_stack` in place of one call per level           |         -0.64% |        +0.1% | kept                                                                           |
+| F3   | `#[inline(always)]` on `conditional` and `binary`                                   |         +0.10% |        +0.9% | reverted                                                                       |
+| F4   | errors out of band: `Result<T, Failed>` with a zero-sized `Failed`                  |         -0.53% |        -2.8% | kept                                                                           |
+| F5   | contextual words compared as bytes (`spells`)                                       |         -2.08% |        +0.1% | kept                                                                           |
+| F6   | property, declarator and template-part lists on shared stacks                       |         -4.61% |        -4.1% | kept                                                                           |
+| F7   | function, property, declarator, span and comment tables reserved from source length |         -2.08% |        -3.6% | kept                                                                           |
+| F8   | pool lists of 4 or fewer pushed by loop, skipping `memmove`                         |         -0.80% |        -1.8% | kept                                                                           |
+| F9   | `left_hand_side` inlined alone                                                      |         -0.22% |        -0.8% | reverted, inside noise                                                         |
+| F10  | `scan` out of line                                                                  |         +2.08% |        +3.9% | reverted                                                                       |
+| F11  | `bin_op` as a 256-entry table indexed by `Kind as u8`                               |         +0.77% |        -0.5% | reverted; third flat step                                                      |
+| F12  | the table carries each operator's precedence, and `op_stack` keeps it               | +0.20%, +0.21% | -1.4%, -0.7% | reverted, inside noise (wall time -2.0% median, ranges overlap); climb stopped |
 
 F1 to F4 were measured on the parse+scope engine, F5 onward on parse alone.
 Parse-only work fell from 7.16G to 6.50G instructions per 300 passes (-9%),
@@ -284,19 +284,19 @@ scope-cases.js, as script and module; every step kept it byte-identical. The
 meter is min of 5 runs of 300 iterations. An A/A gave 0.05 to 0.10% on
 instructions; cycles swung up to 5% at load 50 to 140.
 
-| Step | Change | Instructions | Cycles | Verdict |
-| --- | --- | ---: | ---: | --- |
-| S1 | declare pattern names as found, no `Vec` per declarator | -13.83% | -9.9% | kept |
-| S2 | `sort_unstable_by_key` on occurrences | +6.46% | -1.4% | reverted |
-| S3 | one name table and a binding stack with an undo log, no map per scope | -9.11% | -8.2% | kept |
-| S4 | uses kept apart in walk order, declarations sorted alone, then merged | -8.57% | -14.5% | kept |
-| S5 | names of 15 bytes or fewer keyed as a packed `u128` | -11.94% | -2.7% | kept |
-| S6 | output tables and the name map reserved from source length | -14.98% | -13.7% | kept |
-| S7 | `expr` loops on its last child, leaves dispatched in `expr_leaf` | +4.6 to 4.9% | -12.8 to -15.8% | kept on wall time |
-| S7b | the S7 loop with one dispatch | -0.02% | +0.1% | reverted |
-| S8 | merge by runs with `partition_point` and `extend_from_slice` | +2.48% | +19.5% | reverted |
-| S9 | the innermost scope kept in a field | -0.94% | -0.9% | kept |
-| S10 | a one-multiply hasher for the `u128` key | -0.01% | +3.4% | reverted |
+| Step | Change                                                                | Instructions |          Cycles | Verdict           |
+| ---- | --------------------------------------------------------------------- | -----------: | --------------: | ----------------- |
+| S1   | declare pattern names as found, no `Vec` per declarator               |      -13.83% |           -9.9% | kept              |
+| S2   | `sort_unstable_by_key` on occurrences                                 |       +6.46% |           -1.4% | reverted          |
+| S3   | one name table and a binding stack with an undo log, no map per scope |       -9.11% |           -8.2% | kept              |
+| S4   | uses kept apart in walk order, declarations sorted alone, then merged |       -8.57% |          -14.5% | kept              |
+| S5   | names of 15 bytes or fewer keyed as a packed `u128`                   |      -11.94% |           -2.7% | kept              |
+| S6   | output tables and the name map reserved from source length            |      -14.98% |          -13.7% | kept              |
+| S7   | `expr` loops on its last child, leaves dispatched in `expr_leaf`      | +4.6 to 4.9% | -12.8 to -15.8% | kept on wall time |
+| S7b  | the S7 loop with one dispatch                                         |       -0.02% |           +0.1% | reverted          |
+| S8   | merge by runs with `partition_point` and `extend_from_slice`          |       +2.48% |          +19.5% | reverted          |
+| S9   | the innermost scope kept in a field                                   |       -0.94% |           -0.9% | kept              |
+| S10  | a one-multiply hasher for the `u128` key                              |       -0.01% |           +3.4% | reverted          |
 
 Scope work fell from 3.567G to 1.987G instructions per 300 passes (-44%).
 
@@ -340,14 +340,14 @@ byte.
 Trained on all three engines, minsum on the held-out files, 5 paired runs
 (every run inside 0.006 ms of its median):
 
-| Layer | Plain | PGO | Change |
-| --- | ---: | ---: | ---: |
-| shave parse | 0.292 | 0.209 | -28% |
-| shave scope | 0.083 | 0.079 | -5% |
-| swc-next parse | 0.227 | 0.172 | -24% |
-| swc-next semantic | 0.124 | 0.112 | -10% |
-| oxc parse | 0.245 | 0.183 | -25% |
-| oxc semantic | 0.231 | 0.197 | -15% |
+| Layer             | Plain |   PGO | Change |
+| ----------------- | ----: | ----: | -----: |
+| shave parse       | 0.292 | 0.209 |   -28% |
+| shave scope       | 0.083 | 0.079 |    -5% |
+| swc-next parse    | 0.227 | 0.172 |   -24% |
+| swc-next semantic | 0.124 | 0.112 |   -10% |
+| oxc parse         | 0.245 | 0.183 |   -25% |
+| oxc semantic      | 0.231 | 0.197 |   -15% |
 
 PGO speeds every engine by about the same share, so it moves shave's ratio
 to swc-next only a little: parse 1.29x to 1.22x, parse plus scope 1.07x to

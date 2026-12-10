@@ -17,10 +17,10 @@ already a byte-for-byte port of it.
 Warm, in-process, 30 iterations, median over 74 pages (4,718,065 B). Tables
 and method in `nonjs-bench.md`.
 
-| Run | Median | Throughput |
-|---|---|---|
-| `html-minify.ts` in Bun | 29.4 ms | 160 MB/s |
-| minify-html 0.18.1, the site's old Cfg | 32.6 ms | 145 MB/s |
+| Run                                    | Median  | Throughput |
+| -------------------------------------- | ------- | ---------- |
+| `html-minify.ts` in Bun                | 29.4 ms | 160 MB/s   |
+| minify-html 0.18.1, the site's old Cfg | 32.6 ms | 145 MB/s   |
 
 Output: 4,427,000 B raw and 1,061,875 B brotli q11, so the HTML layer saves
 6.2% raw and 2.2% brotli on its own. The shipped pages are 3,846,751 and
@@ -33,14 +33,14 @@ below.
 
 `wc -l` by section of the one file.
 
-| Layer | Lines | Range |
-|---|---|---|
-| Header (the rules, the reasons, the measurements) | 46 | `tools/lib/html-minify.ts:1-46` |
-| Tag and entity tables | 168 | `:48-215` |
-| Scanner: start tags, attributes, raw end tags | 97 | `:216-312` |
-| Driver: stack, held end tag, whitespace join | 166 | `:314-479` |
-| References | 17 | `:485-501` |
-| Attributes | 69 | `:503-571` |
+| Layer                                             | Lines | Range                           |
+| ------------------------------------------------- | ----- | ------------------------------- |
+| Header (the rules, the reasons, the measurements) | 46    | `tools/lib/html-minify.ts:1-46` |
+| Tag and entity tables                             | 168   | `:48-215`                       |
+| Scanner: start tags, attributes, raw end tags     | 97    | `:216-312`                      |
+| Driver: stack, held end tag, whitespace join      | 166   | `:314-479`                      |
+| References                                        | 17    | `:485-501`                      |
+| Attributes                                        | 69    | `:503-571`                      |
 
 Tests: `tools/tests/contract-the-html-minifier-keeps-what-the-page-means.test.ts`
 (79 lines) and `tools/tests/contract-the-minifier-keeps-every-page-meaning.test.ts`
@@ -132,7 +132,7 @@ without `;` (`:488-489`, `:497`).
 JSC builds that as a rope **(unverified)**.
 
 **Quoting.** Bare when the value has none of `\s " ' = < > \``; double when it
-has no `"`; single otherwise, with `'` written as `&#39;` (`:537`, `:561-564`).
+has no `"`; single otherwise, with `'`written as`&#39;` (`:537`, `:561-564`).
 That's minify-html's answer on every page the site has, without encoding each
 value three times.
 

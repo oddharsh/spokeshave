@@ -25,9 +25,15 @@
 // combinator or a `calc()` minus still has to match.
 import type { OracleModule } from "./types.ts";
 
-const SITE = process.env.SITE ?? "/Users/aadharsh/noodling/site/.claude/worktrees/inspiring-ishizaka-33fbde";
+const SITE =
+  process.env.SITE ??
+  "/Users/aadharsh/noodling/site/.claude/worktrees/inspiring-ishizaka-33fbde";
 const { parseCss } = (await import(`${SITE}/tools/lib/css-parse.ts`)) as {
-  parseCss: (filename: string, text: string, options: { minify: boolean }) => string;
+  parseCss: (
+    filename: string,
+    text: string,
+    options: { minify: boolean },
+  ) => string;
 };
 
 const filename = (rel: string) => `src/styles/${rel}`;
@@ -50,7 +56,7 @@ const tokens = (css: string): Tok[] => {
   const out: Tok[] = [];
   let space = false;
   TOKEN.lastIndex = 0;
-  for (let m: RegExpExecArray | null; (m = TOKEN.exec(css)); ) {
+  for (let m: RegExpExecArray | null; (m = TOKEN.exec(css));) {
     const text = m[0];
     if (/^\s/.test(text)) {
       space = true;
@@ -63,9 +69,12 @@ const tokens = (css: string): Tok[] => {
   return out;
 };
 
-const isSeparator = (t: Tok | undefined) => t !== undefined && (t.text === "," || t.text === "/");
-const opens = (t: Tok | undefined) => t !== undefined && t.text.endsWith("(") && !t.text.startsWith('"');
-const calcTimes = (list: Tok[], i: number) => list[i]?.text === "*" && (list[i - 1]?.numeric || list[i + 1]?.numeric);
+const isSeparator = (t: Tok | undefined) =>
+  t !== undefined && (t.text === "," || t.text === "/");
+const opens = (t: Tok | undefined) =>
+  t !== undefined && t.text.endsWith("(") && !t.text.startsWith('"');
+const calcTimes = (list: Tok[], i: number) =>
+  list[i]?.text === "*" && (list[i - 1]?.numeric || list[i + 1]?.numeric);
 
 const canon = (css: string) => {
   const list = tokens(css);
@@ -73,7 +82,13 @@ const canon = (css: string) => {
   for (let i = 0; i < list.length; i++) {
     const t = list[i],
       p = list[i - 1];
-    const droppable = isSeparator(p) || isSeparator(t) || opens(p) || t.text === ")" || calcTimes(list, i) || calcTimes(list, i - 1);
+    const droppable =
+      isSeparator(p) ||
+      isSeparator(t) ||
+      opens(p) ||
+      t.text === ")" ||
+      calcTimes(list, i) ||
+      calcTimes(list, i - 1);
     if (t.space && !droppable) out += " ";
     out += t.text;
   }
@@ -88,15 +103,23 @@ const firstDifference = (a: string, b: string) => {
 };
 
 export default {
-  reference: (source, entry) => parseCss(filename(entry.rel), source, { minify: true }),
+  reference: (source, entry) =>
+    parseCss(filename(entry.rel), source, { minify: true }),
   check: (source, output, entry) => {
-    const expected = canon(parseCss(filename(entry.rel), source, { minify: true }));
+    const expected = canon(
+      parseCss(filename(entry.rel), source, { minify: true }),
+    );
     let actual: string;
     try {
       actual = canon(parseCss(filename(entry.rel), output, { minify: true }));
     } catch (error) {
-      return { ok: false, reason: `output does not parse cleanly: ${String(error).slice(0, 200)}` };
+      return {
+        ok: false,
+        reason: `output does not parse cleanly: ${String(error).slice(0, 200)}`,
+      };
     }
-    return actual === expected ? { ok: true } : { ok: false, reason: firstDifference(expected, actual) };
+    return actual === expected
+      ? { ok: true }
+      : { ok: false, reason: firstDifference(expected, actual) };
   },
 } satisfies OracleModule;

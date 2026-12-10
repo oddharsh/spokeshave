@@ -7,7 +7,8 @@ import { plugin } from "bun";
 import { readFileSync } from "node:fs";
 
 const out = process.env.SHAVE_DUMP;
-if (!out) throw new Error("dump-preload: set SHAVE_DUMP to an output directory");
+if (!out)
+  throw new Error("dump-preload: set SHAVE_DUMP to an output directory");
 
 plugin({
   name: "shave-names-dump",
@@ -16,12 +17,20 @@ plugin({
       const source = readFileSync(path, "utf8");
       const write = (file: string, value: string) =>
         `require("node:fs").writeFileSync(${JSON.stringify(`${out}/${file}`)}, JSON.stringify(${value}));`;
-      const inputs = "export function assertNoDynamicPropertyNames(files: Map<string, string>): void {";
-      const shell = "export function planNames(files: Map<string, string>, shellFiles?: ReadonlySet<string>): Map<string, string> {";
-      if (!source.includes(inputs) || !source.includes(shell)) throw new Error("dump-preload: the renamer's signatures moved; update the hook");
+      const inputs =
+        "export function assertNoDynamicPropertyNames(files: Map<string, string>): void {";
+      const shell =
+        "export function planNames(files: Map<string, string>, shellFiles?: ReadonlySet<string>): Map<string, string> {";
+      if (!source.includes(inputs) || !source.includes(shell))
+        throw new Error(
+          "dump-preload: the renamer's signatures moved; update the hook",
+        );
       const patched = source
         .replace(inputs, `${inputs} ${write("staged.json", "[...files]")}`)
-        .replace(shell, `${shell} ${write("shell.json", "[...(shellFiles ?? [])]")}`);
+        .replace(
+          shell,
+          `${shell} ${write("shell.json", "[...(shellFiles ?? [])]")}`,
+        );
       return { contents: patched, loader: "ts" };
     });
   },

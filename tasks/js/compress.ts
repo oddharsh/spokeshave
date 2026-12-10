@@ -19,10 +19,23 @@ import { isModule } from "./terser-internals.ts";
 
 const examples = join(import.meta.dir, "../../target/release/examples");
 const brotli = (text: string) =>
-  brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: text.length } }).length;
+  brotliCompressSync(text, {
+    params: {
+      [constants.BROTLI_PARAM_QUALITY]: 11,
+      [constants.BROTLI_PARAM_SIZE_HINT]: text.length,
+    },
+  }).length;
 
-function run(example: string, path: string, module: boolean): { code: string; micros: number } | { refused: string } {
-  const result = Bun.spawnSync([join(examples, example), path, module ? "module" : "script"]);
+function run(
+  example: string,
+  path: string,
+  module: boolean,
+): { code: string; micros: number } | { refused: string } {
+  const result = Bun.spawnSync([
+    join(examples, example),
+    path,
+    module ? "module" : "script",
+  ]);
   const stderr = result.stderr.toString().trim();
   if (result.exitCode === 3) return { refused: stderr };
   if (result.exitCode !== 0) throw new Error(`${example}: ${stderr}`);
@@ -44,26 +57,42 @@ for (const entry of manifest.filter((e) => e.kind === "js")) {
     console.log(`skip ${entry.rel}: ${out.refused}`);
     continue;
   }
-  const verdict = await compare({ code: source, kind }, { code: out.code, kind });
+  const verdict = await compare(
+    { code: source, kind },
+    { code: out.code, kind },
+  );
   if (verdict.kind !== "same") {
     failed++;
-    console.log(`FAIL ${entry.rel}: vm oracle ${JSON.stringify(verdict).slice(0, 300)}`);
+    console.log(
+      `FAIL ${entry.rel}: vm oracle ${JSON.stringify(verdict).slice(0, 300)}`,
+    );
     continue;
   }
   const planted = out.code.replace("&&", "||");
   if (planted !== out.code) {
     tried++;
-    if ((await compare({ code: source, kind }, { code: planted, kind })).kind !== "same") caught++;
+    if (
+      (await compare({ code: source, kind }, { code: planted, kind })).kind !==
+      "same"
+    )
+      caught++;
   }
   const mangled = run("mangle", entry.source, module);
   if ("refused" in mangled) throw new Error("mangle refused what minify took");
-  const terser = (await minify(source, { module, format: { comments: false } })).code!;
-  const row = { mangled: brotli(mangled.code), compressed: brotli(out.code), terser: brotli(terser) };
+  const terser = (await minify(source, { module, format: { comments: false } }))
+    .code!;
+  const row = {
+    mangled: brotli(mangled.code),
+    compressed: brotli(out.code),
+    terser: brotli(terser),
+  };
   sum.mangled += row.mangled;
   sum.compressed += row.compressed;
   sum.terser += row.terser;
   sum.micros += out.micros;
-  console.log(`ok   ${entry.rel.padEnd(22)} mangle-only ${row.mangled}, shave ${row.compressed} (${row.compressed - row.mangled}), terser ${row.terser} (${row.compressed - row.terser} vs terser)`);
+  console.log(
+    `ok   ${entry.rel.padEnd(22)} mangle-only ${row.mangled}, shave ${row.compressed} (${row.compressed - row.mangled}), terser ${row.terser} (${row.compressed - row.terser} vs terser)`,
+  );
 }
 console.log(
   `\n${failed} failed; planted && to || caught ${caught}/${tried}\nbrotli q11 sums: shave mangle-only ${sum.mangled}, shave ${sum.compressed} (${sum.compressed - sum.mangled}), terser ${sum.terser}; shave is ${sum.compressed - sum.terser} B vs terser; ${(sum.micros / 1000).toFixed(1)} ms`,

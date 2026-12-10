@@ -31,14 +31,14 @@ language shares, and the per-language minifiers stay small.
 
 What the site ships today, brotli q11, from the same corpus:
 
-| Kind | shave now | Site ships | Note |
-|---|---|---|---|
-| JS | stub | 95,016 | committed picks after the brotli renamer |
-| CSS | 15,556 | 15,451 | with custom properties renamed; 105 B behind, which is the site's class mangler (both sides without the deploy banner; see the 2026-12-07 update below) |
-| HTML | parity | parity | byte-identical to html-minify.ts on the twins; inline blocks and class names not yet shaved |
-| JSON | 490,420 | 490,420 | already compact; the job is validate and copy |
-| SVG | 8,705 | 8,779 | -74 |
-| XML | 5,359 | 5,635 | -276, nearly all sitemap comments |
+| Kind | shave now | Site ships | Note                                                                                                                                                    |
+| ---- | --------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JS   | stub      | 95,016     | committed picks after the brotli renamer                                                                                                                |
+| CSS  | 15,556    | 15,451     | with custom properties renamed; 105 B behind, which is the site's class mangler (both sides without the deploy banner; see the 2026-12-07 update below) |
+| HTML | parity    | parity     | byte-identical to html-minify.ts on the twins; inline blocks and class names not yet shaved                                                             |
+| JSON | 490,420   | 490,420    | already compact; the job is validate and copy                                                                                                           |
+| SVG  | 8,705     | 8,779      | -74                                                                                                                                                     |
+| XML  | 5,359     | 5,635      | -276, nearly all sitemap comments                                                                                                                       |
 
 ## Pipeline
 

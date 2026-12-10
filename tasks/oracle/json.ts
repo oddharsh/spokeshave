@@ -10,8 +10,13 @@ export default {
     try {
       parsed = JSON.parse(output);
     } catch (error) {
-      return { ok: false, reason: `output does not parse: ${String(error).slice(0, 120)}` };
+      return {
+        ok: false,
+        reason: `output does not parse: ${String(error).slice(0, 120)}`,
+      };
     }
-    return isDeepStrictEqual(parsed, JSON.parse(source)) ? { ok: true } : { ok: false, reason: "value differs" };
+    return isDeepStrictEqual(parsed, JSON.parse(source))
+      ? { ok: true }
+      : { ok: false, reason: "value differs" };
   },
 } satisfies OracleModule;

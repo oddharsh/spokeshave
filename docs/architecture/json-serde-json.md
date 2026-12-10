@@ -18,11 +18,11 @@ slowest of the four engines on our corpus.
 Warm, in-process, 30 iterations, median summed over the 226 files (1,872,666
 B), with `preserve_order` on. Tables: [nonjs-bench.md](nonjs-bench.md).
 
-| Layer | ms |
-|---|---|
+| Layer                   | ms   |
+| ----------------------- | ---- |
 | validate (`IgnoredAny`) | 1.05 |
-| parse to `Value` | 3.50 |
-| print | 1.43 |
+| parse to `Value`        | 3.50 |
+| print                   | 1.43 |
 
 Output is byte-equal to Bun's `JSON.stringify(JSON.parse(x))` on 226/226 files.
 
@@ -30,14 +30,14 @@ Output is byte-equal to Bun's `JSON.stringify(JSON.parse(x))` on 226/226 files.
 
 `wc -l`, non-test Rust.
 
-| Layer | Files | Lines |
-|---|---|---|
-| Scan (string scanning, escapes, positions) | `src/read.rs` | 1,170 |
-| Parse (serde `Deserializer`, numbers) | `src/de.rs` | 2,834 |
-| Correct float parsing (`float_roundtrip` only) | `src/lexical/*.rs` | 3,707 |
-| Tree | `src/value/*.rs`, `src/map.rs`, `src/number.rs` | 4,284 + 1,189 + 820 |
-| Print | `src/ser.rs` | 2,285 |
-| Float printing | `registry/zmij-1.0.23/src/lib.rs` | external |
+| Layer                                          | Files                                           | Lines               |
+| ---------------------------------------------- | ----------------------------------------------- | ------------------- |
+| Scan (string scanning, escapes, positions)     | `src/read.rs`                                   | 1,170               |
+| Parse (serde `Deserializer`, numbers)          | `src/de.rs`                                     | 2,834               |
+| Correct float parsing (`float_roundtrip` only) | `src/lexical/*.rs`                              | 3,707               |
+| Tree                                           | `src/value/*.rs`, `src/map.rs`, `src/number.rs` | 4,284 + 1,189 + 820 |
+| Print                                          | `src/ser.rs`                                    | 2,285               |
+| Float printing                                 | `registry/zmij-1.0.23/src/lib.rs`               | external            |
 
 ## 1. Scan
 

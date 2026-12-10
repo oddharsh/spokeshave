@@ -7,5 +7,5 @@ repository.workspace = true
 version.workspace = true
 
 [dependencies]
-memchr            = { workspace = true }
+memchr = { workspace = true }
 shave_diagnostics = { workspace = true }

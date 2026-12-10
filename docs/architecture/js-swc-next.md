@@ -18,20 +18,20 @@ which the code has since overtaken (`crates/swc_ecma_minifier/src/mangle.rs:1-14
 
 Non-test lines (`wc -l` up to the first top-level `#[cfg(test)]`), measured 2026-12-07.
 
-| Layer | Crate / files | Lines |
-| --- | --- | --- |
-| Arena + collections | `swc_allocator` (bumpalo wrapper, index vecs, WTF-8) | 7,498 |
-| SIMD shim | `swc_simd` | 1,215 |
-| AST, hand-written | `swc_ecma_ast` minus `generated/` (incl. 8,512 of JS FFI codecs) | 15,561 |
-| AST, generated | `swc_ecma_ast/src/generated/` (visitor alone 45,513) | 82,961 |
-| Lexer | `lexer.rs` 2,475, `lexer/scan_ident*` 662, `token.rs` 637, `number*` 699 | ~4,500 |
-| Parser | `parser.rs` (JS + TS + JSX) | 15,162 |
-| Semantic | `swc_ecma_semantic` (TS-only files 2,703; regex validator 2,038) | 16,617 |
-| Compressor | `compress.rs` 2,340 + `compress/` 11,009 | 13,349 |
-| Mangler | `mangle.rs` 630, `mangle_props.rs` 1,980 (+ 9,339-line `builtins.txt`) | 2,610 |
-| Minifier glue | `options.rs` 537, `dynamic.rs` 97, `id_set.rs` 127, `lib.rs` 86 | 847 |
-| Printer | `swc_ecma_codegen` (`printer.rs` 5,589, `sourcemap.rs` 795) | 6,753 |
-| JS bridge | `swc_bridge` 631 + `swc_bridge_macros` 1,062 | 1,693 |
+| Layer               | Crate / files                                                            | Lines  |
+| ------------------- | ------------------------------------------------------------------------ | ------ |
+| Arena + collections | `swc_allocator` (bumpalo wrapper, index vecs, WTF-8)                     | 7,498  |
+| SIMD shim           | `swc_simd`                                                               | 1,215  |
+| AST, hand-written   | `swc_ecma_ast` minus `generated/` (incl. 8,512 of JS FFI codecs)         | 15,561 |
+| AST, generated      | `swc_ecma_ast/src/generated/` (visitor alone 45,513)                     | 82,961 |
+| Lexer               | `lexer.rs` 2,475, `lexer/scan_ident*` 662, `token.rs` 637, `number*` 699 | ~4,500 |
+| Parser              | `parser.rs` (JS + TS + JSX)                                              | 15,162 |
+| Semantic            | `swc_ecma_semantic` (TS-only files 2,703; regex validator 2,038)         | 16,617 |
+| Compressor          | `compress.rs` 2,340 + `compress/` 11,009                                 | 13,349 |
+| Mangler             | `mangle.rs` 630, `mangle_props.rs` 1,980 (+ 9,339-line `builtins.txt`)   | 2,610  |
+| Minifier glue       | `options.rs` 537, `dynamic.rs` 97, `id_set.rs` 127, `lib.rs` 86          | 847    |
+| Printer             | `swc_ecma_codegen` (`printer.rs` 5,589, `sourcemap.rs` 795)              | 6,753  |
+| JS bridge           | `swc_bridge` 631 + `swc_bridge_macros` 1,062                             | 1,693  |
 
 For scale, the SWC 1.x minifier crate's `src/` is about 42,000 lines (`swc1: crates/swc_ecma_minifier/src`,
 `find | xargs cat | wc -l`, tests included, so rough).
@@ -106,6 +106,7 @@ assert!(size_of::<SubRange<()>>() == 8);
 assert!(size_of::<NodePayload>() == 8);
 assert!(size_of::<Expr>() == size_of::<NodeId>());
 ```
+
 (`crates/swc_ecma_ast/src/assert_layout.rs:7-23`)
 
 **Typed handles are bare `u32`s.** `#[ast]` turns `struct Program { ... }` into
@@ -221,11 +222,11 @@ fixture test checks that a second compression run changes nothing (`crates/swc_e
 
 **Local peepholes vs global decisions.**
 
-| Kind | Transforms | Where decided |
-| --- | --- | --- |
-| Peephole, on exit | booleans/negation by printed length, comparisons, `typeof` vs `"undefined"`, `a["b"]` to `a.b`, loops, if/return, sequences, `new Error` to `Error` | `compress/booleans.rs:1-12`, `comparisons.rs:1-3`, `properties.rs:1`, `loops.rs`, `tails.rs:1-13`, `builtins.rs:1` |
-| Per statement list | sequences, join `var`s, `hoist_vars` | `statements.rs:1-5`, `vars.rs:1-19` |
-| Whole program, pre-traversal | unused removal, constant inlining (`reduce_vars`), dead branches, single-use function moves (`reduce_funcs`), `collapse_vars`, IIFE param trimming, defines, `drop_console` | `reduce.rs`, `inline.rs:1-27`, `collapse.rs:1-26`, `parameters.rs:1-9`, `defines.rs:1-6`, `calls.rs:1-6` |
+| Kind                         | Transforms                                                                                                                                                                  | Where decided                                                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Peephole, on exit            | booleans/negation by printed length, comparisons, `typeof` vs `"undefined"`, `a["b"]` to `a.b`, loops, if/return, sequences, `new Error` to `Error`                         | `compress/booleans.rs:1-12`, `comparisons.rs:1-3`, `properties.rs:1`, `loops.rs`, `tails.rs:1-13`, `builtins.rs:1` |
+| Per statement list           | sequences, join `var`s, `hoist_vars`                                                                                                                                        | `statements.rs:1-5`, `vars.rs:1-19`                                                                                |
+| Whole program, pre-traversal | unused removal, constant inlining (`reduce_vars`), dead branches, single-use function moves (`reduce_funcs`), `collapse_vars`, IIFE param trimming, defines, `drop_console` | `reduce.rs`, `inline.rs:1-27`, `collapse.rs:1-26`, `parameters.rs:1-9`, `defines.rs:1-6`, `calls.rs:1-6`           |
 
 `collapse_vars` is two-phase too: the analysis finds variables and reads, and the traversal moves
 values on exit with a stack-based forward scan so chains collapse in one go (`collapse.rs:1-12`).
@@ -246,7 +247,7 @@ A separate pass marks reads of initialized, never-removed, non-dynamic local sym
 (`compress.rs:434-473`). `pure_funcs` matches callees by spelling, like terser (`options.rs:388-397`).
 
 **`@__PURE__` only constrains placement.** The compressor reads the annotation
-text from the comment array (`compress/collapse.rs:1631-1660`), but only to *keep* a value in place,
+text from the comment array (`compress/collapse.rs:1631-1660`), but only to _keep_ a value in place,
 because the printer emits each comment before the next node and moving the value would re-attach
 the annotation to another call (`collapse.rs:20-26`, `inline.rs:17-19`). I found no code that drops
 an unused `/*#__PURE__*/` call (grep for `PURE` in `crates/swc_ecma_minifier/src` hits only
@@ -357,18 +358,19 @@ contrast parallelizes inside the optimizer with `maybe_par!` (`swc1: crates/swc_
 
 ## SWC 1.x, briefly
 
-| | SWC 1.x | swc-next |
-| --- | --- | --- |
-| AST | Boxed enum tree; `Ident { span, ctxt: SyntaxContext, sym: Atom }` (`swc1: crates/swc_ecma_ast/src/ident.rs:160-166`) | Flat SoA, 18 B/node, `u32` handles |
-| Scope | hygiene marks via `SyntaxContext` + `ProgramData` usage analyzer | separate `Semantic` model with ids |
+|               | SWC 1.x                                                                                                                                                  | swc-next                                                 |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| AST           | Boxed enum tree; `Ident { span, ctxt: SyntaxContext, sym: Atom }` (`swc1: crates/swc_ecma_ast/src/ident.rs:160-166`)                                     | Flat SoA, 18 B/node, `u32` handles                       |
+| Scope         | hygiene marks via `SyntaxContext` + `ProgramData` usage analyzer                                                                                         | separate `Semantic` model with ids                       |
 | Compress loop | `optimize_unit_repeatedly`: re-`analyze` and re-run pure + optimizer until unchanged, panic past 200 passes (`swc1: .../compress/mod.rs:84-140`, `:182`) | one analysis with an internal fixed point, one traversal |
-| Mangle | after compress, via the shared `renamer` transform (`swc1: .../pass/mangle_names/mod.rs:7`, `:40`) | planned before compress, applied in the same traversal |
-| Parallel | `maybe_par!` in optimizer | none |
-| Coverage | full terser/SWC option surface | 15% exact match on those fixtures |
+| Mangle        | after compress, via the shared `renamer` transform (`swc1: .../pass/mangle_names/mod.rs:7`, `:40`)                                                       | planned before compress, applied in the same traversal   |
+| Parallel      | `maybe_par!` in optimizer                                                                                                                                | none                                                     |
+| Coverage      | full terser/SWC option surface                                                                                                                           | 15% exact match on those fixtures                        |
 
 ## What shave could take
 
 **Lexer**
+
 - Copy the packed 16-byte token with no stored value and the "parser asks for a regex/template
   rescan" contract (`token.rs:528-560`, `parser.rs:10040`). It removes all regex-vs-division
   heuristics from the lexer for about 100 lines.
@@ -378,6 +380,7 @@ contrast parallelizes inside the optimizer with `maybe_par!` (`swc1: crates/swc_
 - Drop JSX/TS rescans (`lexer.rs:1576-1636`) and HTML-like comments outright.
 
 **Parser + AST**
+
 - Take the flat SoA node table with `u32` handles and `(u32, u32)` spans/strings: it's what makes
   `NodeId`-keyed side tables (bitsets, `Vec<u32>`) cheap later. Hand-write it for the JS subset;
   the generated 83k lines and the FFI codecs are the cost of supporting TS, ESTree and JS plugins.
@@ -387,6 +390,7 @@ contrast parallelizes inside the optimizer with `maybe_par!` (`swc1: crates/swc_
 - Keep comments as one sorted array with offsets and recognize `/*!` by text at print time, as here.
 
 **Scope analysis**
+
 - Copy the shape: build after parse, resolve all references in a final pass (hoisting falls out),
   `Symbol`/`Reference`/`Scope` as `Copy` records in id-indexed vecs, a CSR use index per symbol.
 - Drop TS (2,703+ lines), the regex validator (2,038), Annex B (251), TDZ (they don't model it either)
@@ -395,7 +399,8 @@ contrast parallelizes inside the optimizer with `maybe_par!` (`swc1: crates/swc_
 - Never update semantic incrementally; compute once, decide, then mutate.
 
 **Compressor**
-- The single most useful idea: run one analysis, iterate the *decisions* to a fixed point in the
+
+- The single most useful idea: run one analysis, iterate the _decisions_ to a fixed point in the
   analysis (unused chains, inlined constants, dead branches), then apply them in one bottom-up
   traversal keyed by `NodeId` (`reduce.rs:1-8`, `compress.rs:480-530`). It replaces 1.x's
   re-analyze-every-pass loop and gives a free idempotency test.
@@ -407,6 +412,7 @@ contrast parallelizes inside the optimizer with `maybe_par!` (`swc1: crates/swc_
   assumption worth stating in shave's README. With 343 `a[b]` reads, keep computed access impure.
 
 **Mangler**
+
 - Copy slot coloring (lowest slot not used by own scope or captured outer symbols) plus frequency
   sort and the output-frequency alphabet: 630 lines here, maybe 300 without Annex B and `eval`.
 - Plan names before compression so the inliner knows name costs.
@@ -414,6 +420,7 @@ contrast parallelizes inside the optimizer with `maybe_par!` (`swc1: crates/swc_
   globals mean `toplevel` must stay off or those names go in `reserved`.
 
 **Printer**
+
 - Copy lazy semicolons, last-byte space rules, cheaper-quote selection and the number shortening
   rules (`printer.rs:840-868`, `897-922`, `3812-3880`). Use a shortest-roundtrip float formatter;
   this engine uses `zmij_ecma` for the ES `Number::toString` form.
@@ -421,6 +428,7 @@ contrast parallelizes inside the optimizer with `maybe_par!` (`swc1: crates/swc_
   them. A JS-subset printer at 1,500 to 2,000 lines seems realistic.
 
 **Correctness**
+
 - Copy the fixture layout (input, hand-kept output, optional options) and the re-minify stability
   check. Add what swc-next lacks: execute the minified site scripts in an oracle (shave's
   `tasks/oracle.ts` already does) and a size table per script per commit.

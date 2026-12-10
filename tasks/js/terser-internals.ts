@@ -4,7 +4,10 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
-const lib = join(createRequire(import.meta.url).resolve("terser/package.json"), "../lib");
+const lib = join(
+  createRequire(import.meta.url).resolve("terser/package.json"),
+  "../lib",
+);
 const { parse } = await import(join(lib, "parse.js"));
 const ast = await import(join(lib, "ast.js"));
 await import(join(lib, "scope.js"));
@@ -14,7 +17,8 @@ export const terser: any = { ...ast, parse };
 /** Whether terser treats `node` as a name a scope binds or a use resolves. */
 export function isScopeSymbol(node: unknown): boolean {
   return (
-    (node instanceof terser.AST_SymbolRef || node instanceof terser.AST_SymbolDeclaration) &&
+    (node instanceof terser.AST_SymbolRef ||
+      node instanceof terser.AST_SymbolDeclaration) &&
     !(node instanceof terser.AST_SymbolImportForeign) &&
     !(node instanceof terser.AST_SymbolExportForeign)
   );

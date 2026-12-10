@@ -23,25 +23,41 @@ import { minify } from "terser";
 import { isModule, isScopeSymbol, terser } from "./terser-internals.ts";
 
 const require = createRequire(import.meta.url);
-const acorn = require(require.resolve("acorn", { paths: [require.resolve("terser")] })) as typeof import("acorn");
+const acorn = require(
+  require.resolve("acorn", { paths: [require.resolve("terser")] }),
+) as typeof import("acorn");
 const binary = join(import.meta.dir, "../../target/release/examples/mangle");
 const dir = mkdtempSync(join(tmpdir(), "shave-mangle-"));
 class Refused extends Error {}
 
-function shave(path: string, module: boolean, plant = false): { code: string; micros: number } {
-  const run = Bun.spawnSync([binary, path, module ? "module" : "script", ...(plant ? ["collide"] : [])]);
+function shave(
+  path: string,
+  module: boolean,
+  plant = false,
+): { code: string; micros: number } {
+  const run = Bun.spawnSync([
+    binary,
+    path,
+    module ? "module" : "script",
+    ...(plant ? ["collide"] : []),
+  ]);
   if (run.exitCode === 3) throw new Refused(run.stderr.toString().trim());
   if (run.exitCode !== 0) throw new Error(run.stderr.toString().trim());
-  return { code: run.stdout.toString(), micros: Number.parseInt(run.stderr.toString()) };
+  return {
+    code: run.stdout.toString(),
+    micros: Number.parseInt(run.stderr.toString()),
+  };
 }
 
 /** Keys whose Identifier is a name some other code sees, not a binding. */
 function keepsName(parent: any, key: string): boolean {
-  if (parent.type === "MemberExpression") return key === "property" && !parent.computed;
+  if (parent.type === "MemberExpression")
+    return key === "property" && !parent.computed;
   if (parent.type === "Property") return key === "key" && !parent.computed;
   if (parent.type === "ImportSpecifier") return key === "imported";
   if (parent.type === "ExportSpecifier") return key === "exported";
-  if (parent.type === "ExportAllDeclaration" || parent.type === "MetaProperty") return true;
+  if (parent.type === "ExportAllDeclaration" || parent.type === "MetaProperty")
+    return true;
   return false;
 }
 
@@ -52,8 +68,10 @@ function structure(node: any, parent: any = null, key = ""): unknown {
   if (Array.isArray(node)) return node.map((n) => structure(n, parent, key));
   if (node === null || typeof node !== "object") return node;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(node)) if (!DROP.has(k)) out[k] = structure(v, node, k);
-  if (node.type === "Identifier" && parent && !keepsName(parent, key)) out.name = "_";
+  for (const [k, v] of Object.entries(node))
+    if (!DROP.has(k)) out[k] = structure(v, node, k);
+  if (node.type === "Identifier" && parent && !keepsName(parent, key))
+    out.name = "_";
   return out;
 }
 
@@ -79,13 +97,21 @@ function labels(text: string, module: boolean): string[] {
   return out;
 }
 
-function problem(source: string, output: string, module: boolean): string | null {
+function problem(
+  source: string,
+  output: string,
+  module: boolean,
+): string | null {
   const sourceType = module ? "module" : "script";
   let want: string;
   let got: string;
   try {
-    want = JSON.stringify(structure(acorn.parse(source, { ecmaVersion: "latest", sourceType })));
-    got = JSON.stringify(structure(acorn.parse(output, { ecmaVersion: "latest", sourceType })));
+    want = JSON.stringify(
+      structure(acorn.parse(source, { ecmaVersion: "latest", sourceType })),
+    );
+    got = JSON.stringify(
+      structure(acorn.parse(output, { ecmaVersion: "latest", sourceType })),
+    );
   } catch (error) {
     return `acorn rejects the output: ${(error as Error).message}`;
   }
@@ -96,23 +122,40 @@ function problem(source: string, output: string, module: boolean): string | null
   }
   const a = labels(source, module);
   const b = labels(output, module);
-  if (a.length !== b.length) return `binding: ${a.length} vs ${b.length} identifiers`;
+  if (a.length !== b.length)
+    return `binding: ${a.length} vs ${b.length} identifiers`;
   const at = a.findIndex((label, i) => label !== b[i]);
-  return at === -1 ? null : `binding differs at identifier ${at}: ${a[at]} vs ${b[at]}`;
+  return at === -1
+    ? null
+    : `binding differs at identifier ${at}: ${a[at]} vs ${b[at]}`;
 }
 
 const brotli = (text: string) =>
-  brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: text.length } }).length;
+  brotliCompressSync(text, {
+    params: {
+      [constants.BROTLI_PARAM_QUALITY]: 11,
+      [constants.BROTLI_PARAM_SIZE_HINT]: text.length,
+    },
+  }).length;
 
 type Entry = { rel: string; kind: string; source: string };
 const manifest: Entry[] = JSON.parse(readFileSync(process.argv[2]!, "utf8"));
-const files = manifest.filter((e) => e.kind === "js").map((e) => ({ rel: e.rel, path: e.source, corpus: true }));
-for (const extra of process.argv.slice(3)) files.push({ rel: extra, path: extra, corpus: false });
+const files = manifest
+  .filter((e) => e.kind === "js")
+  .map((e) => ({ rel: e.rel, path: e.source, corpus: true }));
+for (const extra of process.argv.slice(3))
+  files.push({ rel: extra, path: extra, corpus: false });
 
 let failed = 0;
 let caught = 0;
 let tried = 0;
-const totals = { shavePlain: 0, shaveMangled: 0, terserPlain: 0, terserMangled: 0, micros: 0 };
+const totals = {
+  shavePlain: 0,
+  shaveMangled: 0,
+  terserPlain: 0,
+  terserMangled: 0,
+  micros: 0,
+};
 for (const { rel, path, corpus } of files) {
   const source = readFileSync(path, "utf8");
   const module = isModule(source);
@@ -145,10 +188,24 @@ for (const { rel, path, corpus } of files) {
   }
   const plainPath = join(dir, "plain.js");
   writeFileSync(plainPath, source);
-  const shavePlain = brotli(Bun.spawnSync([join(import.meta.dir, "../../target/release/examples/roundtrip"), plainPath, module ? "module" : "script"]).stdout.toString());
-  const options = { module, compress: false, format: { comments: false } } as const;
-  const terserPlain = brotli((await minify(source, { ...options, mangle: false })).code!);
-  const terserMangled = brotli((await minify(source, { ...options, mangle: true })).code!);
+  const shavePlain = brotli(
+    Bun.spawnSync([
+      join(import.meta.dir, "../../target/release/examples/roundtrip"),
+      plainPath,
+      module ? "module" : "script",
+    ]).stdout.toString(),
+  );
+  const options = {
+    module,
+    compress: false,
+    format: { comments: false },
+  } as const;
+  const terserPlain = brotli(
+    (await minify(source, { ...options, mangle: false })).code!,
+  );
+  const terserMangled = brotli(
+    (await minify(source, { ...options, mangle: true })).code!,
+  );
   const shaveMangled = brotli(out.code);
   totals.shavePlain += shavePlain;
   totals.shaveMangled += shaveMangled;

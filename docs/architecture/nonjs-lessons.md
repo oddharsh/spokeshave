@@ -11,13 +11,13 @@ carry the `path:line` evidence. Claims I didn't check in code carry
 
 Summed over the whole corpus, the non-JS work is small and lopsided:
 
-| Kind | Input | Fastest full minify measured | Brotli saved by the best engine |
-|---|---|---|---|
-| HTML (74 pages) | 4,718,065 B | site html-minify.ts, 28.7 ms | 24,303 B from the HTML layer alone (2.2%) |
-| JSON (226) | 1,872,666 B | sonic-rs parse+print, 1.48 ms | 0 B: every file is already compact |
-| CSS (9) | 131,923 B | Lightning, 1.9 ms | 19,728 B (54%) |
-| SVG (13) | 31,567 B | svgo, 9.8 ms | 457 B (5.2%) |
-| XML (5) | 41,380 B | quick-xml round-trip, 0.07 ms | 0 B from whitespace |
+| Kind            | Input       | Fastest full minify measured  | Brotli saved by the best engine           |
+| --------------- | ----------- | ----------------------------- | ----------------------------------------- |
+| HTML (74 pages) | 4,718,065 B | site html-minify.ts, 28.7 ms  | 24,303 B from the HTML layer alone (2.2%) |
+| JSON (226)      | 1,872,666 B | sonic-rs parse+print, 1.48 ms | 0 B: every file is already compact        |
+| CSS (9)         | 131,923 B   | Lightning, 1.9 ms             | 19,728 B (54%)                            |
+| SVG (13)        | 31,567 B    | svgo, 9.8 ms                  | 457 B (5.2%)                              |
+| XML (5)         | 41,380 B    | quick-xml round-trip, 0.07 ms | 0 B from whitespace                       |
 
 So HTML is where speed work pays, CSS and inline blocks are where bytes are,
 and JSON and XML are validators that should cost almost nothing.

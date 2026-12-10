@@ -15,25 +15,25 @@ The `swc` crate's minify path runs, in order (`crates/swc/src/lib.rs:1138-1158`)
 5. `fixer` puts parentheses back where precedence needs them.
 6. `Emitter` prints.
 
-| Layer | Path | Lines (no tests/fixtures) |
-| --- | --- | --- |
-| Lexer | `crates/swc_ecma_parser/src/lexer` | 5,437 |
-| Parser (incl. 5,513 TS, 680 JSX) | `crates/swc_ecma_parser/src/parser` | 24,303 |
-| AST (incl. 1,322 TS, 332 JSX) | `crates/swc_ecma_ast/src` | 8,623 |
-| Hygiene core (Mark, SyntaxContext) | `crates/swc_common/src/syntax_pos/hygiene.rs` | 487 |
-| Comments store | `crates/swc_common/src/comments.rs` | 689 |
-| Atoms (`hstr` + wrapper) | `crates/hstr/src`, `crates/swc_atoms/src` | 3,828 + 678 |
-| Resolver | `crates/swc_ecma_transforms_base/src/resolver` | 2,723 |
-| Usage analyzer + `ProgramData` | `crates/swc_ecma_minifier/src/usage_analyzer`, `program_data.rs` | 2,891 + 817 |
-| Compressor: `optimize/` | `crates/swc_ecma_minifier/src/compress/optimize` | 18,012 |
-| Compressor: `pure/` | `crates/swc_ecma_minifier/src/compress/pure` | 12,695 |
-| External DCE (tree shaker) | `crates/swc_ecma_transforms_optimization/src/simplify/dce/mod.rs` | 1,663 |
-| Shared side-effect and eval utils | `crates/swc_ecma_utils/src` | 6,850 |
-| Mangler (minifier glue + renamer) | `crates/swc_ecma_minifier/src/pass/mangle_names`, `crates/swc_ecma_transforms_base/src/rename` | 525 + 2,570 |
-| Property mangler + DOM/JS lists | `crates/swc_ecma_minifier/src/pass/mangle_props.rs`, `src/lists/*.json` | 223 + 8,088 (JSON) |
-| Options (incl. terser shim) | `crates/swc_ecma_minifier/src/option` | 1,215 |
-| Fixer (parens) | `crates/swc_ecma_transforms_base/src/fixer.rs` | 2,283 |
-| Codegen (incl. 1,470 TS) | `crates/swc_ecma_codegen/src` | 10,481 |
+| Layer                              | Path                                                                                           | Lines (no tests/fixtures) |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------- |
+| Lexer                              | `crates/swc_ecma_parser/src/lexer`                                                             | 5,437                     |
+| Parser (incl. 5,513 TS, 680 JSX)   | `crates/swc_ecma_parser/src/parser`                                                            | 24,303                    |
+| AST (incl. 1,322 TS, 332 JSX)      | `crates/swc_ecma_ast/src`                                                                      | 8,623                     |
+| Hygiene core (Mark, SyntaxContext) | `crates/swc_common/src/syntax_pos/hygiene.rs`                                                  | 487                       |
+| Comments store                     | `crates/swc_common/src/comments.rs`                                                            | 689                       |
+| Atoms (`hstr` + wrapper)           | `crates/hstr/src`, `crates/swc_atoms/src`                                                      | 3,828 + 678               |
+| Resolver                           | `crates/swc_ecma_transforms_base/src/resolver`                                                 | 2,723                     |
+| Usage analyzer + `ProgramData`     | `crates/swc_ecma_minifier/src/usage_analyzer`, `program_data.rs`                               | 2,891 + 817               |
+| Compressor: `optimize/`            | `crates/swc_ecma_minifier/src/compress/optimize`                                               | 18,012                    |
+| Compressor: `pure/`                | `crates/swc_ecma_minifier/src/compress/pure`                                                   | 12,695                    |
+| External DCE (tree shaker)         | `crates/swc_ecma_transforms_optimization/src/simplify/dce/mod.rs`                              | 1,663                     |
+| Shared side-effect and eval utils  | `crates/swc_ecma_utils/src`                                                                    | 6,850                     |
+| Mangler (minifier glue + renamer)  | `crates/swc_ecma_minifier/src/pass/mangle_names`, `crates/swc_ecma_transforms_base/src/rename` | 525 + 2,570               |
+| Property mangler + DOM/JS lists    | `crates/swc_ecma_minifier/src/pass/mangle_props.rs`, `src/lists/*.json`                        | 223 + 8,088 (JSON)        |
+| Options (incl. terser shim)        | `crates/swc_ecma_minifier/src/option`                                                          | 1,215                     |
+| Fixer (parens)                     | `crates/swc_ecma_transforms_base/src/fixer.rs`                                                 | 2,283                     |
+| Codegen (incl. 1,470 TS)           | `crates/swc_ecma_codegen/src`                                                                  | 10,481                    |
 
 The whole minifier crate is 41,387 lines of Rust outside tests. JS-only parsing plus the minifier stack is roughly 110k lines before you count `swc_ecma_utils` and `swc_ecma_visit`.
 
@@ -116,17 +116,17 @@ Around the loop, `optimize()` runs SWC's own tree shaker before and after (`crat
 
 ### Terser mapping
 
-| Terser concept | SWC location |
-| --- | --- |
-| `OPT(AST_*)` per-node optimize | `compress/optimize/mod.rs` `VisitMut` (3,722 lines), `visit_mut_expr` at `:2064` |
-| `reduce_vars` / `SymbolDef` stats | `usage_analyzer/` + `program_data.rs` |
+| Terser concept                                                         | SWC location                                                                                                                      |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `OPT(AST_*)` per-node optimize                                         | `compress/optimize/mod.rs` `VisitMut` (3,722 lines), `visit_mut_expr` at `:2064`                                                  |
+| `reduce_vars` / `SymbolDef` stats                                      | `usage_analyzer/` + `program_data.rs`                                                                                             |
 | `tighten_body`: `collapse_vars`, `sequences`, `join_vars`, `if_return` | `compress/optimize/sequences.rs` (2,919), `compress/optimize/if_return.rs`, `compress/pure/vars.rs`, `compress/pure/if_return.rs` |
-| `drop_unused` | `compress/optimize/unused.rs` (1,971) plus external DCE |
-| `inline` levels 1 to 3 | `compress/optimize/inline.rs`, `compress/optimize/iife.rs` (1,738); levels documented at `option/mod.rs:307-313` |
-| `evaluate`, `unsafe_*` | `compress/pure/evaluate.rs`, `compress/optimize/evaluate.rs`, `compress/optimize/unsafes.rs` |
-| `hoist_props` | `Vars::hoisted_props`, `compress/optimize/mod.rs:256-257`, `compress/optimize/props.rs` |
-| `pure_funcs`, `@__PURE__` | `metadata/mod.rs:100-140` turns them into `marks.pure` |
-| compress option JSON | `option/terser.rs:270` `into_config` maps terser keys onto `CompressOptions` |
+| `drop_unused`                                                          | `compress/optimize/unused.rs` (1,971) plus external DCE                                                                           |
+| `inline` levels 1 to 3                                                 | `compress/optimize/inline.rs`, `compress/optimize/iife.rs` (1,738); levels documented at `option/mod.rs:307-313`                  |
+| `evaluate`, `unsafe_*`                                                 | `compress/pure/evaluate.rs`, `compress/optimize/evaluate.rs`, `compress/optimize/unsafes.rs`                                      |
+| `hoist_props`                                                          | `Vars::hoisted_props`, `compress/optimize/mod.rs:256-257`, `compress/optimize/props.rs`                                           |
+| `pure_funcs`, `@__PURE__`                                              | `metadata/mod.rs:100-140` turns them into `marks.pure`                                                                            |
+| compress option JSON                                                   | `option/terser.rs:270` `into_config` maps terser keys onto `CompressOptions`                                                      |
 
 Divergences I found in the code:
 
@@ -152,7 +152,7 @@ The world model is spelled out as a contract in `crates/swc_ecma_minifier/AGENTS
 
 **Scope tree.** The renamer re-analyzes the final AST into a `Scope { kind, data, children: Vec<Scope> }` tree where each node has `all: FxHashSet<Id>` (every id used in this scope or below) and `queue: FxIndexSet<Id>` (bindings declared here, in encounter order) (`crates/swc_ecma_transforms_base/src/rename/analyzer/scope.rs:24-56`). `prepare_renaming` unions children's `all` into parents bottom-up (`scope.rs:99-115`).
 
-**Assignment.** Per scope, a counter `n` starts at 0 and the scope walks its `queue` (`scope.rs:377-420`). For each binding it encodes `n` to a name, skips reserved words and names in `preserved_symbols` or `reserved_output_symbols`, and accepts the first name where `can_rename` holds: no *other* id already given that name is in this scope's `all` set (`scope.rs:284-298`). The record of given names is a `ReverseMap`, a linked list of per-scope maps where `next()` pushes a child frame onto its parent (`crates/swc_ecma_transforms_base/src/rename/analyzer/reverse_map.rs:27-32`, `scope.rs:322`). Siblings each get a frame off the same parent, so they don't see each other's names and reuse `a`, `b`, `c` freely. A child also reuses a parent's name when the parent's binding isn't referenced in the child. That's the slot reuse terser gets from its own scope walk. There's no frequency sort of bindings: order is declaration order.
+**Assignment.** Per scope, a counter `n` starts at 0 and the scope walks its `queue` (`scope.rs:377-420`). For each binding it encodes `n` to a name, skips reserved words and names in `preserved_symbols` or `reserved_output_symbols`, and accepts the first name where `can_rename` holds: no _other_ id already given that name is in this scope's `all` set (`scope.rs:284-298`). The record of given names is a `ReverseMap`, a linked list of per-scope maps where `next()` pushes a child frame onto its parent (`crates/swc_ecma_transforms_base/src/rename/analyzer/reverse_map.rs:27-32`, `scope.rs:322`). Siblings each get a frame off the same parent, so they don't see each other's names and reuse `a`, `b`, `c` freely. A child also reuses a parent's name when the parent's binding isn't referenced in the child. That's the slot reuse terser gets from its own scope walk. There's no frequency sort of bindings: order is declaration order.
 
 **Alphabet.** `CharFreq::compute` prints the whole program once with the minifying codegen into a byte histogram, then subtracts the bytes of every identifier that's about to be renamed (`crates/swc_ecma_minifier/src/util/base54.rs:202-233`). `compile` sorts the 64 chars `a-zA-Z0-9$_` by that frequency, letters before digits (`base54.rs:236-266`). `encode` is the base54 then base64 bijection terser uses, skipping reserved and strict-mode words (`base54.rs:287-327`).
 
@@ -188,55 +188,63 @@ The world model is spelled out as a contract in `crates/swc_ecma_minifier/AGENTS
 
 ## 8. Correctness machinery
 
-| Suite | Where | Size | Check |
-| --- | --- | --- | --- |
-| SWC fixtures | `crates/swc_ecma_minifier/tests/fixture/**` | 975 `input.js`, 975 `output.js`, 308 `config.json` | golden output (`tests/compress.rs:327-329`) |
-| Ported terser compress tests | `tests/terser/compress/**` | 2,188 cases in 144 dirs; 1,735 listed in `tests/passing.txt`, 134 in `tests/postponed.txt` | output compared to `output.terser.js` (`tests/compress.rs:62-66, 663, 767`) |
-| Exec tests | `tests/exec.rs` | 505 `#[test]`s | run input and output in Node, compare stdout (`tests/exec.rs:163-195`) |
-| Terser exec | `tests/terser_exec.rs` | over the terser corpus | Node stdout with timeout (`tests/terser_exec.rs:66, 262-300`) |
-| Full / mangle / pass-1 / pass-default | `tests/full`, `tests/mangle`, `tests/pass-*` | 37 + 22 + more | golden output |
-| Real libraries | `tests/projects`, `benches/full` (12 libs) | | golden output (`tests/compress.rs:546-662`) |
-| Size snapshot | `tests/libs-size.snapshot.md`, `tests/projects-size.snapshot.md` | 12 libs: original, minified, gzip | `bench_libs` compares the table (`tests/size.rs:29-38`) |
-| Fuzzer | `crates/swc_ecma_minifier/fuzz/fuzz_targets/bug.rs` (113 lines) | `Arbitrary` `Module`; skips inputs Node rejects, minifies, then requires the output to run without throwing | crash/throw only, no stdout diff |
-| Reducer | `crates/swc_ecma_minifier/scripts/reduce/reduce.sh` | wraps `creduce` | manual |
+| Suite                                 | Where                                                            | Size                                                                                                        | Check                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| SWC fixtures                          | `crates/swc_ecma_minifier/tests/fixture/**`                      | 975 `input.js`, 975 `output.js`, 308 `config.json`                                                          | golden output (`tests/compress.rs:327-329`)                                 |
+| Ported terser compress tests          | `tests/terser/compress/**`                                       | 2,188 cases in 144 dirs; 1,735 listed in `tests/passing.txt`, 134 in `tests/postponed.txt`                  | output compared to `output.terser.js` (`tests/compress.rs:62-66, 663, 767`) |
+| Exec tests                            | `tests/exec.rs`                                                  | 505 `#[test]`s                                                                                              | run input and output in Node, compare stdout (`tests/exec.rs:163-195`)      |
+| Terser exec                           | `tests/terser_exec.rs`                                           | over the terser corpus                                                                                      | Node stdout with timeout (`tests/terser_exec.rs:66, 262-300`)               |
+| Full / mangle / pass-1 / pass-default | `tests/full`, `tests/mangle`, `tests/pass-*`                     | 37 + 22 + more                                                                                              | golden output                                                               |
+| Real libraries                        | `tests/projects`, `benches/full` (12 libs)                       |                                                                                                             | golden output (`tests/compress.rs:546-662`)                                 |
+| Size snapshot                         | `tests/libs-size.snapshot.md`, `tests/projects-size.snapshot.md` | 12 libs: original, minified, gzip                                                                           | `bench_libs` compares the table (`tests/size.rs:29-38`)                     |
+| Fuzzer                                | `crates/swc_ecma_minifier/fuzz/fuzz_targets/bug.rs` (113 lines)  | `Arbitrary` `Module`; skips inputs Node rejects, minifies, then requires the output to run without throwing | crash/throw only, no stdout diff                                            |
+| Reducer                               | `crates/swc_ecma_minifier/scripts/reduce/reduce.sh`              | wraps `creduce`                                                                                             | manual                                                                      |
 
 The infinite-loop panic at pass 200 (`compress/mod.rs:136-143`) and `debug_assert_valid` after each phase (`crates/swc_ecma_minifier/src/lib.rs:104, 130, 269`) are the in-code guards. I found no dedicated idempotency test (minify twice, compare); `tests/fixture/**/expected.repeat-stdout` (`tests/compress.rs:391`) looks like a repeated-run check **(unverified what it compares)**. No test262 run in the minifier crate.
 
 ## What shave could take
 
 **Lexer**
+
 - Copy: a 256-entry `fn` table plus per-first-letter keyword matchers, and parser-driven regex and `}`-in-template rescans (`table.rs:23-62`, `expr.rs:3330-3341`, `state.rs:455-461`). Parser-driven rescans cost about 60 lines and need no regex heuristic.
 - Copy: the side-slot token payload; `Token` stays a byte and the hot loop moves 12 bytes.
 - Skip: JSX and TS rescans, `CommentsBuffer` checkpoints. The dialect drops TS/JSX; with no backtracking parser, comments can go straight into a sorted `Vec<(u32, Comment)>`. Saves roughly 1,000 of 5,437 lines.
 
 **Parser and AST**
+
 - Copy: 8-byte `Span` of `u32` offsets and 8-byte interned atoms with inline short strings.
 - Skip: per-node `Box`. 1,294 `var` decls across 27 scripts is small enough for an arena or index-based AST, which makes size asserts enforceable (SWC had to comment theirs out, `expr.rs:174`). Dropping TS/JSX/classes/generators removes about 7,500 parser lines and 1,650 AST lines from SWC's totals.
 - Copy: turn `@__PURE__` into a node flag at parse time (SWC needs a 353-line `info_marker` to do it after the fact, `metadata/mod.rs`).
 
 **Scope analysis**
+
 - Skip SWC's hygiene model. Global marks behind a `Mutex`, `(Atom, u32)` hash keys everywhere, and a fresh `Mark::new()` per inlined copy (`inline.rs:895`) exist to make many independent transforms compose. A single-owner minifier can resolve once into `SymbolId(u32)` with struct-of-arrays usage counters. Expect about 800 lines in place of resolver plus analyzer (5,600).
 - Copy the flag inventory, though: `VarUsageInfoFlags` (`program_data.rs:50-112`) is a good checklist of facts the optimizer needs.
 - Dialect win: no `with`/`eval` means no `ScopeData` bail-outs and none of the 45 check sites; refuse both in the parser. Keep an `arguments` flag (it appears 2x on the site) to block param inlining, as SWC does at `inline.rs:64-72`.
 
 **Compressor**
+
 - Copy: the two-tier split. Context-free peepholes in one visitor, analysis-driven rewrites in another, looped to a fixed point with a hard cap (`compress/mod.rs:105-143`).
 - Skip: hand-set `changed` flags at 340 sites. Derive "changed" from a node counter or an output-size hash so a missed flag can't stop the loop silently. Skip full re-analysis per pass if symbol ids make counter updates cheap.
 - Copy: the written assumptions contract (`AGENTS.md:17-54`) as shave's README "unsafe assumptions" list, and the single-use plus cost-model inlining rule (`inline.rs:397-409, 547-592`). The site's 343 dynamic `a[b]` reads mean `INDEXED_WITH_DYNAMIC_KEY` matters for any property-hoisting pass. No classes, getters or generators removes about 300 compressor lines of special cases (114 class, 37 getter/setter, 23 generator mentions).
 
 **Mangler**
+
 - Copy: the scope-tree renamer with per-scope counters and a parent-linked `ReverseMap` (`scope.rs:284-420`, `reverse_map.rs:27-32`). It gets sibling reuse in about 500 lines. Consider sorting each scope's queue by reference count, which SWC skips.
 - Copy: the char-frequency alphabet (print once, subtract renamed idents, sort), 130 lines (`base54.rs:202-266`).
 - Dialect: top-level renaming is unsafe only for the 7 `window.Lens*` cross-file globals; keep a reserved list rather than SWC's eval-driven preserve logic. Skip property mangling with 8,000 lines of DOM lists unless measured.
 
 **Printer**
+
 - Copy: deferred-semicolon writer (`semicolon.rs`, 169 lines) and `minify_number` (`number.rs:221-287`, 67 lines).
 - Skip: the separate 2,283-line fixer. A precedence-aware printer that parenthesizes on the way out is smaller (roughly 150 lines in shave) and can't drift from the tree.
 - Skip source maps unless the site needs them; SWC pays a `Vec` push per token.
 
 **Parallelism**
+
 - Skip. 27 scripts in parallel per file beats SWC's intra-file `maybe_par` thresholds, which never trigger below `cpus * 8` siblings.
 
 **Correctness**
+
 - Copy: exec tests that diff Node stdout between input and output (`tests/exec.rs:163-195`) and the size snapshot table (`tests/size.rs`). shave's oracle already covers both; add SWC's pass-cap panic as an assertion.
 - Take the fuzzer idea one step further than SWC: compare stdout, since SWC's fuzzer only checks that output doesn't throw (`fuzz_targets/bug.rs:75-87`).

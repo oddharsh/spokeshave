@@ -19,21 +19,21 @@ median summed over the site's 13 SVGs and 5 XML files); the full tables are in
 
 `wc -l`, Rust, inline unit tests included.
 
-| Layer | Files | Lines |
-|---|---|---|
-| Reader core and state machine | `src/reader/mod.rs`, `state.rs` | 2,241 + 384 |
-| Borrowed and buffered sources | `src/reader/slice_reader.rs`, `buffered_reader.rs` | 443 + 619 |
-| Namespaces | `src/reader/ns_reader.rs`, `src/name.rs` | 770 + 2,159 |
-| Markup scanners | `src/parser/{element,comment,pi,dtd}.rs` | 775 |
-| Events | `src/events/mod.rs` | 2,132 |
-| Attributes | `src/events/attributes.rs` | 3,172 |
-| Escapes and entity tables | `src/escape.rs` | 3,497 |
-| Encodings | `src/encoding.rs` | 1,349 |
-| Writer | `src/writer.rs` | 732 |
-| Async (tokio) | `src/reader/async_tokio.rs`, `src/writer/async_tokio.rs` | 597 + 647 |
-| serde | `src/de/*.rs`, `src/se/*.rs` | 15,606 |
-| Integration tests | `tests/*.rs` | 21,147 |
-| Fuzz targets | `fuzz/fuzz_targets/*.rs` | 289 |
+| Layer                         | Files                                                    | Lines       |
+| ----------------------------- | -------------------------------------------------------- | ----------- |
+| Reader core and state machine | `src/reader/mod.rs`, `state.rs`                          | 2,241 + 384 |
+| Borrowed and buffered sources | `src/reader/slice_reader.rs`, `buffered_reader.rs`       | 443 + 619   |
+| Namespaces                    | `src/reader/ns_reader.rs`, `src/name.rs`                 | 770 + 2,159 |
+| Markup scanners               | `src/parser/{element,comment,pi,dtd}.rs`                 | 775         |
+| Events                        | `src/events/mod.rs`                                      | 2,132       |
+| Attributes                    | `src/events/attributes.rs`                               | 3,172       |
+| Escapes and entity tables     | `src/escape.rs`                                          | 3,497       |
+| Encodings                     | `src/encoding.rs`                                        | 1,349       |
+| Writer                        | `src/writer.rs`                                          | 732         |
+| Async (tokio)                 | `src/reader/async_tokio.rs`, `src/writer/async_tokio.rs` | 597 + 647   |
+| serde                         | `src/de/*.rs`, `src/se/*.rs`                             | 15,606      |
+| Integration tests             | `tests/*.rs`                                             | 21,147      |
+| Fuzz targets                  | `fuzz/fuzz_targets/*.rs`                                 | 289         |
 
 The part shave would need (reader core, the slice source, markup scanners,
 events, writer) is about 6,700 lines. serde is more than twice that.

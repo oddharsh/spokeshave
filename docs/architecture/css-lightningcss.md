@@ -20,20 +20,20 @@ lower syntax for old browsers, and also why it's 60,000 lines.
 
 `wc -l`, non-test Rust only (inline `#[cfg(test)]` modules cut off).
 
-| Layer | Files | Lines |
-|---|---|---|
-| Tokenizer | `cssparser:src/tokenizer.rs`, `cow_rc_str.rs` | 1,401 + 185 |
-| Parser core (blocks, nesting, backtracking) | `cssparser:src/parser.rs`, `rules_and_declarations.rs` | 1,179 + 540 |
-| Serializer helpers | `cssparser:src/serializer.rs` | 592 |
-| Rule and stylesheet parsers | `src/parser.rs`, `src/stylesheet.rs` | 1,196 + 430 |
-| Rule types + rule-level minify | `src/rules/*.rs` | 6,007 |
-| Property types + shorthand handlers | `src/properties/*.rs` | 22,775 |
-| Value types (color, calc, length, gradient...) | `src/values/*.rs` | 12,166 |
-| Selectors | `src/selector.rs` + `selectors/*.rs` | 2,342 + 7,428 |
-| Media queries | `src/media_query.rs` | 1,894 |
-| Declarations + handler dispatch | `src/declaration.rs` | 746 |
-| Browser compat + prefix data (generated) | `src/compat.rs`, `src/prefixes.rs` | 6,011 + 2,307 |
-| Printer | `src/printer.rs` | 442 |
+| Layer                                          | Files                                                  | Lines         |
+| ---------------------------------------------- | ------------------------------------------------------ | ------------- |
+| Tokenizer                                      | `cssparser:src/tokenizer.rs`, `cow_rc_str.rs`          | 1,401 + 185   |
+| Parser core (blocks, nesting, backtracking)    | `cssparser:src/parser.rs`, `rules_and_declarations.rs` | 1,179 + 540   |
+| Serializer helpers                             | `cssparser:src/serializer.rs`                          | 592           |
+| Rule and stylesheet parsers                    | `src/parser.rs`, `src/stylesheet.rs`                   | 1,196 + 430   |
+| Rule types + rule-level minify                 | `src/rules/*.rs`                                       | 6,007         |
+| Property types + shorthand handlers            | `src/properties/*.rs`                                  | 22,775        |
+| Value types (color, calc, length, gradient...) | `src/values/*.rs`                                      | 12,166        |
+| Selectors                                      | `src/selector.rs` + `selectors/*.rs`                   | 2,342 + 7,428 |
+| Media queries                                  | `src/media_query.rs`                                   | 1,894         |
+| Declarations + handler dispatch                | `src/declaration.rs`                                   | 746           |
+| Browser compat + prefix data (generated)       | `src/compat.rs`, `src/prefixes.rs`                     | 6,011 + 2,307 |
+| Printer                                        | `src/printer.rs`                                       | 442           |
 
 `src/lib.rs` is 33,746 lines and 49 of them are code. The rest is the test
 suite (see Tests).

@@ -21,8 +21,8 @@ pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>
   quotes they don't need. Empty `class`, `id`, `style`, `title`, `name`, `value`,
   `action`, meta `content` and non-script `src` go, as does any value equal to
   its default (`img loading=eager`, `button type=submit`, `script
-  type=text/javascript`, `style type=text/css` and `media=all`, `form
-  method=get`, `a target=_self`, `area shape=rect`).
+type=text/javascript`, `style type=text/css` and `media=all`, `form
+method=get`, `a target=_self`, `area shape=rect`).
 - A boolean attribute loses only an empty or self-named value, so
   `hidden="until-found"` keeps its value (the bug minify-html shipped).
 - A class's spacing collapses; a viewport's commas lose their spaces.

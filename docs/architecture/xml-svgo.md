@@ -20,18 +20,18 @@ median summed over the site's 13 SVGs); the full tables are in
 
 `wc -l`, JS only, comments included.
 
-| Layer | Files | Lines |
-|---|---|---|
-| Tokenizer (dependency) | `sax.js` | 1,866 |
-| Tree build | `lib/parser.js`, `lib/xast.js` | 208 + 56 |
-| Plugin bus | `lib/svgo.js`, `lib/svgo/plugins.js`, `lib/util/visit.js` | 143 + 71 + 36 |
-| Style cascade | `lib/style.js`, `lib/svgo/css-select-adapter.js` | 347 + 103 |
-| Path grammar | `lib/path.js` | 366 |
-| Path math | `plugins/_path.js`, `plugins/_transforms.js` | 829 + 754 |
-| Spec tables | `plugins/_collections.js` | 2,455 |
-| The 34 preset plugins | `plugins/<name>.js` | 5,520 |
-| All 58 plugin files | `plugins/*.js` | 12,187 |
-| Printer | `lib/stringifier.js` | 298 |
+| Layer                  | Files                                                     | Lines         |
+| ---------------------- | --------------------------------------------------------- | ------------- |
+| Tokenizer (dependency) | `sax.js`                                                  | 1,866         |
+| Tree build             | `lib/parser.js`, `lib/xast.js`                            | 208 + 56      |
+| Plugin bus             | `lib/svgo.js`, `lib/svgo/plugins.js`, `lib/util/visit.js` | 143 + 71 + 36 |
+| Style cascade          | `lib/style.js`, `lib/svgo/css-select-adapter.js`          | 347 + 103     |
+| Path grammar           | `lib/path.js`                                             | 366           |
+| Path math              | `plugins/_path.js`, `plugins/_transforms.js`              | 829 + 754     |
+| Spec tables            | `plugins/_collections.js`                                 | 2,455         |
+| The 34 preset plugins  | `plugins/<name>.js`                                       | 5,520         |
+| All 58 plugin files    | `plugins/*.js`                                            | 12,187        |
+| Printer                | `lib/stringifier.js`                                      | 298           |
 
 Measured cost by layer: parse 1.39 ms, 34 plugin passes 9.16 ms, stringify
 0.23 ms. The plugins are 85% of the run.

@@ -6,18 +6,18 @@ terser is the maintained fork of UglifyJS 3. The design is UglifyJS's: one class
 
 ## Layer sizes
 
-| Layer | Files | Lines |
-|---|---|---|
-| Lexer | `lib/parse.js:182-1065` | ~880 |
-| Parser (incl. ~200 lines of TS type stripping) | `lib/parse.js:1066-4201` | ~3,130 |
-| AST classes, walkers | `lib/ast.js`, `lib/transform.js` | 3,529 + 328 |
-| Scope + name mangler | `lib/scope.js` | 1,114 |
-| Property mangler | `lib/propmangle.js` (+ `tools/domprops.js` data, 9,226) | 434 |
-| Compressor | `lib/compress/*.js` (12 files) | 10,841 |
-| Size estimator (used by compressor) | `lib/size.js` | 515 |
-| Printer + source maps | `lib/output.js`, `lib/sourcemap.js` | 2,617 + 150 |
-| ESTree bridge | `lib/mozilla-ast.js` | 2,099 |
-| Driver | `lib/minify.js` | 413 |
+| Layer                                          | Files                                                   | Lines       |
+| ---------------------------------------------- | ------------------------------------------------------- | ----------- |
+| Lexer                                          | `lib/parse.js:182-1065`                                 | ~880        |
+| Parser (incl. ~200 lines of TS type stripping) | `lib/parse.js:1066-4201`                                | ~3,130      |
+| AST classes, walkers                           | `lib/ast.js`, `lib/transform.js`                        | 3,529 + 328 |
+| Scope + name mangler                           | `lib/scope.js`                                          | 1,114       |
+| Property mangler                               | `lib/propmangle.js` (+ `tools/domprops.js` data, 9,226) | 434         |
+| Compressor                                     | `lib/compress/*.js` (12 files)                          | 10,841      |
+| Size estimator (used by compressor)            | `lib/size.js`                                           | 515         |
+| Printer + source maps                          | `lib/output.js`, `lib/sourcemap.js`                     | 2,617 + 150 |
+| ESTree bridge                                  | `lib/mozilla-ast.js`                                    | 2,099       |
+| Driver                                         | `lib/minify.js`                                         | 413         |
 
 The compressor breaks down as `index.js` 4,133, `tighten-body.js` 1,531, `inference.js` 1,132, `reduce-vars.js` 864, `inline.js` 683, `native-objects.js` 538, `evaluate.js` 530, `drop-unused.js` 507, `drop-side-effect-free.js` 394, `common.js` 375, `global-defs.js` 92, `compressor-flags.js` 62.
 
@@ -85,6 +85,7 @@ Statement lists get their own inner fixed point: `tighten_body` runs dead-code r
 **Local peepholes** are the `def_optimize` bodies in `index.js`: `AST_If` to `&&`/`||`/ternary (`lib/compress/index.js:1099`), `AST_Conditional` (`lib/compress/index.js:3230`), `AST_Binary` comparisons and boolean contexts (`lib/compress/index.js:2256`), `AST_Sub` to `AST_Dot` (`lib/compress/index.js:3580`), `AST_Call` builtins (`lib/compress/index.js:1693`), and so on. About 50 `def_optimize` sites live in that one file.
 
 **Whole-scope analyses:**
+
 - `reduce_vars` (`lib/compress/reduce-vars.js`): flow-sensitive "assigned exactly once before every read" tracking. `safe_ids` is an object whose prototype chain is the branch stack; `push` and `pop` create and drop a layer at every `if`, `?:`, `&&`, loop and lambda (`lib/compress/reduce-vars.js:156-166`, `lib/compress/reduce-vars.js:711-722`). `def.fixed` is one of `false` (unknown), a node, or a thunk that builds the value lazily (`lib/compress/reduce-vars.js:327-335`, `lib/scope.js:151-154`); compound assignments build a thunk producing `fixed op right`. IIFE parameters are treated as `var a = arg` (`lib/compress/reduce-vars.js:453-480`).
 - `single_use` is set when a def has exactly one non-recursive reference, in the same loop nesting as its definition, and the value is a non-pinned lambda, a class, or a constant expression in the same scope (`ref_once`, `lib/compress/reduce-vars.js:205-210`; `lib/compress/reduce-vars.js:753-770`). The value `"m"` means single use but modified, which blocks reads (`lib/compress/reduce-vars.js:169`, `lib/compress/reduce-vars.js:765-768`). `escaped` records how deep a value leaks into containing expressions (`lib/compress/reduce-vars.js:228-277`).
 - `collapse_vars` (`lib/compress/tighten-body.js:278-970`, about 690 lines): moves an assignment's value forward into its single later use, scanning statements with a `TreeTransformer` and stopping at anything that might read or write the candidate's lvalues or have side effects.
@@ -100,6 +101,7 @@ Sizes come from `lib/size.js`, a 515-line estimator that sums a per-node `_size`
 **pure_getters** decides whether `a.b` can throw or run a getter. Off: every access may throw (`lib/compress/inference.js:756-758`). The default is `"strict"` (`lib/compress/index.js:261`): access is safe only on things known non-nullish and getter-free, meaning literals, arrays, functions, object literals with no getter properties, and refs whose fixed value is one of those (`lib/compress/inference.js:765-829`). Any other `pure_getters` value makes every access safe except on `null`/`undefined` (`lib/compress/inference.js:761-768`, `is_strict` returns false).
 
 **Assumptions about the world:**
+
 - `toplevel` (off by default): without it, top-level defs count as `exposed`, so they get no fixed values and are never dropped (`lib/compress/index.js:353-360`, `lib/compress/reduce-vars.js:131`, `lib/compress/drop-unused.js:119-120`). It splits into `funcs` and `vars` (`lib/compress/index.js:321-328`).
 - `unsafe_*` is a family of 9 opt-in switches beyond `unsafe` itself (`lib/compress/index.js:272-281`): `unsafe_comps` flips `<`/`<=` (`lib/compress/index.js:2446`), `unsafe_math` reassociates (`lib/compress/index.js:2667`), `unsafe_arrows` turns functions into arrows (`lib/compress/index.js:3876`), `unsafe_methods` turns `p: function(){}` into `p(){}` (`lib/compress/index.js:4059-4062`), `unsafe_Function` rewrites `new Function()` (`lib/compress/index.js:1968`), `unsafe_proto`, `unsafe_regexp`, `unsafe_symbols`, `unsafe_undefined`. Plain `unsafe` lets `evaluate` fold arrays, objects and method calls on host values (`lib/compress/evaluate.js:169-213`, `lib/compress/evaluate.js:521`).
 - `evaluate` is a partial evaluator that runs real operations on the host JS engine (`lib/compress/evaluate.js:272-340`), with BigInt guards for the operators that would throw (`lib/compress/evaluate.js:293-300`).
@@ -122,7 +124,7 @@ Sizes come from `lib/size.js`, a 515-line estimator that sums a per-node `_size`
 
 **Buffer.** A two-string `Rope`: appends go to `current`, which is folded into `committed` once it passes 8,000 characters (`lib/output.js:189-206`). `insertAt` exists so newlines can be inserted after the fact for `max_line_len` (`lib/output.js:207-219`, `lib/output.js:526`).
 
-**Spaces and semicolons** are lazy. `space()` and `semicolon()` only set `might_need_space` and `might_need_semicolon` (`lib/output.js:636-640`, `lib/output.js:670-674`). The next `print` decides: a semicolon is dropped before `}` and kept before `( [ + * / - , . \`` (`lib/output.js:546`, `lib/output.js:566-593`), and a space is emitted only between two identifier chars, `/ /`, `+ +` or `- -` (`lib/output.js:595-606`). With `semicolons: false` it writes a newline instead where ASI is safe (`lib/output.js:574-588`).
+**Spaces and semicolons** are lazy. `space()` and `semicolon()` only set `might_need_space` and `might_need_semicolon` (`lib/output.js:636-640`, `lib/output.js:670-674`). The next `print` decides: a semicolon is dropped before `}` and kept before `( [ + * / - , . \`` (`lib/output.js:546`, `lib/output.js:566-593`), and a space is emitted only between two identifier chars, `/ /`, `+ +`or`- -` (`lib/output.js:595-606`). With `semicolons: false` it writes a newline instead where ASI is safe (`lib/output.js:574-588`).
 
 **Parens.** Each node type gets a `needs_parens` method via `PARENS` (`lib/output.js:1015-1300`), asked from the generic print wrapper (`lib/output.js:995`). `AST_Binary` compares the parser's `PRECEDENCE` of parent and child, with the right-operand and `**` associativity cases and the `??` mixing rule (`lib/output.js:1120-1160`).
 
@@ -151,34 +153,41 @@ Within a run, the "incrementality" is the opposite of incremental: each compress
 ## What shave could take
 
 **Lexer**
+
 - Copy the regex decision as a lexer flag derived from the previous token (`lib/parse.js:405-409`) plus one parser-forced re-lex (`lib/parse.js:1251-1256`). It's about 20 lines and covers every case shave's corpus has.
 - Copy the template brace stack (`lib/parse.js:658-676`, `lib/parse.js:940-945`), about 30 lines. Skip the `Set`-per-char dispatch and `get_full_char` strings; a 256-entry byte table in Rust is smaller and faster.
 - Skip eager decoding and the global `LATEST_RAW`. Store a span and decode lazily, which keeps raw spelling for free. Dropping HTML comments, shebang, octal escapes and the TS stripping saves roughly 300 lines of terser's 880 + 200.
 
 **Parser and AST**
+
 - Copy the arrow cover grammar (`lib/parse.js:1986`, `lib/parse.js:2401`): no backtracking, no re-parse.
 - Skip class-per-node with analysis results stored on nodes. terser's 3,529-line `ast.js` plus 328-line `transform.js` is mostly boilerplate a Rust enum plus a generated visitor replaces. Refusing classes, generators, getters/setters and labels cuts roughly 25 of the 134 node types (`AST_Class*`, `AST_Yield`, accessors, `AST_LabeledStatement`, `AST_With`).
 - Copy the annotation scan (`lib/parse.js:3357-3388`) only if the site uses `@__PURE__`; otherwise keep just the `/*!` legal-comment rule (`lib/output.js:182-188`), about 10 lines.
 
 **Scope**
+
 - Copy the `enclosed` list idea (defs referenced from this or inner scopes, `lib/scope.js:699-707`); it's what makes per-scope name reuse safe and it's simple.
 - Skip "rebuild everything each pass." Give symbols u32 ids and keep reference counts in a side table that transforms update, or run scope once and restrict the compressor to edits that keep counts valid. That trades terser's per-pass `figure_out_scope` cost for maybe 200 lines of bookkeeping.
 - With no `with`/`eval`, drop `pinned()` entirely (about 25 checks) and treat any `with` or `eval(` as a refusal. `arguments` (2 uses) only needs terser's rule that a function using it keeps its params unfixed and uninlined (`lib/compress/reduce-vars.js:125-130`, `lib/compress/inline.js:406`).
 
 **Compressor**
+
 - Copy `reduce_vars`'s model: `fixed` as unknown, node, or lazy thunk, `safe_ids` as a branch stack, and `single_use` from one reference in the same loop depth (`lib/compress/reduce-vars.js:117-210`, `lib/compress/reduce-vars.js:735-773`). It's the engine behind most of terser's wins on `var`-heavy code like the site's 1,294 `var` decls, and it's 864 lines in JS; in Rust with a branch stack of bitsets it should be smaller.
 - Copy the size-model inline rule (`lib/compress/inline.js:297-313`) and the "stop when node count stops shrinking" pass loop (`lib/compress/index.js:460-471`). Skip `collapse_vars` at first (690 lines, `lib/compress/tighten-body.js:278-970`) and measure what it buys on the 27 scripts before writing it.
 - The dialect lets shave pick its world once instead of carrying 9 `unsafe_*` switches and 3 `pure_getters` modes: no getters means `pure_getters: true` semantics are sound for every property access except on null/undefined (`lib/compress/inference.js:761-768`), and the 7 `window.Lens*` globals are the only cross-file names, so `toplevel` can be on for everything else. That removes roughly 400 lines of option plumbing and the `unsafe` branches spread over `evaluate.js`, `inference.js` and `index.js`. The 343 computed reads `a[b]` still need `may_throw` on unknown `a`.
 
 **Mangler**
+
 - Copy the per-scope counter with an `enclosed` skip (`lib/scope.js:741-775`), about 40 lines, and the frequency-sorted alphabet (`lib/scope.js:1015-1092`) for gzip.
 - Improve on terser's declaration-order assignment (`lib/scope.js:880-939`): sort each scope's defs by reference count before naming, a few lines, so hot vars get 1-char names. Slot coloring across sibling scopes comes free from per-scope counters.
 - Skip property mangling (434 lines + 9,226-line DOM list) unless a measurement shows it pays on the site's own objects; its `reserved` list exists because terser can't know which properties are external, and shave can.
 
 **Printer**
+
 - Copy the lazy `might_need_space`/`might_need_semicolon` scheme (`lib/output.js:546-606`) and the `make_num` candidate list (`lib/output.js:2507-2528`); together about 90 lines.
 - Copy fewer-escapes quote choice (`lib/output.js:422-464`). Skip the `Rope` (a `Vec<u8>` or `String` is the right buffer in Rust), beautify, `max_line_len`, `ie8` escapes and comment re-attachment, which together are a large share of the 2,617 lines. Skip source maps unless the site serves them.
 
 **Tests**
+
 - Copy the `expect_stdout` plus `reminify` pattern (`test/compress.js:466-496`, `test/compress.js:692-720`): run input and output, compare stdout, and re-run under every option set. For shave the corpus oracle already does this at site scale; fixtures should do it per case.
 - Copy `log_suspects` option bisection (`test/ufuzz.js:1032-1080`) when a differential run fails; it's the cheapest way to point at a guilty transform.

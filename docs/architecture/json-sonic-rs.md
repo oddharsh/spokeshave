@@ -20,25 +20,25 @@ and printer of the four on our corpus.
 Warm, in-process, 30 iterations, median summed over the 226 files (1,872,666
 B). Tables: [nonjs-bench.md](nonjs-bench.md).
 
-| Layer | ms |
-|---|---|
+| Layer                   | ms   |
+| ----------------------- | ---- |
 | validate (`IgnoredAny`) | 0.98 |
-| parse to `Value` | 0.67 |
-| print | 0.85 |
+| parse to `Value`        | 0.67 |
+| print                   | 0.85 |
 
 Output is byte-equal to Bun on 226/226 files.
 
 ## Size by layer
 
-| Layer | Files | Lines |
-|---|---|---|
-| Scan, parse, skip | `src/parser.rs` | 2,216 |
-| String unescape and escape | `src/util/string.rs` | 709 |
-| SIMD wrappers (NEON, AVX2, AVX-512, fallback) | `sonic-simd/src/*.rs` | 2,438 |
-| Number parsing | `sonic-number/src/*.rs` | 1,473 |
-| `Value` DOM | `src/value/*.rs` (`node.rs` alone 2,405) | 8,983 |
-| serde glue | `src/serde/de.rs`, `src/serde/ser.rs` | 1,444 + 1,547 |
-| Number and string formatting | `src/format.rs` | 567 |
+| Layer                                         | Files                                    | Lines         |
+| --------------------------------------------- | ---------------------------------------- | ------------- |
+| Scan, parse, skip                             | `src/parser.rs`                          | 2,216         |
+| String unescape and escape                    | `src/util/string.rs`                     | 709           |
+| SIMD wrappers (NEON, AVX2, AVX-512, fallback) | `sonic-simd/src/*.rs`                    | 2,438         |
+| Number parsing                                | `sonic-number/src/*.rs`                  | 1,473         |
+| `Value` DOM                                   | `src/value/*.rs` (`node.rs` alone 2,405) | 8,983         |
+| serde glue                                    | `src/serde/de.rs`, `src/serde/ser.rs`    | 1,444 + 1,547 |
+| Number and string formatting                  | `src/format.rs`                          | 567           |
 
 ## 1. Scan
 

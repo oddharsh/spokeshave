@@ -13,16 +13,24 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 const require = createRequire(import.meta.url);
-const acorn = require(require.resolve("acorn", { paths: [require.resolve("terser")] })) as typeof import("acorn");
+const acorn = require(
+  require.resolve("acorn", { paths: [require.resolve("terser")] }),
+) as typeof import("acorn");
 const binary = join(import.meta.dir, "../../target/release/examples/roundtrip");
 
 type Entry = { rel: string; kind: string; module: boolean; source: string };
 
 function parse(text: string): { tree: unknown; module: boolean } {
   try {
-    return { tree: acorn.parse(text, { ecmaVersion: "latest", sourceType: "script" }), module: false };
+    return {
+      tree: acorn.parse(text, { ecmaVersion: "latest", sourceType: "script" }),
+      module: false,
+    };
   } catch {
-    return { tree: acorn.parse(text, { ecmaVersion: "latest", sourceType: "module" }), module: true };
+    return {
+      tree: acorn.parse(text, { ecmaVersion: "latest", sourceType: "module" }),
+      module: true,
+    };
   }
 }
 
@@ -33,7 +41,8 @@ function normalize(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(normalize);
   if (node === null || typeof node !== "object") return node;
   const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(node)) if (!DROP.has(key)) out[key] = normalize(value);
+  for (const [key, value] of Object.entries(node))
+    if (!DROP.has(key)) out[key] = normalize(value);
   return out;
 }
 const shape = (text: string) => JSON.stringify(normalize(parse(text).tree));
@@ -43,7 +52,11 @@ function firstDiff(a: unknown, b: unknown, path = "$"): string | null {
   if (JSON.stringify(a) === JSON.stringify(b)) return null;
   if (a && b && typeof a === "object" && typeof b === "object") {
     for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
-      const found = firstDiff((a as any)[key], (b as any)[key], `${path}.${key}`);
+      const found = firstDiff(
+        (a as any)[key],
+        (b as any)[key],
+        `${path}.${key}`,
+      );
       if (found) return found;
     }
   }
@@ -73,7 +86,9 @@ for (const entry of manifest.filter((e) => e.kind === "js")) {
     printed = shave(source, module);
   } catch (error) {
     failed++;
-    console.log(`FAIL ${entry.rel}: shave refused: ${(error as Error).message}`);
+    console.log(
+      `FAIL ${entry.rel}: shave refused: ${(error as Error).message}`,
+    );
     continue;
   }
   bytesIn += source.length;
@@ -83,7 +98,8 @@ for (const entry of manifest.filter((e) => e.kind === "js")) {
     const want = normalize(parse(source).tree);
     const got = normalize(parse(printed).tree);
     problem = firstDiff(want, got);
-    if (!problem && shave(printed, module) !== printed) problem = "printing twice changed the text";
+    if (!problem && shave(printed, module) !== printed)
+      problem = "printing twice changed the text";
   } catch (error) {
     problem = `acorn rejects the output: ${(error as Error).message}`;
   }
@@ -100,5 +116,9 @@ for (const entry of manifest.filter((e) => e.kind === "js")) {
     if (shape(planted) !== shape(source)) controlCaught++;
   }
 }
-console.log(`\n${failed} failed; ${bytesIn} -> ${bytesOut} B (whitespace and comments only); control caught ${controlCaught}/${controlTried}`);
-process.exit(failed === 0 && controlCaught === controlTried && controlTried > 0 ? 0 : 1);
+console.log(
+  `\n${failed} failed; ${bytesIn} -> ${bytesOut} B (whitespace and comments only); control caught ${controlCaught}/${controlTried}`,
+);
+process.exit(
+  failed === 0 && controlCaught === controlTried && controlTried > 0 ? 0 : 1,
+);

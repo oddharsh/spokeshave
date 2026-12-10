@@ -15,11 +15,11 @@ with inline CSS and JS minification off.
 Warm, in-process, 30 iterations, median over the site's 74 pages
 (4,718,065 B). The tables and method live in `nonjs-bench.md`.
 
-| Run | Median | Throughput |
-|---|---|---|
-| minify-html, the site's old Cfg (inline CSS/JS off) | 32.6 ms | 145 MB/s |
-| minify-html, inline CSS/JS on (Lightning CSS + Oxc inside) | 89.4 ms | 53 MB/s |
-| site `html-minify.ts` in Bun, same rules | 29.4 ms | 160 MB/s |
+| Run                                                        | Median  | Throughput |
+| ---------------------------------------------------------- | ------- | ---------- |
+| minify-html, the site's old Cfg (inline CSS/JS off)        | 32.6 ms | 145 MB/s   |
+| minify-html, inline CSS/JS on (Lightning CSS + Oxc inside) | 89.4 ms | 53 MB/s    |
+| site `html-minify.ts` in Bun, same rules                   | 29.4 ms | 160 MB/s   |
 
 The old Cfg is `minify_html_cfg` in `~/noodling/arch-study/bench-nonjs/src/main.rs:93-112`.
 Bytes: 4,718,065 raw and 1,086,178 brotli q11 go to 4,426,982 and 1,061,888
@@ -33,17 +33,17 @@ With inline CSS/JS on it reaches 4,224,669 and 1,017,333 (10.5% and 6.3%) for
 `wc -l`, non-test Rust. The generated tables (`minify-html-common/src/gen/*.rs`)
 are one-line `include!`s of files `minify-html-common/build.rs` writes.
 
-| Layer | Files | Lines |
-|---|---|---|
-| Parse (cursor + recursive descent) | `minify-html/src/parse/*.rs` | 828 |
-| AST | `minify-html/src/ast/mod.rs`, `c14n.rs` | 175 + 152 |
-| Transform + print (one walk) | `minify-html/src/minify/*.rs` | 971 |
-| of which attribute values | `minify-html/src/minify/attr.rs` | 462 |
-| Entities | `minify-html/src/entity/decode.rs`, `encode.rs` | 165 + 70 |
-| Spec tables (omission, whitespace, void) | `minify-html-common/src/spec/**` | 633 |
-| Byte classes, trie, replacer | `minify-html-common/src/whitespace.rs`, `pattern.rs` | 75 + 87 |
-| Table generator | `minify-html-common/build.rs` | 554 |
-| The older in-place variant | `minify-html-onepass/src/**` (all files) | 2,388 |
+| Layer                                    | Files                                                | Lines     |
+| ---------------------------------------- | ---------------------------------------------------- | --------- |
+| Parse (cursor + recursive descent)       | `minify-html/src/parse/*.rs`                         | 828       |
+| AST                                      | `minify-html/src/ast/mod.rs`, `c14n.rs`              | 175 + 152 |
+| Transform + print (one walk)             | `minify-html/src/minify/*.rs`                        | 971       |
+| of which attribute values                | `minify-html/src/minify/attr.rs`                     | 462       |
+| Entities                                 | `minify-html/src/entity/decode.rs`, `encode.rs`      | 165 + 70  |
+| Spec tables (omission, whitespace, void) | `minify-html-common/src/spec/**`                     | 633       |
+| Byte classes, trie, replacer             | `minify-html-common/src/whitespace.rs`, `pattern.rs` | 75 + 87   |
+| Table generator                          | `minify-html-common/build.rs`                        | 554       |
+| The older in-place variant               | `minify-html-onepass/src/**` (all files)             | 2,388     |
 
 ## 1. Tokenize
 

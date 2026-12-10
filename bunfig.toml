@@ -3,3 +3,20 @@ exact = true
 linker = "isolated"
 # Refuse any version younger than a day, so a compromised release has time to be pulled.
 minimumReleaseAge = 86400
+
+[lint]
+# Test inputs are written to be refused or to break parsers (`with`, private
+# names, unterminated comments), so linting them reports what they're for.
+ignorePatterns = [
+  "crates/**/tests/fixtures/**",
+  "tasks/js/hard-cases.js",
+  "tasks/js/scope-cases.js",
+]
+
+[fmt]
+# Same inputs: formatting one would change the text its test pins.
+ignorePatterns = [
+  "crates/**/tests/fixtures/**",
+  "tasks/js/hard-cases.js",
+  "tasks/js/scope-cases.js",
+]

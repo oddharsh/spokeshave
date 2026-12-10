@@ -7,8 +7,8 @@ repository.workspace = true
 version.workspace = true
 
 [dependencies]
-memchr            = { workspace = true }
-rustc-hash        = { workspace = true }
+memchr = { workspace = true }
+rustc-hash = { workspace = true }
 shave_diagnostics = { workspace = true }
 
 [dev-dependencies]

@@ -16,12 +16,12 @@ care, and copies every byte it didn't touch straight from the input.
 Warm, in-process, 30 iterations, median over 74 site pages (4,718,065 B).
 Tables and method in `nonjs-bench.md`.
 
-| Run | Median | Throughput |
-|---|---|---|
-| Passthrough, no handlers | 2.2 ms | 2.1 GB/s |
-| `element!("*")` and `text!("*")` handlers | 10.9 ms | 431 MB/s |
-| html5ever tokenizer alone (for scale) | 22.4 ms | 210 MB/s |
-| minify-html (for scale) | 32.6 ms | 145 MB/s |
+| Run                                       | Median  | Throughput |
+| ----------------------------------------- | ------- | ---------- |
+| Passthrough, no handlers                  | 2.2 ms  | 2.1 GB/s   |
+| `element!("*")` and `text!("*")` handlers | 10.9 ms | 431 MB/s   |
+| html5ever tokenizer alone (for scale)     | 22.4 ms | 210 MB/s   |
+| minify-html (for scale)                   | 32.6 ms | 145 MB/s   |
 
 The bench asserts passthrough output equals the input on every page
 (`~/noodling/arch-study/bench-nonjs/src/main.rs:226-228`), and the handler
@@ -32,18 +32,18 @@ variant is at `:203-224`.
 `wc -l`, non-test Rust (lines before the first `#[cfg(test)]`, and without
 `selectors_vm/tests.rs`).
 
-| Layer | Path | Files | Lines |
-|---|---|---|---|
-| Shared grammar (state DSL + states) | `src/parser/state_machine/**` | 22 | 1,463 |
-| Full lexer (actions, lexeme outlines) | `src/parser/lexer/**` | 5 | 782 |
-| Tag scanner | `src/parser/tag_scanner/**` | 3 | 334 |
-| Tree-builder simulator | `src/parser/tree_builder_simulator/**` | 3 | 973 |
-| Parser switch | `src/parser/mod.rs` | 1 | 160 |
-| Selector VM (parse, compile, run) | `src/selectors_vm/**` | 9 | 2,308 |
-| Dispatcher, stream buffer | `src/transform_stream/**` | 2 | 766 |
-| Tokens and element API | `src/rewritable_units/**` | 17 | 3,627 |
-| Rewriter, settings, handlers | `src/rewriter/**` | 4 | 2,417 |
-| Memory limiter, arena | `src/memory/**` | 4 | 235 |
+| Layer                                 | Path                                   | Files | Lines |
+| ------------------------------------- | -------------------------------------- | ----- | ----- |
+| Shared grammar (state DSL + states)   | `src/parser/state_machine/**`          | 22    | 1,463 |
+| Full lexer (actions, lexeme outlines) | `src/parser/lexer/**`                  | 5     | 782   |
+| Tag scanner                           | `src/parser/tag_scanner/**`            | 3     | 334   |
+| Tree-builder simulator                | `src/parser/tree_builder_simulator/**` | 3     | 973   |
+| Parser switch                         | `src/parser/mod.rs`                    | 1     | 160   |
+| Selector VM (parse, compile, run)     | `src/selectors_vm/**`                  | 9     | 2,308 |
+| Dispatcher, stream buffer             | `src/transform_stream/**`              | 2     | 766   |
+| Tokens and element API                | `src/rewritable_units/**`              | 17    | 3,627 |
+| Rewriter, settings, handlers          | `src/rewriter/**`                      | 4     | 2,417 |
+| Memory limiter, arena                 | `src/memory/**`                        | 4     | 235   |
 
 ## 1. Tokenize
 

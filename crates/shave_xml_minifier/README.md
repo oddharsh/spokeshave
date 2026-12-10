@@ -29,8 +29,7 @@ prints it back.
 Any DOCTYPE, processing instructions other than the leading declaration,
 entities beyond the 5 predefined and numeric references, an encoding other
 than UTF-8, a BOM, path data with exponents or a stray comma, `]]>` in text,
-`--` in a comment, duplicate attributes, mismatched tags, and nesting past
-256. No corpus file hits a refusal.
+`--` in a comment, duplicate attributes, mismatched tags, and nesting past 256. No corpus file hits a refusal.
 
 ## Unsafe assumptions
 

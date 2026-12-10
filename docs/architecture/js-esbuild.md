@@ -15,19 +15,19 @@ the linker.
 
 `wc -l`, non-test Go only.
 
-| Layer | Files | Lines |
-|---|---|---|
-| Lexer | `internal/js_lexer/js_lexer.go`, `tables.go` | 2,665 + 382 = 3,047 |
-| Parser + visit + compressor | `internal/js_parser/js_parser.go` | 18,846 |
-| Lowering (older targets) | `js_parser_lower.go`, `js_parser_lower_class.go` | 2,152 + 2,600 |
-| TypeScript | `internal/js_parser/ts_parser.go` | 2,086 |
-| AST types | `internal/js_ast/js_ast.go` | 1,860 |
-| Side effects, folding, if-mangling | `internal/js_ast/js_ast_helpers.go` | 3,016 |
-| Identifier tables (generated) | `internal/js_ast/unicode.go`, `js_ident.go` | 2,065 + 247 |
-| Shared AST (Ref, Symbol, name minifier) | `internal/ast/ast.go` | 827 |
-| Known globals for side effects | `internal/config/globals.go` | 1,064 |
-| Renamer | `internal/renamer/renamer.go` | 662 |
-| Printer | `internal/js_printer/js_printer.go` | 5,025 |
+| Layer                                   | Files                                            | Lines               |
+| --------------------------------------- | ------------------------------------------------ | ------------------- |
+| Lexer                                   | `internal/js_lexer/js_lexer.go`, `tables.go`     | 2,665 + 382 = 3,047 |
+| Parser + visit + compressor             | `internal/js_parser/js_parser.go`                | 18,846              |
+| Lowering (older targets)                | `js_parser_lower.go`, `js_parser_lower_class.go` | 2,152 + 2,600       |
+| TypeScript                              | `internal/js_parser/ts_parser.go`                | 2,086               |
+| AST types                               | `internal/js_ast/js_ast.go`                      | 1,860               |
+| Side effects, folding, if-mangling      | `internal/js_ast/js_ast_helpers.go`              | 3,016               |
+| Identifier tables (generated)           | `internal/js_ast/unicode.go`, `js_ident.go`      | 2,065 + 247         |
+| Shared AST (Ref, Symbol, name minifier) | `internal/ast/ast.go`                            | 827                 |
+| Known globals for side effects          | `internal/config/globals.go`                     | 1,064               |
+| Renamer                                 | `internal/renamer/renamer.go`                    | 662                 |
+| Printer                                 | `internal/js_printer/js_printer.go`              | 5,025               |
 
 Inside `js_parser.go`, the compressor is spread across the visitor. The biggest
 single chunks: `visitAndAppendStmt` at `internal/js_parser/js_parser.go:10393-11610`
@@ -69,6 +69,7 @@ buffered; lookahead is done by copying the whole `Lexer` struct and restoring
 it (`internal/js_parser/js_parser.go:2969-2987`).
 
 **Re-lexing.** The parser drives every ambiguous case:
+
 - Regex vs division: the lexer always emits `TSlash` or `TSlashEquals`; when the
   parser is in prefix position it calls `ScanRegExp()`, which rescans from the
   slash (`internal/js_parser/js_parser.go:3715-3719`,
@@ -171,6 +172,7 @@ prefix sidesteps it by only running before any other statement
 (`internal/js_ast/js_ast.go:1316-1319`).
 
 **`with` and direct `eval`.** Cheap, conservative pins:
+
 - `findSymbol` sets `MustNotBeRenamed` on any name resolved through a `with`
   scope (`internal/js_parser/js_parser.go:8745-8750`); hoisting does the same
   for vars hoisted past `with` (`:1660-1662`).
@@ -200,6 +202,7 @@ whole list to `mangleStmts` (`internal/js_parser/js_parser.go:9125-9153`).
 Nothing is revisited, and no transform enables a second round.
 
 **Statement-list peepholes** in `mangleStmts` (`:9156-9675`):
+
 - Single-use inlining: if the previous statement is a `let`/`const` with one
   identifier whose use count is 1, try substituting the initializer into the
   current statement; loop while it succeeds (`:9218-9275`). It skips `var`
@@ -232,6 +235,7 @@ everything except hoisted `var` names and function declarations
 Uses inside dead code don't count toward `UseCountEstimate` (`:1730-1733`).
 
 **Inlining, all of it.**
+
 - Const prefix: `const` declarations with primitive values, at the start of a
   block, before anything with side effects, go into `constValues` and get
   substituted at use sites (`:10789-10808`, gate `isSafeForConstLocalPrefix`
@@ -250,6 +254,7 @@ Uses inside dead code don't count toward `UseCountEstimate` (`:1730-1733`).
 
 **Side-effect model** (`ExprCanBeRemovedIfUnused`,
 `internal/js_ast/js_ast_helpers.go:2432` onward):
+
 - Literals, functions, arrows, `this` are pure (`:2440-2442`).
 - A bound identifier is pure; an unbound one isn't, since it may throw or hit a
   global getter (`:2450-2475`).
@@ -376,16 +381,16 @@ so it isn't a pure emitter.
 
 ## 8. Correctness machinery
 
-| Tool | What it checks | Where |
-|---|---|---|
-| Go unit tests | 3,235 `expectPrinted*` calls, 525 of them `expectPrintedMangle`: exact output strings | `internal/js_parser/js_parser_test.go:62-99` |
-| Printer tests | 759 cases incl. number and quote output | `internal/js_printer/js_printer_test.go` |
-| Bundler snapshots | 120 DCE cases among about 950 snapshot tests in 14 text files | `internal/bundler_tests/snapshots/` |
-| test262 | parse, reprint, reprint must be byte-identical (idempotency of the non-minified printer), then minify twice and require it to parse. It never runs minified output | `scripts/test262.js:225-277`, `Makefile:698-713` |
-| UglifyJS suite | runs uglify's own compress tests through esbuild with `minify: true`, executes output in uglify's sandbox and compares stdout; pinned uglify commit, explicit known-failure list | `scripts/uglify-tests.js:127`, `:232-275`, `Makefile:718-729` |
-| Terser suite | same idea, pinned terser commit, also reminifies | `scripts/terser-tests.js:121`, `:292`, `Makefile:852-857` |
-| End-to-end | 160 `minify` mentions among CLI build tests | `scripts/end-to-end-tests.js` |
-| Fuzzer | random destructuring patterns through lowering (`target: 'es6'`); it never enables minify | `scripts/destructuring-fuzzer.js:350-397` |
+| Tool              | What it checks                                                                                                                                                                   | Where                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Go unit tests     | 3,235 `expectPrinted*` calls, 525 of them `expectPrintedMangle`: exact output strings                                                                                            | `internal/js_parser/js_parser_test.go:62-99`                  |
+| Printer tests     | 759 cases incl. number and quote output                                                                                                                                          | `internal/js_printer/js_printer_test.go`                      |
+| Bundler snapshots | 120 DCE cases among about 950 snapshot tests in 14 text files                                                                                                                    | `internal/bundler_tests/snapshots/`                           |
+| test262           | parse, reprint, reprint must be byte-identical (idempotency of the non-minified printer), then minify twice and require it to parse. It never runs minified output               | `scripts/test262.js:225-277`, `Makefile:698-713`              |
+| UglifyJS suite    | runs uglify's own compress tests through esbuild with `minify: true`, executes output in uglify's sandbox and compares stdout; pinned uglify commit, explicit known-failure list | `scripts/uglify-tests.js:127`, `:232-275`, `Makefile:718-729` |
+| Terser suite      | same idea, pinned terser commit, also reminifies                                                                                                                                 | `scripts/terser-tests.js:121`, `:292`, `Makefile:852-857`     |
+| End-to-end        | 160 `minify` mentions among CLI build tests                                                                                                                                      | `scripts/end-to-end-tests.js`                                 |
+| Fuzzer            | random destructuring patterns through lowering (`target: 'es6'`); it never enables minify                                                                                        | `scripts/destructuring-fuzzer.js:350-397`                     |
 
 No Go `Fuzz*` targets exist under `internal/` (grep found none). No size-snapshot
 tracking in repo that I found **(unverified: there may be an external
@@ -399,6 +404,7 @@ miscompile reports.
 ## What shave could take
 
 **Lexer**
+
 - Take: parser-driven re-lexing (`ScanRegExp` on prefix `/`, rescan `}` as a
   template continuation). It needs zero lexer state for braces and costs about
   25 lines. Take lazy string decoding with an ASCII fast path.
@@ -408,6 +414,7 @@ miscompile reports.
   comments. Refuse them. Roughly 600 of esbuild's 3,047 lexer lines don't apply.
 
 **Parser and AST**
+
 - Take: one `u32` start offset per node and no end offset. Take shared
   singletons for payload-free nodes; in Rust that's just enum variants with no
   data.
@@ -421,6 +428,7 @@ miscompile reports.
   lines are TS, JSX, classes, lowering and bundler import plumbing **(unverified estimate)**.
 
 **Scope analysis**
+
 - Take: the flat symbol vector with `u32` ids, the parse-pass scope list
   replayed in pass 2 with a location assertion, and pin-on-sight for
   hazards. Take the `recordUsage` / `ignoreUsage` counter discipline, and
@@ -433,6 +441,7 @@ miscompile reports.
   might).
 
 **Compressor**
+
 - Take: the size-guarded fold list (`ShouldFoldBinaryOperatorWhenMinifying`)
   and the `mangleStmts` peephole catalog, as one bottom-up walk with no fixed
   point. That's esbuild's main lesson: one pass gets most of the bytes.
@@ -447,6 +456,7 @@ miscompile reports.
   assumption.
 
 **Mangler**
+
 - Take: slot assignment by scope depth with sibling reuse, frequency sort, and
   the char-histogram alphabet. About 400 lines of renamer logic covers it, and
   it needs no interference graph.
@@ -458,6 +468,7 @@ miscompile reports.
   automatically because they're property accesses on `window`.
 
 **Printer**
+
 - Take: the `stmtStart` offset trick, lazy semicolons, last-byte space checks,
   the quote-cost counter, and the number surgery over a shortest round-trip
   float (Rust's `ryu` or `{}` formatting gives the shortest digits).
@@ -467,6 +478,7 @@ miscompile reports.
   scripts, which removes the per-mapping branch.
 
 **Correctness**
+
 - Take: test262's reprint-must-be-identical check as a shave idempotency gate
   (`minify(minify(x)) == minify(x)` is a cheap property test).
 - Take: the uglify/terser `expect_stdout` corpora as an execution oracle, after

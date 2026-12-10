@@ -16,24 +16,24 @@ arena `Program` and a `Scoping` symbol table.
 directories. Files with an inline `#[cfg(test)] mod` still count those lines,
 so treat these as upper bounds.
 
-| Layer | Path | Lines |
-|---|---|---|
-| Lexer (the one the parser uses) | `crates/oxc_parser/src/lexer/` | 9,655 |
-| Standalone SIMD lexer (incubating, unused by the parser) | `crates/oxc_lexer/src/` | 16,031 |
-| SIMD helpers for it | `crates/oxc_simd/src/` | 4,125 |
-| Parser, JS only | `crates/oxc_parser/src/` minus `lexer/`, `ts/`, `jsx/` | 16,963 |
-| Parser, TS + JSX | `crates/oxc_parser/src/ts/`, `jsx/` | 3,943 |
-| Arena allocator and arena collections | `crates/oxc_allocator/src/` | 14,724 |
-| AST, hand-written | `crates/oxc_ast/src/` (`ast/js.rs` 2,982, `ast/ts.rs` 1,930) | 13,782 |
-| AST, generated (builders, derives, layout asserts) | `crates/oxc_ast/src/generated/` | 67,639 |
-| Span, string types | `crates/oxc_span/src/`, `crates/oxc_str/src/` | 2,142 + 3,301 |
-| Semantic (scopes, symbols, references) | `crates/oxc_semantic/src/` (1,846 of it syntax checker) | 11,774 |
-| Ids, flags, keywords | `crates/oxc_syntax/src/` | 3,630 |
-| Compressor, hand-written | `crates/oxc_minifier/src/` (peephole 14,122, traverse ctx 5,298) | 22,973 |
-| Compressor, generated traverse with ancestor stack | `crates/oxc_minifier/src/generated/` | 26,952 |
-| Side effects, constant eval | `crates/oxc_ecmascript/src/` | 7,477 |
-| Mangler | `crates/oxc_mangler/src/` | 1,504 |
-| Printer | `crates/oxc_codegen/src/` (1,060 of it source maps) | 8,767 |
+| Layer                                                    | Path                                                             | Lines         |
+| -------------------------------------------------------- | ---------------------------------------------------------------- | ------------- |
+| Lexer (the one the parser uses)                          | `crates/oxc_parser/src/lexer/`                                   | 9,655         |
+| Standalone SIMD lexer (incubating, unused by the parser) | `crates/oxc_lexer/src/`                                          | 16,031        |
+| SIMD helpers for it                                      | `crates/oxc_simd/src/`                                           | 4,125         |
+| Parser, JS only                                          | `crates/oxc_parser/src/` minus `lexer/`, `ts/`, `jsx/`           | 16,963        |
+| Parser, TS + JSX                                         | `crates/oxc_parser/src/ts/`, `jsx/`                              | 3,943         |
+| Arena allocator and arena collections                    | `crates/oxc_allocator/src/`                                      | 14,724        |
+| AST, hand-written                                        | `crates/oxc_ast/src/` (`ast/js.rs` 2,982, `ast/ts.rs` 1,930)     | 13,782        |
+| AST, generated (builders, derives, layout asserts)       | `crates/oxc_ast/src/generated/`                                  | 67,639        |
+| Span, string types                                       | `crates/oxc_span/src/`, `crates/oxc_str/src/`                    | 2,142 + 3,301 |
+| Semantic (scopes, symbols, references)                   | `crates/oxc_semantic/src/` (1,846 of it syntax checker)          | 11,774        |
+| Ids, flags, keywords                                     | `crates/oxc_syntax/src/`                                         | 3,630         |
+| Compressor, hand-written                                 | `crates/oxc_minifier/src/` (peephole 14,122, traverse ctx 5,298) | 22,973        |
+| Compressor, generated traverse with ancestor stack       | `crates/oxc_minifier/src/generated/`                             | 26,952        |
+| Side effects, constant eval                              | `crates/oxc_ecmascript/src/`                                     | 7,477         |
+| Mangler                                                  | `crates/oxc_mangler/src/`                                        | 1,504         |
+| Printer                                                  | `crates/oxc_codegen/src/` (1,060 of it source maps)              | 8,767         |
 
 The hand-written core a minifier needs (parser lexer, JS parser, hand AST,
 semantic, compressor, ecmascript, mangler, codegen) is about 93,000 lines. The
@@ -426,6 +426,7 @@ is cached across runs.
 ## What shave could take
 
 **Lexer**
+
 - Copy: the 16-byte packed token with no value, plus a side map of decoded
   strings keyed by start offset for the rare escaped token
   (`lexer/token.rs:9-54`, `lexer/mod.rs:132-138`). The 27 site scripts are
@@ -438,6 +439,7 @@ is cached across runs.
   and JSX lexing, about 200 lines.
 
 **Parser and AST**
+
 - Copy: arena AST with boxed variants so every enum is 16 bytes, guarded by
   `size_of` asserts in a test (`oxc_ast/src/lib.rs:108-124`). Cheap to write,
   and it keeps node size an explicit decision.
@@ -449,6 +451,7 @@ is cached across runs.
   shave won't generate anyway. A hand AST for the dialect is maybe 1,500 lines.
 
 **Scope analysis**
+
 - Copy: struct-of-arrays tables with `NonMaxU32` ids and deferred resolution
   (one flat list, walk up the parent chain at the end; `builder.rs:736-785`).
   Hoisting and forward references fall out for free, which matters with 1,294
@@ -464,6 +467,7 @@ is cached across runs.
   the site uses `arguments` twice.
 
 **Compressor**
+
 - Copy: one bottom-up traversal per pass with rules dispatched by node kind in
   `exit_expression` (`peephole/mod.rs:535-668`), and a capped fixed-point loop
   driven by a "changed" flag. Expect 2 passes (`minsize.snap`).
@@ -480,6 +484,7 @@ is cached across runs.
   member, import/export and generator rules (several thousand lines).
 
 **Mangler**
+
 - Copy the whole algorithm: liveness bitsets per slot over the scope tree,
   greedy lowest-free-slot assignment in pre-order, frequency ranking, then
   source-order handout within a length bucket (`lib.rs:620-898`). Without eval,
@@ -493,6 +498,7 @@ is cached across runs.
   defaults to off for scripts, `lib.rs:63-67`).
 
 **Printer**
+
 - Copy: esbuild/oxc precedence plus a `u8` context bitset, lazy semicolons,
   space-before-identifier by last byte, deferred quote choice, and the number
   shortener (`lib.rs:717-823`, `str.rs:49-300`, `number_literal.rs:8-70`). About
@@ -501,6 +507,7 @@ is cached across runs.
   beyond inline, TS and JSX printing.
 
 **Correctness**
+
 - Copy: `test(input, expected)` with both sides normalized through
   parse-and-print, and the idempotency check (print, reminify, compare;
   `driver.rs:133-149`). Copy the size snapshot with iteration counts.

@@ -19,11 +19,11 @@ the tape. Strings are unescaped in place, so the input must be `&mut [u8]`.
 Warm, in-process, 30 iterations, median summed over the 226 files (1,872,666
 B). Tables: [nonjs-bench.md](nonjs-bench.md).
 
-| Layer | ms |
-|---|---|
+| Layer                            | ms   |
+| -------------------------------- | ---- |
 | copy input into a mutable buffer | 0.06 |
-| parse to `BorrowedValue` | 1.64 |
-| print | 1.19 |
+| parse to `BorrowedValue`         | 1.64 |
+| print                            | 1.19 |
 
 Value-equal to Bun on 226/226, byte-equal on only 216. The 10 that differ
 change key order (`terms.json`, `openapi.json`, `images/histograms.json`,
@@ -32,16 +32,16 @@ change key order (`terms.json`, `openapi.json`, `images/histograms.json`,
 
 ## Size by layer
 
-| Layer | Files | Lines |
-|---|---|---|
-| Stage 1, 5 backends (neon 242) | `src/impls/*/stage1.rs` | 1,637 |
-| Stage 1 driver, buffers, dispatch | `src/lib.rs` | 1,362 |
-| String unescape, per backend | `src/impls/*/deser.rs`, `src/stringparse.rs` | 1,150 |
-| Number parsing | `src/numberparse*` | 2,963 |
-| Stage 2 tape | `src/stage2.rs` | 772 |
-| `BorrowedValue` | `src/value/borrowed.rs`, `src/value/borrowed/*.rs` | 1,801 |
-| Object map | `registry/halfbrown-0.4.0/src/lib.rs`, `vecmap.rs` | 1,148 + 355 |
-| Printer | `registry/value-trait-0.12.3/src/generator.rs` | 935 |
+| Layer                             | Files                                              | Lines       |
+| --------------------------------- | -------------------------------------------------- | ----------- |
+| Stage 1, 5 backends (neon 242)    | `src/impls/*/stage1.rs`                            | 1,637       |
+| Stage 1 driver, buffers, dispatch | `src/lib.rs`                                       | 1,362       |
+| String unescape, per backend      | `src/impls/*/deser.rs`, `src/stringparse.rs`       | 1,150       |
+| Number parsing                    | `src/numberparse*`                                 | 2,963       |
+| Stage 2 tape                      | `src/stage2.rs`                                    | 772         |
+| `BorrowedValue`                   | `src/value/borrowed.rs`, `src/value/borrowed/*.rs` | 1,801       |
+| Object map                        | `registry/halfbrown-0.4.0/src/lib.rs`, `vecmap.rs` | 1,148 + 355 |
+| Printer                           | `registry/value-trait-0.12.3/src/generator.rs`     | 935         |
 
 ## 1. Scan (stage 1)
 

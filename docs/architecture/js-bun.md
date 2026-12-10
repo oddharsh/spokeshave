@@ -8,11 +8,11 @@ Another doc covers esbuild in depth. This one covers where Bun departs from it. 
 
 The Zig files the brief names (`src/js_parser.zig`, `src/js_printer.zig`, `src/renamer.zig`) are gone. The tree has 0 `.zig` files. The parser, AST, and printer are 3 Rust crates:
 
-| Crate | Path | Lines |
-|---|---|---|
-| `bun_ast` (nodes, symbols, scopes, stores, lexer tables, char freq) | `src/ast/` | 17,885 |
-| `bun_js_parser` (lexer, parse, visit, fold, side effects, lowering) | `src/js_parser/` | 52,178 |
-| `bun_js_printer` (printer, renamer) | `src/js_printer/` | 9,544 |
+| Crate                                                               | Path              | Lines  |
+| ------------------------------------------------------------------- | ----------------- | ------ |
+| `bun_ast` (nodes, symbols, scopes, stores, lexer tables, char freq) | `src/ast/`        | 17,885 |
+| `bun_js_parser` (lexer, parse, visit, fold, side effects, lowering) | `src/js_parser/`  | 52,178 |
+| `bun_js_printer` (printer, renamer)                                 | `src/js_printer/` | 9,544  |
 
 No file says "port of" in its header, and the 70 `.rs` files contain the word "zig" 0 times. The Zig origin shows anyway, as translation residue:
 
@@ -93,13 +93,13 @@ Bun keeps esbuild's two-pass design. The parse pass builds statements and the sc
 
 Bun has no separate compressor. Simplification happens during the single visit pass, gated by option flags (`src/js_parser/parser.rs:187-212`):
 
-| Flag | What it gates | Gate sites |
-|---|---|---|
-| `minify_syntax` | peepholes in visit and fold, `!0` booleans and `1/0` in the printer | about 40 in the parser, plus printer sites |
-| `dead_code_elimination` (default on, `parser.rs:308`) | dropping unreachable statements, `if` with a known test | `visit/visit_stmt.rs:949`, `visit/mod.rs:1729`, `visit/mod.rs:1810` |
-| `inlining` | `const_values`: substituting `const` primitives at their uses | `visit/mod.rs:655-711`, `p.rs:2107` |
-| `minify_identifiers` | char freq, nested slots, renamer | `p.rs:1772`, `p.rs:8912` |
-| `minify_whitespace` | printer only | `src/js_printer/lib.rs:1856-1890` |
+| Flag                                                  | What it gates                                                       | Gate sites                                                          |
+| ----------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `minify_syntax`                                       | peepholes in visit and fold, `!0` booleans and `1/0` in the printer | about 40 in the parser, plus printer sites                          |
+| `dead_code_elimination` (default on, `parser.rs:308`) | dropping unreachable statements, `if` with a known test             | `visit/visit_stmt.rs:949`, `visit/mod.rs:1729`, `visit/mod.rs:1810` |
+| `inlining`                                            | `const_values`: substituting `const` primitives at their uses       | `visit/mod.rs:655-711`, `p.rs:2107`                                 |
+| `minify_identifiers`                                  | char freq, nested slots, renamer                                    | `p.rs:1772`, `p.rs:8912`                                            |
+| `minify_whitespace`                                   | printer only                                                        | `src/js_printer/lib.rs:1856-1890`                                   |
 
 `minify_syntax` or `inlining` also switches on `should_fold_typescript_constant_expressions` for the whole file. That flag drives `+`, `-`, and similar folds (`parse_entry.rs:643-647`, `visit/visit_binary.rs:317-360`).
 
@@ -161,48 +161,55 @@ Bun does merge adjacent `var`s, adjacent expression statements via commas, `var 
 
 ## Size by layer (what a reader of Bun has to hold)
 
-| Layer | Files | Lines |
-|---|---|---|
-| Lexer | `lexer.rs`, `lexer_tables.rs` | 4,420 |
-| Parser (JS only) | `parse/` minus TS/JSX, part of `p.rs` | about 11,000 + part of 9,890 |
-| AST types and stores | `src/ast/` minus TS, server components, runtime, loader | about 16,700 |
-| Visit and compress | `visit/` 8,387, `fold.rs` 912, `scan_side_effects.rs` 1,012 | about 10,300 |
-| Mangler | `renamer.rs`, slot pass, `char_freq.rs` | about 1,780 |
-| Printer | `js_printer/lib.rs` | 7,988 |
-| Skipped by this study | `lower/` 5,243, React compiler host, REPL, defines, TS, JSX | 10,000+ |
+| Layer                 | Files                                                       | Lines                        |
+| --------------------- | ----------------------------------------------------------- | ---------------------------- |
+| Lexer                 | `lexer.rs`, `lexer_tables.rs`                               | 4,420                        |
+| Parser (JS only)      | `parse/` minus TS/JSX, part of `p.rs`                       | about 11,000 + part of 9,890 |
+| AST types and stores  | `src/ast/` minus TS, server components, runtime, loader     | about 16,700                 |
+| Visit and compress    | `visit/` 8,387, `fold.rs` 912, `scan_side_effects.rs` 1,012 | about 10,300                 |
+| Mangler               | `renamer.rs`, slot pass, `char_freq.rs`                     | about 1,780                  |
+| Printer               | `js_printer/lib.rs`                                         | 7,988                        |
+| Skipped by this study | `lower/` 5,243, React compiler host, REPL, defines, TS, JSX | 10,000+                      |
 
 ## What shave could take
 
 **Lexer**
+
 - Copy: dispatch on the first byte with one `match`, keep the source slice in a local passed by value (`lexer.rs:192-207`), and decode strings lazily, with escape decoding only on demand (`lexer.rs:91-97`). About 1,200 lines for the site's ES subset.
 - Copy: an ordered `u8` token enum so classifiers are range compares (`lexer_tables.rs:134-147`).
 - Drop: JSX, TS, pragmas, eslint scanning, legacy octal, hashbang, `\u` escapes in identifiers (if no site script has them; refuse instead). Skip SIMD until a profile says otherwise. Bun itself only uses it for comments and 4 KB+ strings. That saves about 2,500 lines against Bun's lexer.
 
 **Parser and AST**
+
 - Copy: a 16-byte `Expr` with a size assert, using `#[repr(packed(4))]` thin pointers so tag plus pointer fits in 12 bytes (`expr.rs:1402-1404`, `nodes.rs:28-33`), and inline `f64`/identifier payloads. Flag bits in the spare bits of the symbol id are a cheap win (`lib.rs:185-200`).
 - Skip: the 3-allocator stack. One `bumpalo::Bump` per file holds nodes and child `Vec`s; Bun needed the rest because it runs inside a long-lived runtime (`ast_alloc.rs:3-9`). That saves about 1,400 lines (`new_store.rs`, `ast_memory_allocator.rs`, `ast_alloc.rs`).
 - Dialect: no classes, getters/setters, generators, or labels means no class/property-kind variants, no `yield`, no label scopes, and no decorator lowering. Expect around 30 `Expr`/`Stmt` variants against Bun's 54/38.
 
 **Scope analysis**
+
 - Copy: an array of structs with u32 ids, a 48-byte-or-smaller `Symbol` asserted at compile time (`symbol.rs:166`), and the two-pass shape: declare in parse, resolve in visit.
 - Change: record scopes in a flat pre-order `Vec` during parse and walk it by index during the visit, instead of Bun's `take()` from children by `Loc` (`p.rs:3575-3596`). That's simpler and has no linear scan.
 - Dialect: no `with` or `eval` means none of the 37 eval/with sites; refuse at parse time instead. Count `arguments` and `this` (2x and 4x on the site) as a function-level flag that pins parameters, which costs about 20 lines.
 
 **Compressor**
+
 - Copy: the use-count bookkeeping model (`record_usage`/`ignore_usage`, `p.rs:6355-6371`) and single-use substitution with its "keep going until failure" loop (`visit/mod.rs:1913-1960`). Unlike Bun, run statement merging unconditionally, since shave has no source-map line-stability constraint (`parse_entry.rs:318-320`).
 - Build what Bun lacks: `if` to `&&`/ternary and return folding (`visit_stmt.rs:1935`, `visit/mod.rs:2129`). Compare against esbuild for these.
 - Skip: `const_values` macro and define plumbing, the `JSC__jsToNumber` call (`expr.rs:2845`), and TS enum folding. With 1,294 `var` declarations, single-use inlining has to handle `var` safely; Bun refuses it (`visit/mod.rs:1945-1951`) because hoisted uses may not have been visited yet. A dialect pass that knows every use after one full walk could lift that, at roughly +150 lines.
 
 **Mangler**
+
 - Copy wholesale: char frequency minus comments and names, nested slot coloring with max-merge (`lib.rs:624-727`), and frequency-ordered naming per namespace (`renamer.rs:411-478`). About 500 lines covers it.
 - Copy: the 4-table histogram (`char_freq.rs:97-126`). About 30 lines.
 - Dialect: no labels and no private names means 1 namespace instead of 3. Keep top-level names when the input is a classic script that shares globals, since Bun's non-bundled path renames them (`lib.rs:7610-7628`).
 
 **Printer**
+
 - Copy: deferred semicolons (`lib.rs:1868-1879`), `prev_op_end`/`prev_num_end`/`prev_reg_exp_end` position checks for token gluing (`lib.rs:4447-4470`), and cost-based quote choice (`lib.rs:885-923`).
 - Don't copy: number printing. Emit the shortest of `itoa`, `.5`-style fractions, and `NeM`/`N.MeK` forms, because Bun's `Display` path misses `.5` and every exponent past `1e9` (`lib.rs:2494-2520`).
 - Skip: source maps, the JSON and Bun-platform const generics, and UTF-16 strings if every site string is valid UTF-8. A dialect printer should fit in about 1,500 lines against Bun's 7,988.
 
 **Testing**
+
 - Copy Bun's run-the-output oracle (`run: { stdout }` in `bundler_minify.test.ts`); shave already has one in `tasks/oracle.ts`.
 - Add what Bun lacks: an idempotency check (`minify(minify(x)) == minify(x)`) and per-script byte snapshots.
