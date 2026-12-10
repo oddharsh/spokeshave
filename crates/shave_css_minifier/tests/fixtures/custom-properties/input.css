@@ -1,0 +1,8 @@
+:root {
+  --font-ui:  "Tahoma" , Verdana,
+     sans-serif;
+  --hue: 263.0;
+  --edge: oklch(59.10% 0.135 254 / 0.5);
+  --white: #ffffff;
+  --x: 0px;
+}

@@ -1,0 +1,8 @@
+.a { position: absolute; top: 0; left: 0; right: 0; bottom: 2px; }
+.b { margin: 0; margin-top: 2px; }
+.c { overflow-x: hidden !important; overflow-y: auto !important; }
+.d { column-gap: 8px; row-gap: 1px; }
+.e { grid-column: 1 / -1; grid-row: 4; }
+.f { border-color: red; border-bottom-color: blue; }
+.g { padding: 0; padding-left: var(--x); }
+.h { left: 0; right: 0; bottom: 0; }

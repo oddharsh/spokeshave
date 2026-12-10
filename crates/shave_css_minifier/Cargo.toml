@@ -1,0 +1,11 @@
+[package]
+name = "shave_css_minifier"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+version.workspace = true
+
+[dependencies]
+memchr = { workspace = true }
+shave_diagnostics = { workspace = true }

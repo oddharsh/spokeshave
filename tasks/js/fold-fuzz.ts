@@ -1,0 +1,205 @@
+// A differential fuzzer for the compressor's statement folds. It generates
+// small seeded functions out of `if`, `else`, blocks, returns, `var`s and
+// logged calls, minifies them with shave, then runs source and output under
+// every truth assignment of the conditions (with an object as `this`) and compares the call logs and
+// return values. The vm oracle sees one path per branch; this sees all 8.
+//
+// Control: the same programs with the first `&&` swapped for `||` in the
+// output must disagree on most programs that have one.
+//
+//   cargo build --release -p shave_ecma_minifier --example minify_ecma
+//   bun tasks/js/fold-fuzz.ts [programs=2000] [seed=1]
+
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import vm from "node:vm";
+
+const total = Number(process.argv[2] ?? 2000);
+let seed = Number(process.argv[3] ?? 1);
+const random = () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)]!;
+let call = 0;
+const f = () => `f(${call++})`;
+const cond = () =>
+  pick([
+    () => `c${pick([0, 1, 2])}`,
+    () => `!c${pick([0, 1, 2])}`,
+    () => `${f()}&&c${pick([0, 1, 2])}`,
+    () => `(${f()},c${pick([0, 1, 2])})`,
+  ])();
+const w = () => `w${pick([0, 1, 2])}`;
+const literal = () => pick(["7", '"s"', "!0", "null", "-3"]);
+// Single-use bindings for the inliner: literal and call initializers, calls to
+// local functions, and a call from a scope whose parameter shadows a name the
+// function reads.
+// Constant strings for the joiner: both quotes, each quote inside the other,
+// escaped quotes, and \\0 beside a digit (joined, that would be an octal escape).
+const str = () =>
+  pick([
+    `"q"`,
+    `'s'`,
+    `"d\\"q"`,
+    `'s\\'q'`,
+    `'has"dq'`,
+    `"has'sq"`,
+    `"\\0"`,
+    `"1"`,
+    `"\\\\0"`,
+    `"\\x41"`,
+    `""`,
+  ]);
+const strings = () =>
+  pick([
+    () => `${str()}+${str()}`,
+    () => `${str()}+${str()}+${str()}`,
+    () => `${f()}+${str()}+${str()}`,
+    () => `${str()}+(${str()}+${f()})`,
+    () => `(${str()}+${f()})+${str()}`,
+  ])();
+const value = (): string =>
+  pick([
+    f,
+    () => `${cond()}?${f()}:${f()}`,
+    () => `v${pick([0, 1])}`,
+    w,
+    strings,
+    // Arrow bodies for the expression-body rewrite: a lone return, one that
+    // folds into a sequence, an object literal, and a body that stays a block.
+    () => `(()=>{return ${value()}})()`,
+    () => `(()=>{${f()};return ${value()}})()`,
+    () => `(()=>{return {k:${f()}}})().k`,
+    () => `(()=>{if(${cond()})${f()};return ${value()}})()`,
+    () => `f(${w()})`,
+    () => `g${pick([0, 1])}()`,
+    () => `(function(c1){return g${pick([0, 1])}()+c1})(${f()})`,
+    () => `(()=>${w()})()`,
+  ])();
+
+function stmt(depth: number): string {
+  const options = [
+    () => `${f()};`,
+    () => `${f()},${f()};`,
+    () => `var v${pick([0, 1])}=${f()};`,
+    () => `var ${w()}=${pick([literal, f, () => `${f()}+${w()}`])()};`,
+    () => `${w()}=${f()};`,
+    () => `f(${value()});`,
+    () => `return ${value()};`,
+    () => `return;`,
+    () => `;`,
+  ];
+  if (depth === 0) {
+    // Hoisted, so a call can run before a `var` it reads; g2 calls only itself.
+    options.push(
+      () =>
+        `function g${pick([0, 1])}(){f(${call++});return ${pick([w, () => `c${pick([0, 1, 2])}`, literal])()}}`,
+      () => `function g2(){if(c0)return 0;return g2()}`,
+      // A `let` after an early exit, read by a closure written before it: the
+      // exit must not move it into a block.
+      () => {
+        const n = call++;
+        return `var g9=()=>typeof u${n};if(${cond()})return;let u${n}=${f()};f(g9());`;
+      },
+    );
+  }
+  if (depth < 3) {
+    options.push(
+      () => `if(${cond()})${stmt(depth + 1)}`,
+      () => `if(${cond()})${stmt(depth + 1)}else ${stmt(depth + 1)}`,
+      () => `{${stmts(depth + 1)}}`,
+      () => `if(${cond()}){${stmts(depth + 1)}}else{${stmts(depth + 1)}}`,
+      // IIFEs for the flattener: early exits, a `this` read (p runs with an
+      // object as `this`), a name that collides with the caller's, and a call
+      // inside a sequence.
+      () => `(function(){${stmts(depth + 1)}})();`,
+      () => `(()=>{${stmts(depth + 1)}})();`,
+      () => `(function(){f(this&&this.k);${stmts(depth + 1)}})();`,
+      () => `(function(){var v0=${f()};f(v0)})();`,
+      () => {
+        // The flattener guards early exits; a `let` after one must stop it.
+        const n = call++;
+        return `(function(){var g8=()=>typeof u${n};if(${cond()})return;let u${n}=${f()};f(g8())})();`;
+      },
+      () => `${f()},(function(){${stmts(depth + 1)}})(),${f()};`,
+    );
+  }
+  return pick(options)();
+}
+const stmts = (depth: number) =>
+  Array.from({ length: 1 + Math.floor(random() * 4) }, () => stmt(depth)).join(
+    "",
+  );
+
+const programs = Array.from(
+  { length: total },
+  () =>
+    `function p(c0,c1,c2){${pick(["", '"use"+" strict";', '"use strict";'])}var v0=-1,v1=-2;${stmts(0)}${stmts(0)}}`,
+);
+const dir = mkdtempSync(join(tmpdir(), "shave-fold-fuzz-"));
+const binary = join(
+  import.meta.dir,
+  "../../target/release/examples/minify_ecma",
+);
+
+function minifyAll(sources: string[]): string[] {
+  // One file per program keeps each output separable; the binary is fast.
+  return sources.map((source, i) => {
+    const path = join(dir, `${i % 64}.js`);
+    writeFileSync(path, source);
+    const out = Bun.spawnSync([binary, path, "script"]);
+    if (out.exitCode !== 0)
+      throw new Error(`program ${i}: ${out.stderr}\n${source}`);
+    return out.stdout.toString();
+  });
+}
+
+function trace(code: string): string {
+  const log: unknown[] = [];
+  const context = vm.createContext({ f: (k: number) => (log.push(k), k), log });
+  try {
+    vm.runInContext(code, context);
+  } catch (error) {
+    return `!compile ${(error as Error).name}`;
+  }
+  for (let mask = 0; mask < 8; mask++) {
+    log.push(`|${mask}:`);
+    try {
+      log.push(
+        `=${vm.runInContext(`p.call({k:9},${mask & 1},${(mask >> 1) & 1},${(mask >> 2) & 1})`, context)}`,
+      );
+    } catch (error) {
+      log.push(`!${(error as Error).name}`);
+    }
+  }
+  return log.join(" ");
+}
+
+const outputs = minifyAll(programs);
+let failed = 0;
+let caught = 0;
+let tried = 0;
+for (let i = 0; i < total; i++) {
+  const want = trace(programs[i]!);
+  if (trace(outputs[i]!) !== want) {
+    if (failed++ < 5)
+      console.log(
+        `FAIL program ${i}\n  source ${programs[i]}\n  output ${outputs[i]}`,
+      );
+  }
+  const planted = outputs[i]!.replace("&&", "||");
+  if (planted !== outputs[i]) {
+    tried++;
+    if (trace(planted) !== want) caught++;
+  }
+}
+const before = programs.reduce((n, p) => n + p.length, 0);
+const after = outputs.reduce((n, p) => n + p.length, 0);
+console.log(
+  `${failed}/${total} programs differ; ${before} -> ${after} B; planted && to || caught ${caught}/${tried}`,
+);
+process.exit(failed === 0 ? 0 : 1);

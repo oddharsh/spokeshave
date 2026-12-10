@@ -1,0 +1,23 @@
+[package]
+name = "shave"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+version.workspace = true
+
+[dependencies]
+rayon = { workspace = true }
+rustc-hash = { workspace = true }
+serde = { workspace = true }
+shave_css_minifier = { workspace = true }
+shave_diagnostics = { workspace = true }
+shave_ecma_dialect = { workspace = true }
+shave_ecma_minifier = { workspace = true }
+shave_html_minifier = { workspace = true }
+shave_json_minifier = { workspace = true }
+shave_names = { workspace = true }
+shave_xml_minifier = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

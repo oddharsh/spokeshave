@@ -1,0 +1,322 @@
+//! Rewrite the tree into a smaller one that does the same thing.
+//!
+//! Every rule here is local and holds for any JavaScript, so each one is safe
+//! on its own; the dialect only matters for the rules that need scope.
+//! Statements fold bottom-up: a statement's children first, then the
+//! statement, then the list that holds it.
+//!
+//! New literal text (the `0` in `!0`) is appended to `text`, a copy of the
+//! source, so every span still names text the printer can read.
+
+use rustc_hash::{FxHashMap, FxHashSet};
+use shave_ecma_ast::*;
+
+mod iife;
+mod inline;
+mod strings;
+mod unused;
+
+pub struct Compressor<'a> {
+    ast: &'a mut Ast,
+    text: &'a mut String,
+}
+
+/// Rounds of unused-binding removal before giving up on a fixed point; each
+/// round re-runs scope analysis (about 0.3 ms on lens.js).
+const MAX_ROUNDS: usize = 8;
+
+pub fn compress(ast: &mut Ast, text: &mut String) {
+    let mut c = Compressor { ast, text };
+    c.literals();
+    c.join_strings();
+    c.fold();
+    for _ in 0..MAX_ROUNDS {
+        let dropped = c.drop_unused();
+        let inlined = c.inline_single_use();
+        let flattened = c.flatten_iifes();
+        if !(c.join_strings() || flattened || inlined || dropped) {
+            break;
+        }
+        c.fold();
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Body {
+    Program,
+    Function,
+    Block,
+}
+
+impl Compressor<'_> {
+    /// Fold the program and every function body.
+    fn fold(&mut self) {
+        let body = self.ast.body;
+        self.ast.body = self.list(body, Body::Program);
+        for index in 0..self.ast.fns.len() {
+            if let FnBody::Block(body) = self.ast.fns[index].body {
+                let folded = self.list(body, Body::Function);
+                self.ast.fns[index].body = match *self.ast.stmts_of(folded) {
+                    // `=>{return x}` to `=>x`; the printer parenthesizes an
+                    // object or a sequence.
+                    [only] if self.ast.fns[index].is_arrow && let Stmt::Return(Some(value)) = self.ast.stmt(only) => FnBody::Expr(value),
+                    _ => FnBody::Block(folded),
+                };
+            }
+        }
+    }
+
+    fn synth(&mut self, literal: &str) -> Span {
+        let start = u32::try_from(self.text.len()).expect("under 4 GiB");
+        self.text.push_str(literal);
+        Span::new(start, start + literal.len() as u32)
+    }
+
+    fn add(&mut self, expr: Expr) -> ExprId {
+        self.ast.add_expr(expr, Span::default())
+    }
+
+    /// `true` to `!0` and `false` to `!1`, everywhere.
+    fn literals(&mut self) {
+        let zero = self.synth("0");
+        let one = self.synth("1");
+        for index in 0..self.ast.exprs.len() {
+            if let Expr::Bool(value) = self.ast.exprs[index] {
+                let digit = self.add(Expr::Num(if value { zero } else { one }));
+                self.ast.exprs[index] = Expr::Unary(UnaryOp::Not, digit);
+            }
+        }
+    }
+
+    // ----- expressions built by the folds -----
+
+    /// `a, b` with nested sequences flattened.
+    fn seq(&mut self, a: ExprId, b: ExprId) -> ExprId {
+        let mut items = Vec::new();
+        for e in [a, b] {
+            match self.ast.expr(e) {
+                Expr::Seq(list) => items.extend_from_slice(self.ast.exprs_of(list)),
+                _ => items.push(e),
+            }
+        }
+        let list = self.ast.push_exprs(&items);
+        self.add(Expr::Seq(list))
+    }
+
+    fn void0(&mut self) -> ExprId {
+        let zero = self.synth("0");
+        let zero = self.add(Expr::Num(zero));
+        self.add(Expr::Unary(UnaryOp::Void, zero))
+    }
+
+    /// `test ? yes : no`, flipping a negated test.
+    fn cond(&mut self, test: ExprId, yes: ExprId, no: ExprId) -> ExprId {
+        match self.ast.expr(test) {
+            Expr::Unary(UnaryOp::Not, inner) => self.add(Expr::Cond(inner, no, yes)),
+            _ => self.add(Expr::Cond(test, yes, no)),
+        }
+    }
+
+    /// `test && then`, or `inner || then` when the test is `!inner`.
+    fn guard(&mut self, test: ExprId, then: ExprId) -> ExprId {
+        match self.ast.expr(test) {
+            Expr::Unary(UnaryOp::Not, inner) => self.add(Expr::Binary(BinaryOp::Or, inner, then)),
+            _ => self.add(Expr::Binary(BinaryOp::And, test, then)),
+        }
+    }
+
+    // ----- statements -----
+
+    /// A block holding one statement that can stand alone, unwrapped.
+    fn unwrap(&mut self, id: StmtId) -> StmtId {
+        let Stmt::Block(list) = self.ast.stmt(id) else { return id };
+        match *self.ast.stmts_of(list) {
+            [] => self.ast.add_stmt(Stmt::Empty, Span::default()),
+            [only] if !self.declares_lexically(only) => only,
+            _ => id,
+        }
+    }
+
+    /// `let`, `const` and function declarations, which a block scopes.
+    fn declares_lexically(&self, id: StmtId) -> bool {
+        matches!(self.ast.stmt(id), Stmt::Var(VarKind::Let | VarKind::Const, _) | Stmt::FnDecl(_))
+    }
+
+    /// Fold one statement's children, then the statement.
+    fn stmt(&mut self, id: StmtId) {
+        match self.ast.stmt(id) {
+            Stmt::Block(list) => {
+                let folded = self.list(list, Body::Block);
+                self.ast.set_stmt(id, Stmt::Block(folded));
+            }
+            Stmt::If(test, cons, alt) => {
+                self.stmt(cons);
+                let cons = self.unwrap(cons);
+                let alt = alt.map(|alt| {
+                    self.stmt(alt);
+                    self.unwrap(alt)
+                });
+                let alt = alt.filter(|&alt| self.ast.stmt(alt) != Stmt::Empty);
+                let folded = match (self.ast.stmt(cons), alt.map(|alt| self.ast.stmt(alt))) {
+                    (Stmt::Empty, None) => Stmt::Expr(test),
+                    (Stmt::Expr(then), None) => Stmt::Expr(self.guard(test, then)),
+                    (Stmt::Expr(yes), Some(Stmt::Expr(no))) => Stmt::Expr(self.cond(test, yes, no)),
+                    (Stmt::Return(Some(yes)), Some(Stmt::Return(Some(no)))) => Stmt::Return(Some(self.cond(test, yes, no))),
+                    _ => Stmt::If(test, cons, alt),
+                };
+                self.ast.set_stmt(id, folded);
+            }
+            Stmt::For(index) => {
+                let body = self.ast.fors[index as usize].body;
+                self.stmt(body);
+                self.ast.fors[index as usize].body = self.unwrap(body);
+            }
+            Stmt::ForIn { left, right, body } => {
+                self.stmt(body);
+                let body = self.unwrap(body);
+                self.ast.set_stmt(id, Stmt::ForIn { left, right, body });
+            }
+            Stmt::ForOf { left, right, body, is_await } => {
+                self.stmt(body);
+                let body = self.unwrap(body);
+                self.ast.set_stmt(id, Stmt::ForOf { left, right, body, is_await });
+            }
+            Stmt::While(test, body) => {
+                self.stmt(body);
+                let body = self.unwrap(body);
+                self.ast.set_stmt(id, Stmt::While(test, body));
+            }
+            Stmt::DoWhile(body, test) => {
+                self.stmt(body);
+                let body = self.unwrap(body);
+                self.ast.set_stmt(id, Stmt::DoWhile(body, test));
+            }
+            Stmt::Try(index) => {
+                let t = self.ast.tries[index as usize];
+                let block = self.list(t.block, Body::Block);
+                let handler = t.handler.map(|h| self.list(h, Body::Block));
+                let finalizer = t.finalizer.map(|f| self.list(f, Body::Block));
+                self.ast.tries[index as usize] = Try { block, handler, finalizer, ..t };
+            }
+            Stmt::Switch(disc, cases) => {
+                let mut folded = self.ast.cases_of(cases).to_vec();
+                for case in &mut folded {
+                    case.body = self.list(case.body, Body::Block);
+                }
+                let cases = self.ast.push_cases(&folded);
+                self.ast.set_stmt(id, Stmt::Switch(disc, cases));
+            }
+            Stmt::ExportDecl(decl) => self.stmt(decl),
+            Stmt::Expr(_)
+            | Stmt::Var(..)
+            | Stmt::FnDecl(_)
+            | Stmt::Return(_)
+            | Stmt::Empty
+            | Stmt::Debugger
+            | Stmt::Break
+            | Stmt::Continue
+            | Stmt::Throw(_)
+            | Stmt::Import { .. }
+            | Stmt::ExportNamed { .. }
+            | Stmt::ExportDefaultExpr(_)
+            | Stmt::ExportDefaultFn(_)
+            | Stmt::ExportAll { .. } => {}
+        }
+    }
+
+    /// Fold every statement in a list, then the list: drop empties and
+    /// unreachable code, splice blocks that scope nothing, and merge
+    /// neighbors.
+    fn list(&mut self, list: List<StmtId>, body: Body) -> List<StmtId> {
+        let ids = self.ast.stmts_of(list).to_vec();
+        let mut out: Vec<StmtId> = Vec::with_capacity(ids.len());
+        // A directive prologue (`"use strict"`) must stay statements of its own.
+        let floor = if body == Body::Block { 0 } else { self.prologue(&ids) };
+        let mut prologue = floor;
+        let mut dead = false;
+        let mut queue: std::collections::VecDeque<StmtId> = ids.into();
+        while let Some(id) = queue.pop_front() {
+            if prologue > 0 {
+                prologue -= 1;
+                out.push(id);
+                continue;
+            }
+            self.stmt(id);
+            let stmt = self.ast.stmt(id);
+            if dead {
+                // Unreachable, but declarations still hoist or reserve a name,
+                // including a `var` nested in a dead `if` or block.
+                if matches!(stmt, Stmt::FnDecl(_) | Stmt::Var(..)) {
+                    out.push(id);
+                } else if let Some(hoisted) = self.dead_vars(id) {
+                    out.push(hoisted);
+                }
+                continue;
+            }
+            match stmt {
+                Stmt::Empty => continue,
+                Stmt::Block(inner) if !self.ast.stmts_of(inner).iter().any(|&s| self.declares_lexically(s)) => {
+                    // Splice its statements in, so they merge with neighbors.
+                    // They get folded a second time when popped, which changes
+                    // nothing: every fold's output is a fixed point of `stmt`.
+                    let inner = self.ast.stmts_of(inner).to_vec();
+                    for (offset, s) in inner.into_iter().enumerate() {
+                        queue.insert(offset, s);
+                    }
+                    continue;
+                }
+                Stmt::Return(_) | Stmt::Throw(_) | Stmt::Break | Stmt::Continue => dead = true,
+                _ => {}
+            }
+            out.push(id);
+            self.merge_tail(&mut out, floor);
+        }
+        if body == Body::Function
+            && let Some(&last) = out.last()
+            && self.ast.stmt(last) == Stmt::Return(None)
+        {
+            out.pop();
+        }
+        self.ast.push_stmts(&out)
+    }
+
+    /// Merge the last two statements while a rule applies, never reaching
+    /// below `floor`: a directive merged into a sequence stops being one.
+    fn merge_tail(&mut self, out: &mut Vec<StmtId>, floor: usize) {
+        while out.len() >= floor + 2 {
+            let (prev, cur) = (out[out.len() - 2], out[out.len() - 1]);
+            let Some(merged) = self.merge(prev, cur) else { break };
+            out.truncate(out.len() - 2);
+            out.push(merged);
+        }
+    }
+
+    fn prologue(&self, ids: &[StmtId]) -> usize {
+        ids.iter().take_while(|&&id| matches!(self.ast.stmt(id), Stmt::Expr(e) if matches!(self.ast.expr(e), Expr::Str(_)))).count()
+    }
+
+    /// Two neighboring statements as one, when a rule applies.
+    fn merge(&mut self, prev: StmtId, cur: StmtId) -> Option<StmtId> {
+        let stmt = match (self.ast.stmt(prev), self.ast.stmt(cur)) {
+            (Stmt::Expr(a), Stmt::Expr(b)) => Stmt::Expr(self.seq(a, b)),
+            (Stmt::Var(k1, a), Stmt::Var(k2, b)) if k1 == k2 => {
+                let mut decls = self.ast.declarators_of(a).to_vec();
+                decls.extend_from_slice(self.ast.declarators_of(b));
+                Stmt::Var(k1, self.ast.push_declarators(&decls))
+            }
+            (Stmt::Expr(a), Stmt::Return(Some(b))) => Stmt::Return(Some(self.seq(a, b))),
+            (Stmt::Expr(a), Stmt::Throw(b)) => Stmt::Throw(self.seq(a, b)),
+            (Stmt::Expr(a), Stmt::If(test, cons, alt)) => Stmt::If(self.seq(a, test), cons, alt),
+            (Stmt::Expr(a), Stmt::Switch(disc, cases)) => Stmt::Switch(self.seq(a, disc), cases),
+            // `if (a) return x; return y;`
+            (Stmt::If(test, cons, None), Stmt::Return(no)) => {
+                let Stmt::Return(yes) = self.ast.stmt(cons) else { return None };
+                let yes = yes.unwrap_or_else(|| self.void0());
+                let no = no.unwrap_or_else(|| self.void0());
+                Stmt::Return(Some(self.cond(test, yes, no)))
+            }
+            _ => return None,
+        };
+        Some(self.ast.add_stmt(stmt, Span::default()))
+    }
+}

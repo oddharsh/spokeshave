@@ -1,0 +1,12 @@
+.a {
+  opacity: 0.50;
+  width: 15.00%;
+  margin: 0px -0.5em +3px;
+  height: calc(0px + 1px);
+  flex: 1 1 0px;
+  transition: opacity 0s;
+  max-width: min(360px, calc(100vw - 16px));
+  inline-size: calc(168 * 2px);
+}
+.b { flex: 0 0 auto; }
+.c { flex: 1 1 auto; }

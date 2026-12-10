@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- feed -->
+<rss version="2.0">
+  <channel>
+    <title>the site&apos;s &amp; &lt;b&gt; &#233; &#x41;</title>
+    <description>  </description>
+    <item><link a="x &quot;y&quot;" b='it&apos;s' c="&#10;tab&#9;"/></item>
+  </channel>
+</rss>

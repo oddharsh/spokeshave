@@ -1,0 +1,1 @@
+.window>.title-bar:before,:where(.a .b):after{content:""}input[type=text],a[href="#top"],li:nth-child(2n+1),:is(#a,#b) .tb{color:red}
