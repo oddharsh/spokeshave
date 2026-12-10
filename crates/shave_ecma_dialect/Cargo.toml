@@ -1,0 +1,13 @@
+[package]
+name = "shave_ecma_dialect"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+version.workspace = true
+
+[dependencies]
+rustc-hash = { workspace = true }
+shave_diagnostics = { workspace = true }
+shave_ecma_ast = { workspace = true }
+shave_ecma_parser = { workspace = true }

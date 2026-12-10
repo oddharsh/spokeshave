@@ -1,0 +1,40 @@
+# Per-layer JS benchmark: oxc and swc-next, each layer timed on its own.
+# A standalone workspace, so the shave crates never depend on another
+# minifier's code. See docs/architecture/js-bench.md.
+[workspace]
+
+[package]
+name    = "js-bench"
+edition = "2024"
+publish = false
+version = "0.0.0"
+default-run = "js-bench"
+
+[dependencies]
+oxc_allocator = "=0.161.0"
+oxc_codegen   = "=0.161.0"
+oxc_compat    = "=0.161.0"
+oxc_mangler   = "=0.161.0"
+oxc_minifier  = "=0.161.0"
+oxc_parser    = "=0.161.0"
+oxc_semantic  = "=0.161.0"
+oxc_span      = "=0.161.0"
+serde         = { version = "=1.0.229", features = ["derive"] }
+serde_json    = "=1.0.157"
+shave_ecma_ast = { version = "0.0.0", path = "../../crates/shave_ecma_ast" }
+shave_ecma_parser = { version = "0.0.0", path = "../../crates/shave_ecma_parser" }
+shave_ecma_scope = { version = "0.0.0", path = "../../crates/shave_ecma_scope" }
+swc_common = "=28.0.0"
+swc_ecma_ast = "=31.0.1"
+swc_ecma_parser = "=48.1.1"
+
+swc_next_allocator     = { path = "../../../swc-next/crates/swc_allocator" }
+swc_next_ecma_ast      = { path = "../../../swc-next/crates/swc_ecma_ast" }
+swc_next_ecma_codegen  = { path = "../../../swc-next/crates/swc_ecma_codegen" }
+swc_next_ecma_minifier = { path = "../../../swc-next/crates/swc_ecma_minifier" }
+swc_next_ecma_parser   = { path = "../../../swc-next/crates/swc_ecma_parser" }
+swc_next_ecma_semantic = { path = "../../../swc-next/crates/swc_ecma_semantic" }
+
+[profile.release]
+codegen-units = 1
+lto           = "fat"

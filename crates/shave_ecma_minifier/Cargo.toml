@@ -1,0 +1,17 @@
+[package]
+name = "shave_ecma_minifier"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+version.workspace = true
+
+[dependencies]
+rustc-hash         = { workspace = true }
+shave_diagnostics  = { workspace = true }
+shave_ecma_ast     = { workspace = true }
+shave_ecma_codegen = { workspace = true }
+shave_ecma_dialect = { workspace = true }
+shave_ecma_mangler = { workspace = true }
+shave_ecma_parser  = { workspace = true }
+shave_ecma_scope   = { workspace = true }

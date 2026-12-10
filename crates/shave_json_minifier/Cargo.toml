@@ -1,0 +1,15 @@
+[package]
+name = "shave_json_minifier"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+version.workspace = true
+
+[dependencies]
+memchr            = { workspace = true }
+rustc-hash        = { workspace = true }
+shave_diagnostics = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

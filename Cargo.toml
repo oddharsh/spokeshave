@@ -1,0 +1,37 @@
+[workspace]
+members  = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+edition    = "2024"
+license    = "MIT"
+repository = "https://github.com/oddharsh/spokeshave"
+publish    = false
+version    = "0.0.0"
+
+# Exact pins. No other minifier is a dependency: crates/ holds only shave's own
+# code, and other engines appear as oracles under tasks/.
+[workspace.dependencies]
+memchr         = "=2.8.4"
+rayon          = "=1.12.0"
+rustc-hash     = "=2.1.4"
+serde          = { version = "=1.0.229", features = ["derive"] }
+serde_json     = "=1.0.157"
+
+shave_css_minifier   = { path = "crates/shave_css_minifier" }
+shave_diagnostics    = { path = "crates/shave_diagnostics" }
+shave_ecma_ast       = { path = "crates/shave_ecma_ast" }
+shave_ecma_codegen   = { path = "crates/shave_ecma_codegen" }
+shave_ecma_dialect   = { path = "crates/shave_ecma_dialect" }
+shave_ecma_minifier  = { path = "crates/shave_ecma_minifier" }
+shave_ecma_mangler   = { path = "crates/shave_ecma_mangler" }
+shave_ecma_parser    = { path = "crates/shave_ecma_parser" }
+shave_ecma_scope     = { path = "crates/shave_ecma_scope" }
+shave_html_minifier  = { path = "crates/shave_html_minifier" }
+shave_json_minifier  = { path = "crates/shave_json_minifier" }
+shave_names          = { path = "crates/shave_names" }
+shave_xml_minifier   = { path = "crates/shave_xml_minifier" }
+
+[profile.release]
+codegen-units = 1
+lto           = "fat"

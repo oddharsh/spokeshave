@@ -1,0 +1,7 @@
+.a {
+  box-shadow: inset 1px 1px 0 var(--blue), inset -1px -1px 0 rgba(0,0,0,.2);
+  font: bold 9px/12px var(--font-ui, "Courier New", monospace);
+  width: min(300px, calc(100vw - var(--gap)));
+  background: linear-gradient(180deg, var(--a), #ffffff);
+  margin: 0px var(--x);
+}

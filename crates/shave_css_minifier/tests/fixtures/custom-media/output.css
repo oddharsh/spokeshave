@@ -1,0 +1,1 @@
+@media (prefers-reduced-motion:reduce){.a{transition:none}}@media (width>=720px) and (width<=1023px){.b{display:none}}@media (scripting:none),(width<720px){.c{display:none}}@supports (not selector(.x :hover)) or (min-width:1px){.d{color:red}}

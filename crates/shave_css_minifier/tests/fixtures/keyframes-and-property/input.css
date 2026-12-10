@@ -1,0 +1,7 @@
+@keyframes pop {
+  from { opacity: 0.4 }
+  50.0% { opacity: .7 }
+  100% { opacity: 1 }
+}
+@property --x { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --n { syntax: "*"; inherits: false; initial-value: 0px; }
