@@ -1445,6 +1445,7 @@ dependencies = [
 [[package]]
 name = "swc_next_allocator"
 version = "0.10.0"
+source = "git+https://github.com/swc-project/swc-next?rev=d6ede62ac93d64607d89048b92beb6fa19300e9a#d6ede62ac93d64607d89048b92beb6fa19300e9a"
 dependencies = [
  "allocator-api2",
  "bumpalo",
@@ -1456,6 +1457,7 @@ dependencies = [
 [[package]]
 name = "swc_next_ast_macros"
 version = "0.10.0"
+source = "git+https://github.com/swc-project/swc-next?rev=d6ede62ac93d64607d89048b92beb6fa19300e9a#d6ede62ac93d64607d89048b92beb6fa19300e9a"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1465,6 +1467,7 @@ dependencies = [
 [[package]]
 name = "swc_next_ecma_ast"
 version = "0.10.0"
+source = "git+https://github.com/swc-project/swc-next?rev=d6ede62ac93d64607d89048b92beb6fa19300e9a#d6ede62ac93d64607d89048b92beb6fa19300e9a"
 dependencies = [
  "cow-utils",
  "num-bigint 0.5.1",
@@ -1476,6 +1479,7 @@ dependencies = [
 [[package]]
 name = "swc_next_ecma_codegen"
 version = "0.10.0"
+source = "git+https://github.com/swc-project/swc-next?rev=d6ede62ac93d64607d89048b92beb6fa19300e9a#d6ede62ac93d64607d89048b92beb6fa19300e9a"
 dependencies = [
  "arrayvec",
  "bitflags",
@@ -1490,6 +1494,7 @@ dependencies = [
 [[package]]
 name = "swc_next_ecma_minifier"
 version = "0.10.0"
+source = "git+https://github.com/swc-project/swc-next?rev=d6ede62ac93d64607d89048b92beb6fa19300e9a#d6ede62ac93d64607d89048b92beb6fa19300e9a"
 dependencies = [
  "regex",
  "rustc-hash",
@@ -1503,6 +1508,7 @@ dependencies = [
 [[package]]
 name = "swc_next_ecma_parser"
 version = "0.10.0"
+source = "git+https://github.com/swc-project/swc-next?rev=d6ede62ac93d64607d89048b92beb6fa19300e9a#d6ede62ac93d64607d89048b92beb6fa19300e9a"
 dependencies = [
  "bitflags",
  "indexmap",
@@ -1517,6 +1523,7 @@ dependencies = [
 [[package]]
 name = "swc_next_ecma_semantic"
 version = "0.10.0"
+source = "git+https://github.com/swc-project/swc-next?rev=d6ede62ac93d64607d89048b92beb6fa19300e9a#d6ede62ac93d64607d89048b92beb6fa19300e9a"
 dependencies = [
  "bitflags",
  "chumsky",
@@ -1532,6 +1539,7 @@ dependencies = [
 [[package]]
 name = "swc_next_simd"
 version = "0.10.0"
+source = "git+https://github.com/swc-project/swc-next?rev=d6ede62ac93d64607d89048b92beb6fa19300e9a#d6ede62ac93d64607d89048b92beb6fa19300e9a"
 
 [[package]]
 name = "swc_visit"

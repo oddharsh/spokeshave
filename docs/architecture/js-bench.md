@@ -38,7 +38,7 @@ thread, in process, after 5 warm-up runs per file.
   total; the tables show the median and p10..p90 of the 25 totals. MB/s is
   649,805 B over the median.
 - **Pins.** oxc crates `=0.161.0` and npm oxc-minify 0.161.0 (the site's).
-  swc-next is a path dependency on `~/noodling/swc-next` at `d6ede62a`; its
+  swc-next is a git dependency pinned to `d6ede62a` in `tasks/bench/Cargo.toml`; its
   transitive crates resolve in the bench's own lockfile, not swc-next's.
   terser 5.51.2 and @swc/wasm 1.16.22 come from this repo's `node_modules`.
   esbuild 0.28.2 comes from the site's `node_modules/.bun`.
