@@ -1,11 +1,11 @@
-//! `minify <path> script|module` prints the minified file, or the first
+//! `minify_ecma <path> script|module` prints the minified file, or the first
 //! diagnostic to stderr (exit 3 for a dialect refusal, 1 for anything else).
 use shave_ecma_minifier::{Options, ProgramFacts, SourceKind, minify};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let [_, path, kind] = args.as_slice() else {
-        eprintln!("usage: minify <path> script|module");
+        eprintln!("usage: minify_ecma <path> script|module");
         std::process::exit(2);
     };
     let source = std::fs::read_to_string(path).expect("read");

@@ -7,7 +7,7 @@
 // Control: the same programs with the first `&&` swapped for `||` in the
 // output must disagree on most programs that have one.
 //
-//   cargo build --release -p shave_ecma_minifier --example minify
+//   cargo build --release -p shave_ecma_minifier --example minify_ecma
 //   bun tasks/js/fold-fuzz.ts [programs=2000] [seed=1]
 
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -141,7 +141,10 @@ const programs = Array.from(
     `function p(c0,c1,c2){${pick(["", '"use"+" strict";', '"use strict";'])}var v0=-1,v1=-2;${stmts(0)}${stmts(0)}}`,
 );
 const dir = mkdtempSync(join(tmpdir(), "shave-fold-fuzz-"));
-const binary = join(import.meta.dir, "../../target/release/examples/minify");
+const binary = join(
+  import.meta.dir,
+  "../../target/release/examples/minify_ecma",
+);
 
 function minifyAll(sources: string[]): string[] {
   // One file per program keeps each output separable; the binary is fast.

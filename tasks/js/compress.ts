@@ -7,7 +7,7 @@
 // paths the stubs drive, so it can't catch every planted change; the count of
 // caught plants is its measured reach.
 //
-//   cargo build --release -p shave_ecma_minifier --example minify -p shave_ecma_mangler --example mangle
+//   cargo build --release -p shave_ecma_minifier --example minify_ecma -p shave_ecma_mangler --example mangle
 //   bun tasks/js/compress.ts ~/noodling/shave-corpus/corpus.json
 
 import { readFileSync } from "node:fs";
@@ -52,7 +52,7 @@ for (const entry of manifest.filter((e) => e.kind === "js")) {
   const source = readFileSync(entry.source, "utf8");
   const module = isModule(source);
   const kind = module ? "module" : "script";
-  const out = run("minify", entry.source, module);
+  const out = run("minify_ecma", entry.source, module);
   if ("refused" in out) {
     console.log(`skip ${entry.rel}: ${out.refused}`);
     continue;

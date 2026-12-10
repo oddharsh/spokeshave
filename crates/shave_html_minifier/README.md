@@ -90,7 +90,7 @@ HTML_ORACLE=dom bun tasks/oracle.ts ~/noodling/shave-corpus/corpus.json <out-dir
   `contract-the-html-minifier-keeps-what-the-page-means` test, plus a few rules
   and the bespoke flag (`options.json`).
 - `tests/differential.ts` feeds seeded generated fragments to the crate (through
-  `examples/minify.rs --nul`) and to the TS, and compares bytes. With `"tr"`
+  `examples/minify_html.rs --nul`) and to the TS, and compares bytes. With `"tr"`
   planted out of the end-of-parent omission list, it flagged 891 of 20,000.
 - `tasks/oracle/html.ts` never calls this crate. Bytes mode compares against
   `minifyHtml`; DOM mode parses reference and output with Chrome's `DOMParser`

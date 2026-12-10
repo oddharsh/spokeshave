@@ -1,7 +1,7 @@
 // Differential fuzz: the Rust crate against the site's TS minifyHtml over
 // seeded, generated fragments. Refusals are counted, not compared.
 //
-//   cargo build --release -p shave_html_minifier --example minify
+//   cargo build --release -p shave_html_minifier --example minify_html
 //   bun crates/shave_html_minifier/tests/differential.ts [count] [seed]
 import { spawnSync } from "node:child_process";
 
@@ -11,8 +11,10 @@ const SITE =
 const { minifyHtml } = (await import(`${SITE}/tools/lib/html-minify.ts`)) as {
   minifyHtml: (s: string) => string;
 };
-const BIN = new URL("../../../target/release/examples/minify", import.meta.url)
-  .pathname;
+const BIN = new URL(
+  "../../../target/release/examples/minify_html",
+  import.meta.url,
+).pathname;
 
 const count = Number(process.argv[2] ?? 20000);
 const seed = Number(process.argv[3] ?? 1);

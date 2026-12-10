@@ -1,7 +1,7 @@
 //! Minify HTML from stdin to stdout.
 //!
 //! ```sh
-//! cargo run --release -p shave_html_minifier --example minify < page.html
+//! cargo run --release -p shave_html_minifier --example minify_html < page.html
 //! ```
 //!
 //! With `--nul`, stdin holds many documents separated by NUL bytes, and stdout
