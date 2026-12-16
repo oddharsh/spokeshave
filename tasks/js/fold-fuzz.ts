@@ -206,6 +206,72 @@ const functionValue = (): string => {
   return `f(function(){var ${a}=[];${order}f(${a}.length);f(${a}[0]===${a}[1]);${a}[0]&&${a}[0].call({k:8});return 2}.call({k:7}));`;
 };
 
+// Constants the copier may repeat, read before and after their declaration,
+// from closures and hoisted functions, and in arithmetic whose printing or
+// rounding a copy could change.
+const constants = (): string => {
+  const n = call++;
+  const [a, b, g, h] = [`n${n}`, `m${n}`, `r${n}`, `s${n}`];
+  const number = () =>
+    pick([
+      "0",
+      "-0",
+      "1",
+      "5",
+      "-5",
+      "12",
+      "900",
+      ".5",
+      "-2.5",
+      "1e3",
+      "0x10",
+      "9999",
+      "123456",
+    ]);
+  const use = (): string =>
+    pick([
+      () => `${a}.toFixed(1)`,
+      () => `${a}.x`,
+      () => `(${a})**2`,
+      () => `2**${a}`,
+      () => `-${a}`,
+      () => `c0-${a}`,
+      () => `c0- -${a}`,
+      () => `c0+${a}+${b}`,
+      () => `"s"+${a}+${b}`,
+      () => `1/(${a}*${b})`,
+      () => `1/(${a}-${b})`,
+      () => `${a}/${b}`,
+      () => `${a}*${b}-${a}`,
+      () => `(${a}+${b})/2`,
+      () => `typeof ${a}`,
+      () => `({${a}}).${a}`,
+      () => `${a}?${b}:${f()}`,
+      () => `(()=>${a}+${b})()`,
+      () => `${g}()`,
+      () => `${h}()`,
+    ])();
+  const log = () => `l.push(${use()});`;
+  const parts = [
+    `${pick(["var", "var", "let", "const"])} ${a}=${number()};`,
+    `var ${b}=${number()};`,
+    log(),
+    log(),
+    pick([
+      () => "",
+      () => `${b}=${number()};`,
+      () => `${b}++;`,
+      () => `if(c0)return l.join();`,
+      log,
+    ])(),
+    pick([() => "", () => `for(var i${n}=0;i${n}<2;i${n}++){${log()}}`])(),
+  ];
+  // Mostly in order; sometimes a read comes first.
+  const body = random() < 0.6 ? parts : parts.sort(() => random() - 0.5);
+  const functions = `function ${g}(){return ${a}+${b}}function ${h}(){return ${pick([`${g}()`, a, `1/${b}`])}}`;
+  return `f(function(){var l=[];${body.join("")}${functions}${log()}return l.join()}());`;
+};
+
 function stmt(depth: number): string {
   const options = [
     () => `${f()};`,
@@ -244,6 +310,8 @@ function stmt(depth: number): string {
       () => `{${loop(depth)}}`,
       readLater,
       functionValue,
+      constants,
+      constants,
       () => `(function(){${inFunction(readLater)}})();`,
       // Directly in a function body, where its list is the body's own.
       () => `f(function(){${inFunction(readLater).slice(1, -1)}return 1}());`,

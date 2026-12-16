@@ -11,6 +11,7 @@
 use rustc_hash::{FxHashMap, FxHashSet};
 use shave_ecma_ast::*;
 
+mod constants;
 mod exits;
 mod iife;
 mod inline;
@@ -56,7 +57,9 @@ impl Compressor<'_> {
             let dropped = self.drop_unused();
             let inlined = self.inline_single_use();
             let flattened = self.flatten_iifes();
-            if !(self.join_strings() || flattened || inlined || dropped) {
+            let copied = self.copy_constants();
+            self.arithmetic();
+            if !(self.join_strings() || flattened || copied || inlined || dropped) {
                 break;
             }
             self.fold();
