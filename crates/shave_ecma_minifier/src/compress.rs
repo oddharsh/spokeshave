@@ -29,6 +29,7 @@ const MAX_ROUNDS: usize = 8;
 pub fn compress(ast: &mut Ast, text: &mut String) {
     let mut c = Compressor { ast, text };
     c.literals();
+    c.nullish();
     c.join_strings();
     c.fold();
     for _ in 0..MAX_ROUNDS {
@@ -92,6 +93,22 @@ impl Compressor<'_> {
         }
     }
 
+    /// `x == null ? y : x` to `x ?? y`.
+    fn nullish(&mut self) {
+        for index in 0..self.ast.exprs.len() {
+            let Expr::Cond(test, yes, no) = self.ast.exprs[index] else { continue };
+            let Expr::Binary(op, a, b) = self.ast.expr(test) else { continue };
+            let (kept, other) = match op {
+                BinaryOp::Eq => (no, yes),
+                BinaryOp::NotEq => (yes, no),
+                _ => continue,
+            };
+            if self.ast.expr(b) == Expr::Null && matches!(self.ast.expr(a), Expr::Ident(_)) && self.same_leaf(a, kept) {
+                self.ast.exprs[index] = Expr::Binary(BinaryOp::Nullish, a, other);
+            }
+        }
+    }
+
     // ----- expressions built by the folds -----
 
     /// `a, b` with nested sequences flattened.
@@ -107,15 +124,27 @@ impl Compressor<'_> {
         self.add(Expr::Seq(list))
     }
 
-    /// `test ? yes : no`, flipping a negated test.
+    /// `test ? yes : no`, the other way round when the negated test is shorter.
     fn cond(&mut self, test: ExprId, yes: ExprId, no: ExprId) -> ExprId {
-        match self.ast.expr(test) {
-            Expr::Unary(UnaryOp::Not, inner) => self.add(Expr::Cond(inner, no, yes)),
-            _ => self.add(Expr::Cond(test, yes, no)),
+        let (test, yes, no) = match self.ast.expr(test) {
+            Expr::Unary(UnaryOp::Not, inner) => (inner, no, yes),
+            _ => (test, yes, no),
+        };
+        self.add(Expr::Cond(test, yes, no))
+    }
+
+    /// Two names or constants spelled the same.
+    fn same_leaf(&self, a: ExprId, b: ExprId) -> bool {
+        match (self.ast.expr(a), self.ast.expr(b)) {
+            (Expr::Ident(a), Expr::Ident(b)) | (Expr::Num(a), Expr::Num(b)) | (Expr::Str(a), Expr::Str(b)) => a.text(self.text) == b.text(self.text),
+            (Expr::Unary(op, a), Expr::Unary(other, b)) => op == other && matches!(self.ast.expr(a), Expr::Num(_)) && self.same_leaf(a, b),
+            (Expr::Null, Expr::Null) => true,
+            _ => false,
         }
     }
 
-    /// `test && then`, or `inner || then` when the test is `!inner`.
+    /// `test && then`, or `negated || then` when that's shorter. A statement,
+    /// so nothing reads the value.
     fn guard(&mut self, test: ExprId, then: ExprId) -> ExprId {
         match self.ast.expr(test) {
             Expr::Unary(UnaryOp::Not, inner) => self.add(Expr::Binary(BinaryOp::Or, inner, then)),
