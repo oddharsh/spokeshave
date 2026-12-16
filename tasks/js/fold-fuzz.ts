@@ -181,6 +181,31 @@ const readLater = (): string => {
   return `{var k0=null,${k}=${fn},${o}={m:(a)=>f(a),j:1,N:function(a){f(a)}};var ${q}=${init};${use};}`;
 };
 
+// A function read once as a value. Moved into a loop or a closure that runs
+// twice, one function would become two, which `===` shows.
+const functionValue = (): string => {
+  const n = call++;
+  const [h, a] = [`h${n}`, `a${n}`];
+  const body = `f(this&&this.k);${f()};return ${w()}`;
+  const make = pick([
+    () => `function ${h}(){${body}}`,
+    () => `var ${h}=function(){${body}};`,
+    () => `var ${h}=()=>{${body}};`,
+  ])();
+  const use = pick([
+    () => `${a}.push(${h});`,
+    () => `for(var i${n}=0;i${n}<2;i${n}++)${a}.push(${h});`,
+    () => `var i${n}=2;while(i${n}--){${a}.push(${h})}`,
+    () => `var b${n}=()=>${a}.push(${h});b${n}();b${n}();`,
+    () => `[1,2].forEach(()=>${a}.push(${h}));`,
+    () => `if(${cond()})${a}.push(${h});else ${f()};`,
+    () => `${a}.push({m:${h}}.m);`,
+    () => `{${a}.push(${h})}`,
+  ])();
+  const order = pick([`${make}${use}`, `${make}${use}`, `${use}${make}`]);
+  return `f(function(){var ${a}=[];${order}f(${a}.length);f(${a}[0]===${a}[1]);${a}[0]&&${a}[0].call({k:8});return 2}.call({k:7}));`;
+};
+
 function stmt(depth: number): string {
   const options = [
     () => `${f()};`,
@@ -218,6 +243,7 @@ function stmt(depth: number): string {
     options.push(
       () => `{${loop(depth)}}`,
       readLater,
+      functionValue,
       () => `(function(){${inFunction(readLater)}})();`,
       // Directly in a function body, where its list is the body's own.
       () => `f(function(){${inFunction(readLater).slice(1, -1)}return 1}());`,

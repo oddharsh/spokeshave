@@ -11,6 +11,9 @@
 //!   function's free names must mean the same at the call: no scope between
 //!   the call and the declaration may declare one of them. An arrow that uses
 //!   `this` stays, since its `this` comes from where it's written.
+//!   A function read once as a value (`f(cb)`) also moves, when the read runs at
+//!   most once per run of the declaring body: in that body, outside any loop or
+//!   nested function. It's still one function object either way.
 //! - Anything else moves only when its single read is the first thing the
 //!   next declarator or statement evaluates (terser's `collapse_vars`), past
 //!   parts the move can't affect: literals, closures, and local names with one
@@ -82,8 +85,18 @@ impl Compressor<'_> {
                             changed = true;
                             continue;
                         }
-                        let Some((symbol, call)) = self.single_call(&facts, name) else { continue };
-                        let read = facts.single_read[symbol as usize].expect("single_call checked");
+                        let found = self.single_call(&facts, name).or_else(|| {
+                            let &symbol = facts.declares.get(&name.start)?;
+                            let &target = facts.ident_at.get(&facts.single_read[symbol as usize]?.span.start)?;
+                            let once = bodies.contains(&list.start) && !facts.shorthand_values.contains(&target);
+                            (once && self.runs_once(&ids).contains(&target)).then_some((symbol, target))
+                        });
+                        let Some((symbol, call)) = found else { continue };
+                        let read = facts.single_read[symbol as usize].expect("it has one read");
+                        // An earlier move this round may have carried the read elsewhere.
+                        if self.ast.expr(call) != Expr::Ident(read.span) {
+                            continue;
+                        }
                         if !self.can_move_function(&facts, f, read.scope, facts.scopes.symbol_scope[symbol as usize]) {
                             continue;
                         }
@@ -112,8 +125,8 @@ impl Compressor<'_> {
                             let movable = if let Expr::Fn(f) | Expr::Arrow(f) = init_expr {
                                 anywhere_later
                                     && !moved_function
-                                    && facts.callees.contains(&target)
-                                    && !(self.ast.function(f).is_arrow && self.uses_this(f))
+                                    && (facts.callees.contains(&target) && !(self.ast.function(f).is_arrow && self.uses_this(f))
+                                        || self.runs_once(&ids).contains(&target))
                                     && self.can_move_function(&facts, f, read.scope, facts.scopes.symbol_scope[symbol as usize])
                                     && {
                                         moved_function = true;
@@ -195,6 +208,29 @@ impl Compressor<'_> {
                     stack.push(Node::Stmt(id));
                     self.collect_idents(&mut stack, (i, 0), &mut out);
                 }
+            }
+        }
+        out
+    }
+
+    /// The identifiers under `ids` that run at most once each time the list
+    /// does: outside loops and nested functions.
+    fn runs_once(&self, ids: &[StmtId]) -> FxHashSet<ExprId> {
+        let mut out = FxHashSet::default();
+        let mut stack: Vec<Node> = ids.iter().map(|&s| Node::Stmt(s)).collect();
+        while let Some(node) = stack.pop() {
+            match node {
+                Node::Expr(e) => match self.ast.expr(e) {
+                    Expr::Ident(_) => {
+                        out.insert(e);
+                    }
+                    Expr::Fn(_) | Expr::Arrow(_) => {}
+                    expr => self.push_children(expr, &mut stack),
+                },
+                Node::Stmt(s) => match self.ast.stmt(s) {
+                    Stmt::FnDecl(_) | Stmt::For(_) | Stmt::ForIn { .. } | Stmt::ForOf { .. } | Stmt::While(..) | Stmt::DoWhile(..) => {}
+                    _ => self.push_stmt_children(s, &mut stack),
+                },
             }
         }
         out
