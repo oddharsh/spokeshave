@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { spokeshave } from "../src/bun-plugin.ts";
 import { ENGINES, minify, runPipeline } from "../src/index.ts";
 import type { Pipeline } from "../src/index.ts";
-import { compare } from "../src/oracle.ts";
+import { compare, WORLDS } from "../src/oracle.ts";
 
 // A guard-then-wire island, the shape aadhar.sh's nav.js has.
 const island = `(() => {
@@ -51,6 +51,86 @@ test("the oracle catches a bug inside a callback it has to fire", async () => {
       { code: wrong, kind: "script" },
     ),
   ).toMatchObject({ kind: "different" });
+});
+
+// aadhar.sh's nav-pipes.js finishes on its own, but the old 500 ms limit counted
+// wall time, so on a loaded machine it cut a step off and the trace ended
+// wherever that fell. The sleep stands in for the load, and costs the same on
+// any machine.
+test("the oracle lets a slow callback finish", async () => {
+  const slow = {
+    code: `window.addEventListener("load", () => {
+      window.tick = 1;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 700);
+      window.tick = 2;
+    });`,
+    kind: "script",
+  } as const;
+  // The listener call, its fire, 2 ticks, its return, and the globals line.
+  expect(await compare(slow, slow, 1, WORLDS.slice(0, 1))).toEqual({
+    kind: "same",
+    effects: 6,
+  });
+});
+
+test("the oracle stops a loop that calls stubs forever at the same effect every run", async () => {
+  const forever = {
+    code: "for (;;) document.body.append(1);",
+    kind: "script",
+  } as const;
+  expect(await compare(forever, forever, 1, WORLDS.slice(0, 1))).toEqual({
+    kind: "same",
+    effects: 60_001,
+  });
+}, 30_000);
+
+test("a hang is a failed source or a different candidate, never an effect they share", async () => {
+  const fine = { code: "window.ready = 1;", kind: "script" } as const;
+  const hangs = {
+    code: "window.ready = 1; for (;;);",
+    kind: "script",
+  } as const;
+  const inCallback = {
+    code: 'window.ready = 1; window.addEventListener("load", () => { for (;;); });',
+    kind: "script",
+  } as const;
+  expect(await compare(hangs, hangs, 1, undefined, 100)).toEqual({
+    kind: "source-failed",
+    world: "deep",
+    reason: "the top level was still running after 100 ms",
+  });
+  expect(await compare(inCallback, inCallback, 1, undefined, 100)).toEqual({
+    kind: "source-failed",
+    world: "deep",
+    reason: "window.addEventListener@0#arg1 was still running after 100 ms",
+  });
+  expect(await compare(fine, hangs, 1, undefined, 100)).toEqual({
+    kind: "different",
+    world: "deep",
+    at: 1,
+    source: "globals ",
+    candidate: "hang the top level",
+  });
+});
+
+// A promise settles on the microtask queue, so its answer is in the trace
+// whatever the machine is doing; one nothing settles doesn't stall the run.
+test("the oracle records how a callback's promise settles", async () => {
+  const on = (body: string) =>
+    ({
+      code: `window.addEventListener("load", async () => { ${body} });`,
+      kind: "script",
+    }) as const;
+  const awaits = "for (let i = 0; i < 50; i++) await i;";
+  expect(
+    await compare(on(`${awaits} return 1;`), on(`${awaits} return 2;`)),
+  ).toMatchObject({ source: "resolve 1", candidate: "resolve 2" });
+  expect(
+    await compare(
+      on("await new Promise(() => {}); return 1;"),
+      on("await new Promise(() => {}); return 2;"),
+    ),
+  ).toMatchObject({ kind: "same" });
 });
 
 // Pinned from the first corpus run: Bun's bundler treats a classic script as a
