@@ -400,3 +400,53 @@ notepad.js for block functions. Held-out totals cover 54 of 59. Shave refuses
 horizon-1 for a getter, 3 scripts (horizon-9, fuse-1, knots-2) differ from
 themselves under the oracle, and the oracle rejects horizon-12 for every engine.
 Held-out sizes are per script; on the site they compress as part of a page.
+
+### Climb from lens.js, 2026-12-15
+
+The passes came from diffing shave's lens.js against terser's, with local names
+blanked out. Held-out files were only ever summed.
+
+Brotli's answer for one output is too noisy to judge a pass. Permuting the
+one-letter names, which changes nothing else, moved the 25 tuned files across a
+290 B range over 64 permutations. `tasks/js/climb.ts` compares two builds
+permutation by permutation and prints the mean and its standard error. Each row
+is measured against the row above it:
+
+| Step                                                             |    Tuned | Held out | Kept |
+| ---------------------------------------------------------------- | -------: | -------: | ---- |
+| drop `return` and `continue` that jump where control goes anyway |  -54 ± 6 | -224 ± 6 | yes  |
+| function declarations last in their function                     | -182 ± 6 |  -44 ± 5 | yes  |
+| inline a single-use value past parts it can't affect             |  -69 ± 4 |  -62 ± 5 | yes  |
+| `x==null?y:x` to `x??y`                                          |  -20 ± 4 |  -27 ± 2 | yes  |
+| De Morgan where the negation is shorter                          |  -15 ± 5 |  -18 ± 6 | yes  |
+| run to a fixed point (64 rounds, was 8)                          | -130 ± 5 |  -28 ± 2 | yes  |
+| inline a function read once as a value                           | -101 ± 4 |  -33 ± 2 | yes  |
+| function declarations first                                      | +301 ± 5 | +230 ± 6 | no   |
+| constants on the left of comparisons                             |  +50 ± 9 |  -9 ± 12 | no   |
+| `if(a){b;return}` to `if(a)return void b`                        |  +28 ± 4 |  +55 ± 6 | no   |
+| `var` and expressions into a `for` head                          |  +15 ± 5 |  +57 ± 5 | no   |
+| `==` for `typeof` comparisons                                    |   -4 ± 5 |  -12 ± 4 | no   |
+| refold the source's own conditionals                             |   +5 ± 5 |  -12 ± 4 | no   |
+| `if(a)if(b)x` to `if(a&&b)x`                                     |   +2 ± 5 |    0 ± 0 | no   |
+| merge `a?x:b?x:y`                                                |   +2 ± 4 |    0 ± 0 | no   |
+| templates with nothing to substitute, as strings                 |   -3 ± 1 |   +5 ± 4 | no   |
+| count parentheses a dropped `!` takes with it                    |   +1 ± 2 |    0 ± 0 | no   |
+| all kept steps                                                   | -571 ± 5 | -436 ± 6 |      |
+
+Constants on the left used 12 permutations and the rest 64. The rejected rows
+were measured at different points in the climb.
+
+Through the shipped pipeline (`score.ts`), over the same 25 tuned files as the
+table above, shave went from 87,790 B to 87,250 B. It now beats terser (87,354),
+oxc (87,822) and swc-next (87,535), and trails swc (87,100), both two-engine
+pipelines (87,025 and 87,173) and the site's picks (86,915). It's smallest on 4
+files, and adding it to the portfolio saves 22 B. On held-out files, after the
+binding renamer, it's 509 B (0.5%) behind terser and ahead of oxc by 41 B, over
+55 files.
+
+lens.js is still 95 B behind the best rival, down from 218. The extra rounds cost
+time: lens.js takes 27 ms, up from 12 ms, because each round moves at most one
+function and reruns scope analysis.
+
+`x??y` differs from `x==null?y:x` for one value, `document.all`, which no script
+in the corpus reads. The dialect doesn't refuse it yet.
