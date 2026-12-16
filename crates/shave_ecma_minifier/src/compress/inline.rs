@@ -12,8 +12,10 @@
 //!   the call and the declaration may declare one of them. An arrow that uses
 //!   `this` stays, since its `this` comes from where it's written.
 //! - Anything else moves only when its single read is the first thing the
-//!   next declarator or statement evaluates (terser's `collapse_vars`), so
-//!   nothing runs between the old evaluation point and the new one.
+//!   next declarator or statement evaluates (terser's `collapse_vars`), past
+//!   parts the move can't affect: literals, closures, and local names with one
+//!   declaration and no writes. So `var a=g();f(a,1)` becomes `f(g(),1)` when
+//!   `f` is such a name.
 //!
 //! In every case the symbol has one declaration, one read, no writes, and
 //! isn't pinned. One function moves per round: a move changes which scopes
@@ -34,6 +36,19 @@ struct Facts {
     declares: FxHashMap<u32, u32>,
     callees: FxHashSet<ExprId>,
     shorthand_values: FxHashSet<ExprId>,
+    /// Reads, by span start, of a name no running code can change: one
+    /// declaration, no writes, and not visible to other files.
+    steady: FxHashSet<u32>,
+}
+
+/// What evaluating an expression does before it reaches the target.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reach {
+    /// The target comes next, and nothing before it matters to the move.
+    Found,
+    /// No target here, and nothing the move could change or be changed by.
+    Clear,
+    Blocked,
 }
 
 impl Compressor<'_> {
@@ -111,7 +126,10 @@ impl Compressor<'_> {
                                     Some(next) => next.init,
                                     None => ids.get(i + 1).and_then(|&next| self.evaluated_first_in(next)),
                                 };
-                                next.and_then(|next| self.first_leaf(next)) == Some(target)
+                                // While `init` awaits, other code can run an outer
+                                // function's own assignments.
+                                let steady = if self.awaits(init) { &FxHashSet::default() } else { &facts.steady };
+                                next.is_some_and(|next| self.reach(next, target, steady) == Reach::Found)
                             };
                             if movable {
                                 self.ast.set_expr(target, init_expr);
@@ -256,6 +274,19 @@ impl Compressor<'_> {
         for start in ambiguous {
             ident_at.remove(&start);
         }
+        let mut symbol_written = vec![false; count];
+        for o in &scopes.occurrences {
+            symbol_written[o.symbol as usize] |= !o.is_decl && written.contains(&o.span.start);
+        }
+        let steady = scopes
+            .occurrences
+            .iter()
+            .filter(|o| {
+                let s = o.symbol as usize;
+                !o.is_decl && decls[s] == 1 && !symbol_written[s] && !scopes.symbol_pinned[s]
+            })
+            .map(|o| o.span.start)
+            .collect();
         let single_read = (0..count)
             .map(|s| {
                 let read: shave_ecma_scope::Occurrence = last_read[s]?;
@@ -263,7 +294,7 @@ impl Compressor<'_> {
                 ok.then_some(read)
             })
             .collect();
-        Facts { scopes, single_read, ident_at, declares, callees, shorthand_values }
+        Facts { scopes, single_read, ident_at, declares, callees, shorthand_values, steady }
     }
 
     /// The span starts of the identifiers an assignment target writes.
@@ -351,27 +382,84 @@ impl Compressor<'_> {
         }
     }
 
-    /// The leaf an expression evaluates first, not looking inside functions.
-    fn first_leaf(&self, id: ExprId) -> Option<ExprId> {
+    /// Walk `id` in evaluation order up to `target`, not looking inside
+    /// functions. A part that can run code, or that reads something code can
+    /// change, blocks everything after it.
+    fn reach(&self, id: ExprId, target: ExprId, steady: &FxHashSet<u32>) -> Reach {
+        // Evaluates `ids` in order, then something the move can't cross.
+        let then_blocks = |ids: &[ExprId]| match self.reach_all(ids, target, steady) {
+            Reach::Clear => Reach::Blocked,
+            reach => reach,
+        };
         match self.ast.expr(id) {
-            Expr::Ident(_) => Some(id),
-            Expr::Binary(_, left, _) | Expr::Cond(left, ..) => self.first_leaf(left),
-            Expr::Call { callee: inner, .. } | Expr::New { callee: inner, .. } | Expr::Tagged { tag: inner, .. } => self.first_leaf(inner),
-            Expr::Member { obj, .. } | Expr::Index { obj, .. } => self.first_leaf(obj),
-            Expr::Chain(inner) | Expr::Await(inner) | Expr::Spread(inner) => self.first_leaf(inner),
-            Expr::Unary(op, arg) if op != UnaryOp::Delete => self.first_leaf(arg),
-            Expr::Seq(items) | Expr::Template { exprs: items, .. } => self.first_leaf(*self.ast.exprs_of(items).first()?),
-            Expr::Array(items) => {
-                let first = *self.ast.exprs_of(items).first()?;
-                if self.ast.expr(first) == Expr::Hole { None } else { self.first_leaf(first) }
+            Expr::Ident(span) => {
+                if id == target {
+                    Reach::Found
+                } else if steady.contains(&span.start) {
+                    Reach::Clear
+                } else {
+                    Reach::Blocked
+                }
             }
-            Expr::Assign(AssignOp::Assign, target, value) => match self.ast.expr(target) {
-                Expr::Ident(_) => self.first_leaf(value),
-                Expr::Member { obj, .. } | Expr::Index { obj, .. } => self.first_leaf(obj),
-                _ => None,
+            Expr::This | Expr::Null | Expr::Bool(_) | Expr::Num(_) | Expr::BigInt(_) | Expr::Str(_) | Expr::Regex(_) | Expr::Hole => Reach::Clear,
+            Expr::Fn(_) | Expr::Arrow(_) => Reach::Clear,
+            Expr::Binary(BinaryOp::StrictEq | BinaryOp::StrictNotEq, a, b) => self.reach_all(&[a, b], target, steady),
+            // The right side may not run.
+            Expr::Binary(BinaryOp::And | BinaryOp::Or | BinaryOp::Nullish, a, _) | Expr::Cond(a, ..) => then_blocks(&[a]),
+            Expr::Binary(_, a, b) => then_blocks(&[a, b]),
+            Expr::Unary(UnaryOp::Not | UnaryOp::Typeof | UnaryOp::Void, a) | Expr::Chain(a) => self.reach(a, target, steady),
+            Expr::Unary(UnaryOp::Delete, _) | Expr::Update { .. } | Expr::ImportMeta | Expr::NewTarget => Reach::Blocked,
+            Expr::Unary(_, a) | Expr::Await(a) | Expr::Spread(a) | Expr::ImportCall(a) | Expr::Member { obj: a, .. } => then_blocks(&[a]),
+            // After `?.`, the key or the arguments may not run.
+            Expr::Index { obj, optional: true, .. } | Expr::Call { callee: obj, optional: true, .. } => then_blocks(&[obj]),
+            Expr::Index { obj, prop, .. } => then_blocks(&[obj, prop]),
+            Expr::Call { callee, args, .. } | Expr::New { callee, args } => match self.reach(callee, target, steady) {
+                Reach::Clear => then_blocks(self.ast.exprs_of(args)),
+                reach => reach,
             },
-            _ => None,
+            Expr::Tagged { tag, .. } => then_blocks(&[tag]),
+            // Each substitution becomes a string before the next one runs.
+            Expr::Template { exprs, .. } => self.ast.exprs_of(exprs).first().map_or(Reach::Clear, |&first| then_blocks(&[first])),
+            Expr::Array(items) | Expr::Seq(items) => self.reach_all(self.ast.exprs_of(items), target, steady),
+            Expr::Object(props) => {
+                for p in self.ast.props_of(props) {
+                    if matches!(p.key, PropKey::Computed(_)) && p.kind != PropKind::Spread {
+                        return Reach::Blocked;
+                    }
+                    match self.reach(p.value, target, steady) {
+                        Reach::Clear if p.kind == PropKind::Spread => return Reach::Blocked,
+                        Reach::Clear => {}
+                        reach => return reach,
+                    }
+                }
+                Reach::Clear
+            }
+            Expr::Assign(AssignOp::Assign, to, value) => match self.ast.expr(to) {
+                Expr::Ident(_) => then_blocks(&[value]),
+                Expr::Member { obj, .. } => then_blocks(&[obj, value]),
+                Expr::Index { obj, prop, .. } => then_blocks(&[obj, prop, value]),
+                _ => Reach::Blocked,
+            },
+            Expr::Assign(..) => Reach::Blocked,
         }
+    }
+
+    fn reach_all(&self, ids: &[ExprId], target: ExprId, steady: &FxHashSet<u32>) -> Reach {
+        ids.iter().map(|&e| self.reach(e, target, steady)).find(|&reach| reach != Reach::Clear).unwrap_or(Reach::Clear)
+    }
+
+    /// True when evaluating `id` can pause the function it's in.
+    fn awaits(&self, id: ExprId) -> bool {
+        let mut stack = vec![Node::Expr(id)];
+        while let Some(node) = stack.pop() {
+            let Node::Expr(e) = node else { continue };
+            match self.ast.expr(e) {
+                Expr::Await(_) => return true,
+                Expr::Fn(_) | Expr::Arrow(_) => {}
+                expr => self.push_children(expr, &mut stack),
+            }
+        }
+        false
     }
 
     /// True when a function body reads `this` or `new.target`, looking into nested arrows,

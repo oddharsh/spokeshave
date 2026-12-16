@@ -133,6 +133,54 @@ const loop = (depth: number) => {
   ])();
 };
 
+// A single-use value read past other parts of a statement. The logged calls
+// show evaluation order, and a move into a part that doesn't run, or past a
+// name the value's initializer reassigns, loses or changes a log entry.
+const readLater = (): string => {
+  const n = call++;
+  const [q, k, o] = [`q${n}`, `k${n}`, `o${n}`];
+  const fn = `(a,b)=>(f(a),f(b),a)`;
+  const init = pick([
+    f,
+    () => `(${k}=(a,b)=>(f(-1),b),${f()})`,
+    () => `(${o}={m:(a)=>f(-2)},${f()})`,
+    () => `(${o}.m=(a)=>f(-3),${f()})`,
+    () => `${o}.m(${call++})`,
+    cond,
+  ])();
+  const use = pick([
+    () => `${k}(${q},${f()})`,
+    () => `${k}(${f()},${q})`,
+    () => `${k}(1,${q})`,
+    () => `${k}(${o}.j,${q})`,
+    () => `${k}(${o},${q})`,
+    () => `${o}.m(${q})`,
+    () => `k0?.(${q})`,
+    () => `k0?.[${q}]`,
+    () => `${k}?.(${q},2)`,
+    () => `f([1,${q},${f()}].length)`,
+    () => `f({a:1,b:${q},c:${f()}}.b)`,
+    () => `f({[${f()}]:1,b:${q}}.b)`,
+    () => `f("s"+${q})`,
+    () => `f("s"+${o}.j+${q})`,
+    () => `f(\`${"$"}{k0}${"$"}{${q}}\`)`,
+    () => `f(1===${q})`,
+    () => `f(c0===${q})`,
+    () => `f(v0===${q})`,
+    () => `f(c0?${q}:1)`,
+    () => `f(c0&&${q})`,
+    () => `${o}.z=${q};f(${o}.z)`,
+    () => `${o}[${f()}]=${q}`,
+    () => `v0=${q};f(v0)`,
+    () => `v0+=${q};f(v0)`,
+    () => `f((1,${q}))`,
+    () => `f(!${q})`,
+    () => `f(typeof ${q})`,
+    () => `new ${o}.N(${q})`,
+  ])();
+  return `{var k0=null,${k}=${fn},${o}={m:(a)=>f(a),j:1,N:function(a){f(a)}};var ${q}=${init};${use};}`;
+};
+
 function stmt(depth: number): string {
   const options = [
     () => `${f()};`,
@@ -169,6 +217,10 @@ function stmt(depth: number): string {
   if (depth < 3) {
     options.push(
       () => `{${loop(depth)}}`,
+      readLater,
+      () => `(function(){${inFunction(readLater)}})();`,
+      // Directly in a function body, where its list is the body's own.
+      () => `f(function(){${inFunction(readLater).slice(1, -1)}return 1}());`,
       () => `if(${cond()}){if(${cond()})${stmt(depth + 1)}}`,
       () => `if(${cond()}){${stmts(depth + 1)}return}`,
       () => `if(${cond()})return;`,
