@@ -9,6 +9,7 @@ minimumReleaseAge = 86400
 # names, unterminated comments), so linting them reports what they're for.
 ignorePatterns = [
   "crates/**/tests/fixtures/**",
+  "tasks/corpus/**",
   "tasks/js/hard-cases.js",
   "tasks/js/scope-cases.js",
 ]
@@ -17,6 +18,7 @@ ignorePatterns = [
 # Same inputs: formatting one would change the text its test pins.
 ignorePatterns = [
   "crates/**/tests/fixtures/**",
+  "tasks/corpus/**",
   "tasks/js/hard-cases.js",
   "tasks/js/scope-cases.js",
 ]

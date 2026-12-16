@@ -354,3 +354,49 @@ to swc-next only a little: parse 1.29x to 1.22x, parse plus scope 1.07x to
 1.01x. The hand inlining steps that lost (F1, F3, F9, L2, L6, F10) were after
 what PGO does from counts. Shipping it adds a build step and a profile that
 goes stale as the code changes; neither is decided.
+
+## Scored through the shipped pipeline, 2026-12-15
+
+The site doesn't ship minifier output. It renames bindings for brotli, then
+renames custom properties and class names across the whole tree. Earlier
+comparisons set shave's raw output beside shipped files, which charged those
+three steps to the compressor. `tasks/js/score.ts` puts every engine's output
+through the same steps.
+
+`tasks/corpus` holds the inputs, frozen from site commit `551fa07fe`. `tuned` is
+the 27 scripts shave was developed on. `heldout` is 59 inline page scripts that
+nobody tuned it on.
+
+Brotli q11 bytes over the files every engine took and the vm oracle passed:
+
+| Engine               | Tuned raw | Renamed | Shipped | Held-out raw | Renamed |
+| -------------------- | --------: | ------: | ------: | -----------: | ------: |
+| shave                |    88,489 |  88,003 |  87,790 |       97,065 |  96,370 |
+| terser               |    88,045 |  87,556 |  87,354 |       96,167 |  95,507 |
+| swc                  |    87,843 |  87,356 |  87,100 |       96,281 |  95,696 |
+| oxc                  |    88,403 |  87,926 |  87,822 |       96,785 |  96,052 |
+| swc-next             |    88,198 |  87,655 |  87,535 |       96,785 |  96,122 |
+| oxc, then terser     |    87,766 |  87,348 |  87,173 |       95,931 |  95,284 |
+| swc, then oxc        |    87,720 |  87,147 |  87,025 |       96,133 |  95,500 |
+| the site's own picks |    87,517 |  87,117 |  86,915 |              |         |
+
+- Shipped, shave is 875 B (1.0%) behind the site's picks and 436 B behind
+  terser. It beats only oxc, by 32 B, and it's last in the other 4 columns.
+- The renamer and naming steps don't close the gap: shave trails terser by 444 B
+  raw and 436 B shipped. The 244 B that `compress.ts` prints is against terser's
+  defaults; this table uses the settings in `src/engines.ts`, which add a second
+  compress pass.
+- Shave does worse on scripts it wasn't tuned on. After renaming it's 0.5%
+  behind terser on `tuned` and 0.9% on `heldout`.
+- Adding shave to the portfolio saves 0 B, since shave alone is smallest on no
+  file.
+
+The largest shipped gaps to the best rival are lens.js (218 B), nav-pipes.js
+(133) and lens-browser.js (94). Held out, they're pixel-peeper (200 B), access
+(149) and lwe/dac (149).
+
+Tuned totals cover 25 of 27 files, since shave refuses lens-tools.js and
+notepad.js for block functions. Held-out totals cover 54 of 59. Shave refuses
+horizon-1 for a getter, 3 scripts (horizon-9, fuse-1, knots-2) differ from
+themselves under the oracle, and the oracle rejects horizon-12 for every engine.
+Held-out sizes are per script; on the site they compress as part of a page.

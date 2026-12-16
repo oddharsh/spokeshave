@@ -1,0 +1,1129 @@
+
+// ---- data + config ----
+const AXES={
+  quality: {teach:`that gap was plain JPEG quality. the encoder drops fine detail as quality falls, and below some point your eye stops noticing. that point is your ceiling: export any higher and you're spending bytes on detail you can't see.`},
+  chroma:  {teach:`that was chroma subsampling. your eye resolves brightness far finer than color, so JPEG stores color at lower resolution to save bytes, and 4:2:0 halves what these 4:2:2 files began with. here's the honest part: on most photos this is free. fourteen saturated crops were built and measured for this test and <b>twelve were thrown out</b> because 4:2:0 cost them nothing you could see. what survives is a high-contrast two-tone edge, which is where the halved color plane can't keep up, and butteraugli (a color model) punishes that far harder than ssimulacra2. that's also why you only get one of these per run.`},
+  encoder: {teach:`same photo, same byte budget. every tile in that call was searched onto one file size and landed within 2% of it, so the only thing that varied was the encoder's math. newer coders (zenc, jpegli) fit more picture into those bytes than mozjpeg, and sips fits the least. that gap is free quality: same size, better image, for picking a different tool.`},
+  // No metric scores these (gen-pixel-peeper.ts buildResample: there is no
+  // common-size reference), so the call is graded by its analytically known
+  // answer instead: the tile the linear-light kernel made.
+  resample:{answer:o=>o.label==="zenc",right:"you picked the one averaged in light",wrong:"that one averaged sRGB numbers",
+    teach:`same photo, same byte budget, same encoder. only the DOWNSCALER changed. one averaged the pixels as sRGB numbers, the other converted to light first, averaged, and converted back. sRGB is a curve, not light, so averaging it directly loses energy and darkens texture: a black-and-white checkerboard should reduce to sRGB 188 and the naive way gives 128. that shows up as flat-looking detail and a faint dark halo at high-contrast edges. <b>light kept</b> under each tile is its mean brightness, measured as light, over the window it was shrunk from: averaging in light keeps exactly 100% until the JPEG rounds off a few tenths, and averaging sRGB numbers keeps less. this site's thumbnails were built the naive way until the geometry was rewritten in 2026-08.`},
+  format:  {teach:t=>(state.noJxl?`your browser can't draw JPEG XL yet, so this call left its tile out and ran the rest. `:``)+FMT[t.tier].teach+av2Line(t)+(state.log.filter(l=>l.axis==="format").length===1?` ${FMT_TAIL}${av2Line(t)?FMT_TAIL_AV2:""}`:``)+(t.lossless?` <b>lossless</b>, this photo is ${kb(t.lossless.jxl)} as JPEG XL${t.lossless.av2?`, ${kb(t.lossless.avif)} as AVIF and ${kb(t.lossless.av2)} as AV2`:` and ${kb(t.lossless.avif)} as AVIF`}: JPEG XL's biggest lead, and one no eye test can show.`:``)},
+  tradeoff:{teach:`same bytes, a forced trade. 4:2:0 spends them on sharp detail; 4:2:2 spends them on the source's full color. you can't buy both, because color bits come straight out of the detail budget. which one you reached for is what your eye quietly weights, and it's where ssimulacra2 (structure) and butteraugli (color) split.`},
+};
+const teachFor=t=>typeof AXES[t.axis].teach==="function"?AXES[t.axis].teach(t):AXES[t.axis].teach;
+
+// The format axis teaches per BUDGET TIER, because which format wins depends
+// on how many bytes there are and on what you start from. `turf` names the
+// format that tier is home ground for; the JPEG tier is nobody's.
+const FMT={
+  "low-tier":{name:"tight budget",turf:"avif",teach:`a tight budget: what this site's 600px photos spend per pixel, spent on the busiest corner of the frame. this is where AVIF made its name. it smooths away what it can't afford, which reads as clean, while JPEG XL keeps the texture and lets it break up. JPEG XL still wins the odd call down here, on all-over texture like knit.`},
+  "avif-tier":{name:"this site's AVIF",turf:"avif",teach:`the budget is this site's own AVIF of the photo, byte for byte. AVIF's smoothing still wins on grain and busy texture here. JPEG XL led on lettering and knit, but by less than an eye can see.`},
+  "jpeg-tier":{name:"this site's JPEG",turf:null,teach:`the budget is this site's JPEG fallback, a little more room than its AVIF. by here the gap is closing, and most photos land too close to call.`},
+  "repack":{name:"lossless transcode",turf:"jxl",teach:`this one started from a JPEG, like most of the web. the transcode from JPEG to JPEG XL is lossless: every pixel comes back identical, in a file about 8% smaller. AVIF has to decode the JPEG and compress it again at that same size, stacking its damage on the JPEG's. that's JPEG XL's home ground. given the original photo instead, AVIF beat the transcode on 6 of 9.`},
+};
+// The shared footnote rides on a run's FIRST format call only: on every call it
+// tripled the reveal and said the same thing each time.
+const FMT_TAIL=`every tile here is the same file size to within 2%. with more bytes the formats converge, and WebP sat out after coming last on every call it entered. both judges come from the JPEG XL project, so if the scoring leans, it leans toward JPEG XL.`;
+const FMT_TAIL_AV2=` no browser decodes AV2 yet, so its tile was drawn by AOM's own reference decoder, compiled to WebAssembly and run on this page.`;
+// AV2 sits in a format call beside the other two, on the same budget. Its
+// standing is read off the call's own scores, so the line is true of whatever
+// the generator measured, and says nothing the numbers don't.
+function av2Line(t){
+  const o=t.options.find(isAv2); if(!o)return "";
+  const rank=[...t.options].sort((a,b)=>b.s2-a.s2).indexOf(o);
+  return ` AV2, the codec meant to follow the AV1 inside AVIF, took the same budget here, and ssimulacra2 put it ${["first","second","third"][rank]} of ${t.options.length}.`;
+}
+
+// The question the showdown asks, answered once the picks are in. Every number
+// is measured: the transcode and lossless spans from this axis's own probes
+// (#1207), AV2 from /garage/av2's tile and crop probes (#989), and the WebP
+// line from the 9 lossless figures /garage/av2 ships, re-encoded 2026-10-07 as
+// lossless JPEG XL (cjxl -d 0 -e 9, 308,008 B) and AVIF (avifenc -l -s 3,
+// 518,344 B) against the shipped WebP's 341,842 B.
+//
+// AV2's table pools /garage/av2's 78 whole-frame tiles (38 cut from JPGs, 40
+// from HIFs picked evenly by shipped bpp) and its 16 crops at the AVIF budget,
+// by bits per pixel at that budget, re-scored 2026-10-17 with the setting the
+// AV2 tiles here encode with: speed 6, per-segment QM, and tool-unlock=6 (TCQ
+// and the IST/CCTX search, which speed 6 switches off). The "here" column
+// buckets this site's own shipped 600px AVIFs the same way: 162 frames. Pooled
+// at plain speed 6, the same calls read 20/20, 18/20, 11/23, 3/18, 0/13, and
+// the 38 tiles plus 16 crops alone reproduce the old table (12/12, 11/12, 4/15,
+// 2/10, 0/5) exactly, so the pooling is the one the old numbers came from.
+const AV2_BANDS=[["under 0.3","20 of 20",28],["0.3 to 0.5","20 of 20",43],["0.5 to 0.8","21 of 23",48],["0.8 to 1.2","11 of 18",31],["over 1.2","5 of 13",12]];
+const FMT_QS=[
+  {q:`why pick JPEG XL over AVIF?`,
+   a:`when the picture already exists as a JPEG. the transcode from JPEG to JPEG XL is lossless: every pixel comes back identical, in a file 6 to 13% smaller on this site's photos. AVIF can only re-encode the JPEG, stacking its damage on the JPEG's. for lossless images in general, JPEG XL lands at 53 to 79% of AVIF's bytes. squeeze a fresh photo into a thumbnail budget and AVIF usually wins instead, and with more bytes the two converge. Chrome 155+, Firefox 158+, and Safari 17+ all decode it now, though older browsers still need an AVIF or JPEG behind it.`,
+   more:()=>winsHTML("jxl")},
+  // Numbers from tools/photos/gen-pixel-peeper-ladder.ts's run of 2026-10-31
+  // (its header has the table). The chart and the table under it are drawn
+  // from ladder.json, so they stay true when the ladder is rerun; this prose
+  // has to be rerun by hand with it.
+  {q:`from a squeeze up to lossless, which one needs the fewest bytes?`,
+   a:`this walks each format's own quality knob, from starved to its best lossy setting and then lossless, on the 11 photos this exam crops, and reads off how many bits each one spends to reach a score. below lossless, AVIF spent the fewest at every score: JPEG XL needed 109 to 120% of AVIF's bytes on the 1:1 crops. the top is where that flips. every format's best lossy setting tops out at ssimulacra2 94 to 96, and lossless costs 7 to 12 bits a pixel, against 1.5 to 3.5 for a score of 90. there, JPEG XL took 66% of AVIF's bytes and 90% of lossless WebP's. resizing pulls the other way. shrink the whole frame to the 600px square this site ships and JPEG XL needed 122 to 155% of AVIF's bytes at every lossy score, though its lossless lead held at 74%. a resized photo has no JPEG left to carry over, so the lossless transcode is gone too.`,
+   more:()=>`<div class="ladder" id="ladder"><p class="meta">loading the ladder…</p></div>`},
+  {q:`where does AV2 fit?`,
+   a:`on AVIF's turf. AV2 succeeds AV1, the codec inside every AVIF, and its encoder's default speed leaves two of AV2's own tools off. with them turned back on and measured at matched bytes against this site's AVIF, it won 40 of 40 calls under half a bit per pixel and 37 of 54 above it. on 16 dense crops like this exam's, it won 11 of 32 calls, up from 2. so AV2 now wins on most of this site's photos, and the densest detail is where AVIF still holds.`,
+   more:()=>`<table class="fmtcard" style="margin:8px 0 6px"><thead><tr><th>bits per pixel</th><th>AV2 beat AVIF</th><th>this site's photos</th></tr></thead><tbody>${
+     AV2_BANDS.map(([b,w,n])=>`<tr><td>${b}</td><td>${w}</td><td>${n} of 162</td></tr>`).join("")}</tbody></table>
+     ${winsHTML("av2")}
+     <div>two things could widen that. the encoder measured is AV2's reference encoder, and production encoders like SVT-AV1 later moved AV1's dense end; a still-image tune is the first place to look. and it needs a browser that decodes it, under a name that browser can decline: served as AVIF, it draws as a broken image. it does nothing for JPEG XL's turf, with no lossless JPEG transcode and lossless files 29% larger than AV1's. <a href="/garage/av2">the long version</a>.</div>`},
+  {q:`so where does each format win, on these photos?`, when:()=>!!(DATA.format_pool&&DATA.format_pool.length),
+   a:`this counts every call the format axis scored, before it kept only the ones an eye can tell apart, since that cut favors whichever format lost biggest. each cell is the first format's mean ssimulacra2 lead over the second, then how many of the calls it won.`,
+   more:()=>poolHTML()},
+  // Numbers from the 2026-10-24 layered-AVIF test written up, with its method,
+  // at /garage/encoding#layered-avif. Change the two together.
+  {q:`can an AVIF load progressively, like a JPEG?`,
+   a:`only in Chrome, and only if the file is built for it. a plain AVIF draws nothing until its last byte arrives. a layered AVIF puts a small preview layer first: on this site's 600px tiles, a 1/8-scale preview fits in a median 429 bytes, and Chrome 156 draws it the moment those land. Safari's engine decodes the same file and still waits for the last byte. at the same final quality the preview costs 6% more bytes, and avifenc's own --progressive costs 10%, so the tiles here stay single-layer.`,
+   more:()=>`<div><a href="/garage/encoding#layered-avif">the long version</a>.</div>`},
+  {q:`is WebP still worth anything?`,
+   a:`for lossy photos, no. it came last on all 14 calls it entered here. its last job is lossless. on the 9 figures /garage/av2 ships, lossless WebP came in 34% smaller than lossless AVIF and 11% larger than JPEG XL, and every browser draws it. that's why those figures are WebP.`},
+];
+
+// The whole pool, pairwise, from the generator's format_pool rows: per budget
+// tier, and the fresh-photo tiers again by bits per pixel, which is what
+// decides AV2 against AV1 on /garage/av2. tools/photos/gen-pixel-peeper.ts
+// prints the same table when it runs.
+const PAIRS=[["av2","avif"],["av2","jxl"],["jxl","avif"]];
+const BPP_BANDS=[["under 0.5 bits a pixel",0,0.5],["0.5 to 1 bit a pixel",0.5,1],["over 1 bit a pixel",1,Infinity]];
+function pairCell(rows,a,b){
+  const r=rows.filter(x=>x[a]&&x[b]); if(!r.length)return "·";
+  const d=r.reduce((n,x)=>n+x[a].s2-x[b].s2,0)/r.length;
+  return `${d>=0?"+":""}${d.toFixed(1)}, ${r.filter(x=>x[a].s2>x[b].s2).length} of ${r.length}`;
+}
+function poolHTML(){
+  const P=DATA.format_pool||[];
+  const groups=[...Object.keys(FMT).map(k=>[FMT[k].name,P.filter(r=>r.tier===k)]),
+    ...BPP_BANDS.map(([n,lo,hi])=>[n,P.filter(r=>r.tier!=="repack"&&r.bpp>=lo&&r.bpp<hi)]),["every call",P]].filter(([,r])=>r.length);
+  return `<table class="fmtcard" style="margin:8px 0 6px"><thead><tr><th>budget</th><th>calls</th>${PAIRS.map(([a,b])=>`<th>${FMT_NAME[a]} vs ${FMT_NAME[b]}</th>`).join("")}</tr></thead><tbody>${
+    groups.map(([n,r])=>`<tr><td>${n}</td><td>${r.length}</td>${PAIRS.map(([a,b])=>`<td>${pairCell(r,a,b)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
+// The format ladder (gen-pixel-peeper-ladder.ts): each format's ssimulacra2
+// against bits per pixel, starved to lossless, on the format axis's photos at
+// two scales. Its own file, fetched only when this box draws, so a player who
+// never opens the showdown never downloads it.
+//
+// A curve is the MEDIAN photo's score at each bit rate, drawn only where every
+// photo's ladder reaches. Past one photo's end the median is over the rest,
+// and a curve would bend at each photo's edge instead of at the format's.
+const LADDER_FMTS=[["jpeg","JPEG"],["avif","AVIF"],["jxl","JPEG XL"]];
+// Each colour written out whole. The build renames custom properties across
+// the tree by find-and-replace (tools/lib/mangle-custom-properties.ts), so a
+// literal var(--f-jxl) follows the rename, and a name finished in a template
+// literal would not: every curve drew colourless in the built page until this
+// map (gotcha 86).
+const LCOL={jpeg:"var(--f-jpeg)",avif:"var(--f-avif)",jxl:"var(--f-jxl)"};
+const LADDER_SCALES={crop:"1:1 crops",resized:"resized to the 600px square"};
+let LADDER=null;
+// linear in log(bits per pixel) between rungs, null off either end: the same
+// reading the generator's summary uses
+function lS2(c,b){for(let i=1;i<c.length;i++){const[x0,y0]=c[i-1],[x1,y1]=c[i];
+  if(b>=x0&&b<=x1)return y0+(y1-y0)*Math.log(b/x0)/Math.log(x1/x0||1);}return null;}
+function lBpp(c,s){for(let i=1;i<c.length;i++){const[x0,y0]=c[i-1],[x1,y1]=c[i];
+  if(y0>=s)return i===1?x0:null; if(y1>=s)return x0*(x1/x0)**((s-y0)/(y1-y0));}return null;}
+const lMed=xs=>{const s=[...xs].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+function ladderAt(photos,f,b){const v=photos.map(p=>lS2(p.curves[f],b));return v.includes(null)?null:lMed(v);}
+// a 600px square at this many bits per pixel, the size this site ships
+const lKB=b=>`${Math.round(b*600*600/8/1024)}KB`;
+// The viewBox is as wide as the box it lands in, between 300 and 640, so the
+// 10px labels draw at 10px. A fixed 640 viewBox scaled them to about 4px on a
+// 375px phone.
+const L_LEFT=40, L_RIGHT=12;
+function ladderSVG(photos,W){
+  const H=300,L=L_LEFT,R=L_RIGHT,T=46,B=34, X0=Math.log(0.1),X1=Math.log(16);
+  const x=b=>L+(W-L-R)*(Math.log(b)-X0)/(X1-X0), y=s=>T+(H-T-B)*(1-s/100);
+  const grid=[0.1,0.25,0.5,1,2,4,8,16], ys=[0,20,40,60,80,100];
+  const pts=Array.from({length:61},(_,i)=>Math.exp(X0+(X1-X0)*i/60));
+  const curves=LADDER_FMTS.map(([f])=>pts.map(b=>[b,ladderAt(photos,f,b)]).filter(([,s])=>s!==null));
+  const ll=f=>lMed(photos.map(p=>p.lossless[f]*8/p.px));
+  // lossless sits on the 100 line; labels step up so three close ones can't collide
+  const marks=[["jxl","JPEG XL","var(--f-jxl)"],["webp","WebP","var(--ink-dim)"],["avif","AVIF","var(--f-avif)"]].map(([f,n,c])=>({f,n,c,b:ll(f)})).sort((a,b)=>a.b-b.b);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="ssimulacra2 against bits per pixel for JPEG, AVIF and JPEG XL, with each format's lossless size on the 100 line">
+    ${grid.map(b=>`<line class="grid" x1="${x(b)}" x2="${x(b)}" y1="${T}" y2="${H-B}"/><text class="tick" x="${x(b)}" y="${H-B+13}" text-anchor="middle">${b}</text>`).join("")}
+    ${ys.map(s=>`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(s)}" y2="${y(s)}"/><text class="tick" x="${L-5}" y="${y(s)+3}" text-anchor="end">${s}</text>`).join("")}
+    <text class="tick" x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">bits per pixel (log scale)</text>
+    <text class="tick" x="${L}" y="${T-34}">ssimulacra2</text>
+    ${curves.map((c,i)=>{const col=LCOL[LADDER_FMTS[i][0]];
+      // AVIF and JPEG XL are labelled under where they start. JPEG starts on
+      // top of the other two, so it is labelled under where it ends, the lowest
+      // of the three top rungs.
+      const [b0,s0]=i===0?c[c.length-1]:c[0];
+      return `<polyline class="curve" stroke="${col}" points="${c.map(([b,s])=>`${x(b).toFixed(1)},${y(s).toFixed(1)}`).join(" ")}"/>
+        <text x="${x(b0)+(i===0?-4:4)}" y="${y(s0)+13}" text-anchor="${i===0?"end":"start"}" fill="var(--ink)">${LADDER_FMTS[i][1]}</text>`;}).join("")}
+    ${["avif","jxl"].map(f=>{const c=curves[LADDER_FMTS.findIndex(([g])=>g===f)],[b,s]=c[c.length-1],m=marks.find(k=>k.f===f);
+      return `<line class="leap" stroke="${LCOL[f]}" x1="${x(b)}" y1="${y(s)}" x2="${x(m.b)}" y2="${y(100)}"/>`;}).join("")}
+    ${marks.map((m,i)=>{const cx=x(m.b),cy=y(100),ly=T-6-i*12;
+      return `<line class="grid" x1="${cx}" x2="${cx}" y1="${cy}" y2="${ly+2}" style="opacity:1"/>
+        <path d="M${cx} ${cy-5}L${cx+5} ${cy}L${cx} ${cy+5}L${cx-5} ${cy}Z" fill="${m.f==="webp"?"var(--paper)":m.c}" stroke="${m.f==="webp"?m.c:"var(--paper)"}" stroke-width="${m.f==="webp"?1.5:2}"/>
+        <text x="${cx-4}" y="${ly}" text-anchor="end" fill="var(--ink)">${m.n} lossless, ${m.b.toFixed(1)}</text>`;}).join("")}
+    <line id="lx" class="grid" y1="${T}" y2="${H-B}" style="opacity:0;stroke:var(--ink-dim)"/>
+    <rect id="lhit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/></svg>`;
+}
+function ladderTable(photos){
+  const P=photos, row=(name,cells)=>`<tr><td>${name}</td>${cells.map(c=>`<td>${c}</td>`).join("")}</tr>`;
+  const cell=v=>{const ok=v.filter(n=>n!==null);return ok.length?`${lMed(ok).toFixed(2)}${ok.length<v.length?` (${ok.length} of ${v.length})`:""}`:"never";};
+  const rows=LADDER.targets.map(t=>{
+    const by=f=>P.map(p=>lBpp(p.curves[f],t)), [j,a,x]=LADDER_FMTS.map(([f])=>by(f));
+    const both=P.map((_,i)=>[x[i],a[i]]).filter(([p,q])=>p!==null&&q!==null);
+    return row(`score ${t}`,[cell(j),cell(a),cell(x),"·",...(both.length?[`${Math.round(100*lMed(both.map(([p,q])=>p/q)))}%`,`${both.filter(([p,q])=>p<q).length}/${both.length}`]:["·","·"])]);});
+  const llb=f=>lMed(P.map(p=>p.lossless[f]*8/p.px)).toFixed(2);
+  rows.push(row("lossless",["·",llb("avif"),llb("jxl"),llb("webp"),`${Math.round(100*lMed(P.map(p=>p.lossless.jxl/p.lossless.avif)))}%`,`${P.filter(p=>p.lossless.jxl<p.lossless.avif).length}/${P.length}`]));
+  return `<table class="fmtcard" style="margin:8px 0 4px"><thead><tr><th>to reach</th><th>JPEG</th><th>AVIF</th><th>JPEG XL</th><th>WebP</th><th>JPEG XL ÷ AVIF</th><th>JPEG XL smaller</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+    <p class="meta" style="margin:0">median bits per pixel over the ${P.length} photos. the last two columns go photo by photo: JPEG XL's bytes as a share of AVIF's (the median), and on how many photos JPEG XL came out smaller. a count like "(8 of 11)" means the other photos never got there short of lossless. WebP ran lossless only.</p>`;
+}
+function drawLadder(scale){
+  const box=document.getElementById("ladder"); if(!box||!LADDER)return;
+  const photos=LADDER.photos.filter(p=>p.scale===scale);
+  box.innerHTML=`<div class="row" role="group" aria-label="which photos">${Object.entries(LADDER_SCALES).map(([k,n])=>
+      `<button class="xp-button compact" data-lscale="${k}" aria-pressed="${k===scale}">${n}</button>`).join("")}</div>
+    <div class="lkey">${LADDER_FMTS.map(([f,n])=>`<span><i style="background:${LCOL[f]}"></i>${n}</span>`).join("")}<span>dashed: the last step, to lossless</span></div>
+    <div class="lchart"><div class="ltip" hidden></div></div>${ladderTable(photos)}`;
+  const wrap=box.querySelector(".lchart"), W=Math.max(300,Math.min(640,Math.round(wrap.clientWidth)||640));
+  wrap.insertAdjacentHTML("afterbegin",ladderSVG(photos,W));
+  box.querySelectorAll("[data-lscale]").forEach(b=>b.onclick=()=>drawLadder(b.dataset.lscale));
+  // the crosshair: every format's median score at the bit rate under the pointer
+  const svg=box.querySelector("svg"), hit=svg.getElementById("lhit"), line=svg.getElementById("lx"), tip=box.querySelector(".ltip");
+  const move=e=>{const r=svg.getBoundingClientRect(), k=W/r.width, sx=(e.clientX-r.left)*k;
+    const b=Math.exp(Math.log(0.1)+(Math.log(16)-Math.log(0.1))*(sx-L_LEFT)/(W-L_LEFT-L_RIGHT)); if(b<0.1||b>16)return out();
+    line.setAttribute("x1",sx);line.setAttribute("x2",sx);line.style.opacity=1;
+    tip.innerHTML=`<b>${b<1?b.toFixed(2):b.toFixed(1)} bits per pixel</b> · ${lKB(b)} at 600px<br>${LADDER_FMTS.map(([f,n])=>{const s=ladderAt(photos,f,b);return `<i style="background:${LCOL[f]}"></i>${n} ${s===null?"·":s.toFixed(1)}`;}).join("<br>")}`;
+    tip.hidden=false; const px=(e.clientX-wrap.getBoundingClientRect().left);
+    tip.style.left=`${Math.min(px+12,wrap.clientWidth-tip.offsetWidth-2)}px`; tip.style.top="8px";};
+  const out=()=>{line.style.opacity=0;tip.hidden=true;};
+  hit.addEventListener("pointermove",move); hit.addEventListener("pointerleave",out); hit.addEventListener("pointerdown",move);
+}
+function wireLadder(){
+  if(!document.getElementById("ladder"))return;
+  (LADDER?Promise.resolve(LADDER):fetch("/pixel-peeper/ladder.json").then(r=>{if(!r.ok)throw new Error(`HTTP ${r.status}`);return r.json();}))
+    .then(d=>{LADDER=d;drawLadder("crop");})
+    .catch(e=>{const box=document.getElementById("ladder");if(box)box.innerHTML=`<p class="meta">the ladder couldn't load (${e.message}).</p>`;});
+}
+
+// Where JPEG XL beats AVIF, shown as well as told. The examples come out of the
+// manifest, so a regenerated one picks its own: the widest clear JPEG XL win
+// on a lossless transcode, and the widest on a fresh photo, where AVIF
+// usually wins. Each pair gets a 3x zoom of the patch where the two tiles
+// differ most, found from the decoded pixels, because a phone has no hover for
+// the loupe and at 1x the gap is grain.
+const ZOOM_PATCH=64, ZOOM_SCALE=3;
+// AV2's examples are the same idea: its widest clear win over AVIF, the AV1 it
+// would replace, and over JPEG XL. A pair waits for its AV2 decode.
+const won=(f,rival)=>t=>t.axis==="format"&&!t.disagree&&t.options.some(o=>fmtOf(o)===f&&o.s2best&&o.butterbest)&&t.options.some(o=>fmtOf(o)===rival);
+const widest=ts=>ts.sort((a,b)=>b.spread-a.spread)[0];
+function fmtWins(f){
+  if(f==="jxl"){const w=DATA.trials.filter(won("jxl","avif"));
+    return [widest(w.filter(t=>t.tier==="repack")),widest(w.filter(t=>t.tier!=="repack"))].filter(Boolean).map(t=>({t,f:"jxl",rival:"avif"}));}
+  return [["av2","avif"],["av2","jxl"]].map(([a,b])=>{const t=widest(DATA.trials.filter(won(a,b)));return t&&{t,f:a,rival:b};}).filter(Boolean);
+}
+const exHead=({t,f,rival})=>f==="jxl"
+  ?(t.tier==="repack"
+    ?`a lossless transcode. JPEG XL carries the JPEG over with every pixel intact; AVIF re-encodes the same JPEG at the same size.`
+    :`a fresh photo on a ${FMT[t.tier].name}, where AVIF usually wins. JPEG XL kept the fine texture here.`)
+  :`AV2's widest clear win over ${FMT_NAME[rival]} in this exam, on ${FMT[t.tier].name}.`;
+function winsHTML(f){
+  return fmtWins(f).map((ex,i)=>{
+    const pair=[ex.t.options.find(o=>fmtOf(o)===ex.f),ex.t.options.find(o=>fmtOf(o)===ex.rival)];
+    return `<div class="fmtex"><p class="meta" style="margin:10px 0 4px">${exHead(ex)}</p>
+      <div class="tiles">${pair.map((o,p)=>`<div class="opt"><div class="tile" data-ex="${f}${i}" data-p="${p}"></div>
+        <div class="cap"><span class="lab">${FMT_NAME[fmtOf(o)]}</span>${kb(o.bytes)}<br><span class="m s2">s2 ${o.s2}</span><span class="m bt">bu ${o.butter}</span></div></div>`).join("")}</div>
+      <div class="tiles">${pair.map((_,p)=>`<canvas class="zoompatch" data-ex="${f}${i}" data-p="${p}" width="${ZOOM_PATCH*ZOOM_SCALE}" height="${ZOOM_PATCH*ZOOM_SCALE}"></canvas>`).join("")}</div>
+      <p class="meta" style="margin:2px 0 0;text-align:center">the ${ZOOM_PATCH}px patch where the two differ most, at ${ZOOM_SCALE}x</p></div>`;}).join("");
+}
+function wireWins(f){
+  fmtWins(f).forEach((ex,n)=>{const i=f+n;
+    const pair=[ex.t.options.find(o=>fmtOf(o)===ex.f),ex.t.options.find(o=>fmtOf(o)===ex.rival)];
+    if(!document.querySelector(`.tile[data-ex="${i}"]`))return;
+    const cvs=pair.map(()=>document.createElement("canvas"));
+    // a pair with AV2 in it waits for that tile's decode; any other starts at once
+    av2Ready(ex.t).then(()=>Promise.all(pair.map((o,p)=>{const img=new Image();img.src=tileSrc(o);
+      const tile=document.querySelector(`.tile[data-ex="${i}"][data-p="${p}"]`);tile.appendChild(img);attachLoupe(tile,cvs[p],img);
+      return img.decode().then(()=>img);}))).then(imgs=>{
+      const px=imgs.map((img,p)=>{const c=cvs[p];c.width=img.naturalWidth;c.height=img.naturalHeight;
+        const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0);return x.getImageData(0,0,c.width,c.height).data;});
+      // slide the patch on a 16px grid; summed absolute RGB difference picks the spot
+      const W=cvs[0].width,H=cvs[0].height;let best={s:-1,x:0,y:0};
+      for(let y=0;y+ZOOM_PATCH<=H;y+=16)for(let x=0;x+ZOOM_PATCH<=W;x+=16){let s=0;
+        for(let yy=y;yy<y+ZOOM_PATCH;yy+=2)for(let xx=x;xx<x+ZOOM_PATCH;xx+=2){const k=(yy*W+xx)*4;
+          s+=Math.abs(px[0][k]-px[1][k])+Math.abs(px[0][k+1]-px[1][k+1])+Math.abs(px[0][k+2]-px[1][k+2]);}
+        if(s>best.s)best={s,x,y};}
+      document.querySelectorAll(`.zoompatch[data-ex="${i}"]`).forEach((z,p)=>{const x=z.getContext("2d");x.imageSmoothingEnabled=false;
+        x.drawImage(cvs[p],best.x,best.y,ZOOM_PATCH,ZOOM_PATCH,0,0,z.width,z.height);});
+    }).catch(()=>{});
+  });
+}
+
+// How many calls of each axis one play gets. A QUOTA, not a floor, and its shape
+// IS the difficulty fix: the first cut of this test spent 9 of its 18 trials on
+// chroma, the axis human eyes are worst at, which is why it read as brutal. Now
+// chroma gets one call and the rest go to axes a person can actually win.
+// Scarce axes are listed first — the fill loop refuses to repeat a photo within
+// a play, so whichever axis draws last is the one that gets starved.
+// resample sits between chroma and encoder in difficulty: the difference is real
+// and structural, but it is a whole-tile tone shift rather than a local artifact,
+// which is a different kind of looking.
+// format joined 2026-09-27 and took one call each from encoder and quality, so a
+// play stays 12 calls and the share grid stays two rows of six. It dropped to
+// one call the same day, when WebP left the axis: JPEG XL against AVIF clears
+// the legibility gate on two crops of sixteen, and a quota equal to its pool
+// would show every player the same two calls. encoder took the call back. A
+// browser that cannot decode JPEG XL never draws a format call (see CAN_JXL),
+// and the top-up below fills that slot from the other axes instead.
+// format went back to two calls on 2026-10-07, the day Chrome's JPEG XL post
+// went up, when the axis grew from two budget tiers to four and its pool from
+// two calls to a dozen. encoder gave the call up again. Two calls drawn from
+// different tiers is what lets one run show both formats winning somewhere.
+const AXIS_QUOTA={chroma:1,tradeoff:2,resample:2,format:2,encoder:2,quality:3};
+const RUN_SIZE=Object.values(AXIS_QUOTA).reduce((a,b)=>a+b,0);
+// The JPEG XL vs AVIF run (#jxl-vs-avif): format calls only, one photo each,
+// every tier visited before any repeats. Six is one row of the share grid.
+const SHOWDOWN_SIZE=6, SHOWDOWN_HASH="#jxl-vs-avif";
+
+// end-of-exam understanding check: you judged with your eyes, now test the WHY.
+// misconception distractors, one right answer, every option carries its reason.
+const UQ=[
+ {q:"You're exporting a neon-sign shot for the web. Which setting risks the most visible color damage?",
+  opts:[{t:"4:2:0 chroma",ok:1,why:"right: 4:2:0 halves color resolution, and saturated edges like neon are exactly where that shows."},
+        {t:"4:2:2 chroma",why:"4:2:2 keeps the source's full color, so it's the safe choice for saturated work."},
+        {t:"a lower quality slider",why:"quality eats fine detail first, not saturated color; the neon's hue survives a quality drop better than a chroma drop."}]},
+ {q:"Your export already looks identical to the original at phone size. Nudging quality higher mostly...",
+  opts:[{t:"adds file size for detail you can't see",ok:1,why:"right: past your ceiling, higher quality just spends bytes on detail your eye can't resolve."},
+        {t:"makes it visibly sharper",why:"not once you're past the point where you can tell; the extra detail is real but invisible at that size."},
+        {t:"restores color resolution",why:"quality and chroma are separate knobs; raising quality doesn't undo subsampling."}]},
+ {q:"ssimulacra2 and butteraugli disagree on the best tile. The honest read is...",
+  opts:[{t:"they're close enough that it's near a coin flip",ok:1,why:"right: the metrics only split at the margins, where the difference is near invisible to anyone."},
+        {t:"butteraugli is the correct one",why:"neither is ground truth; they're rival models that each miss different things."},
+        {t:"your pick was wrong",why:"there's no wrong pick on a split; it only shows which model your eye matches."}]},
+ {fmt:1,q:"Two formats are compared by saving each at quality 80. Why is that a bad test?",
+  opts:[{t:"quality 80 means different things in each format, so the files come out different sizes",ok:1,why:"right: a quality number is each encoder's own scale. the fair test holds the file size fixed and lets quality move, which is what every format call here did."},
+        {t:"quality 80 is too low to show a difference",why:"any setting can show a difference; the problem is that the two files no longer cost the same, so the bigger one wins by spending more."},
+        {t:"the newer format always wins at the same quality number",why:"no format wins by label. at a matched quality number one file is simply larger, and that says nothing about which format packs more picture into a byte."}]},
+ {fmt:1,q:"You have 10,000 old JPEGs and the originals are gone. What makes them smaller without changing a single pixel?",
+  opts:[{t:"transcoding them to JPEG XL",ok:1,why:"right: the transcode from JPEG to JPEG XL is lossless. it carries the JPEG's own data in a tighter wrapping and decodes back to identical pixels. on this site's photos that saved 6 to 13%."},
+        {t:"re-encoding them as AVIF at the same file size",why:"AVIF has to decode each JPEG and compress it again, so the JPEG's damage and AVIF's stack up. at the transcode's size it scored lower on all 16 photos measured for this test."},
+        {t:"re-saving them as JPEG at a lower quality",why:"that shrinks them by throwing detail away, and each re-save throws away a little more."}]},
+ {fmt:1,q:"You need a lossless figure for an article, and every visitor's browser has to draw it. Which format?",
+  opts:[{t:"lossless WebP",ok:1,why:"right: every current browser decodes it, and on this site's figures it came in 34% smaller than lossless AVIF. it's the one job WebP still wins."},
+        {t:"lossless JPEG XL",why:"it's the smallest, 11% under WebP on the same figures, and Chrome 155+, Firefox 158+, and Safari 17+ all draw it now, though older browsers would still need a fallback."},
+        {t:"lossless AVIF",why:"every current browser draws it, but on the same figures it came in 52% larger than lossless WebP."}]},
+ {fmt:1,q:"Where does AV2 beat AVIF at the same file size?",
+  opts:[{t:"on thin budgets, like thumbnails with little detail",ok:1,why:"right: under half a bit per pixel AV2 won 23 of 24 calls. 71 of this site's 162 colour photos sit there."},
+        {t:"on dense detail, like a crop full of grain or lettering",why:"that's where it lost. above half a bit per pixel it won 6 of 30, and on 16 dense crops like this exam's it lost most calls."},
+        {t:"everywhere, because it's the newer codec",why:"newer doesn't win at every budget. AOM's 18 to 24% lead comes from video sequences scored by PSNR, SSIM and VMAF; on photos, AV2's edge flips near half a bit per pixel."}]},
+];
+// A showdown asks only the format questions; the full exam asks all of them.
+function quizHTML(showdown){
+  let n=0;
+  return `<div class="gb"><span class="gb-legend">check your understanding</span>
+    <p style="margin:0 0 8px;color:var(--ink-dim);font-size:9pt">you judged with your eyes. now the why. <span id="uqscore"></span></p>
+    <div id="uqbody">${UQ.map((u,qi)=>{
+      if(showdown&&!u.fmt)return "";
+      const order=rnd(u.opts.map((_,i)=>i));
+      return `<div class="uq" data-q="${qi}"><div class="uq-q">${++n}. ${u.q}</div>`+
+        order.map(oi=>`<button class="uq-opt" data-q="${qi}" data-o="${oi}">${u.opts[oi].t}</button><div class="uq-why" id="why${qi}_${oi}">${u.opts[oi].ok?"✓ ":""}${u.opts[oi].why}</div>`).join("")+
+      `</div>`;}).join("")}</div></div>`;
+}
+function wireQuiz(){
+  let answered=0,right=0;
+  document.querySelectorAll(".uq-opt").forEach(btn=>{
+    btn.onclick=()=>{
+      const qi=+btn.dataset.q,oi=+btn.dataset.o,q=document.querySelector(`.uq[data-q="${qi}"]`);
+      if(q.dataset.done)return; q.dataset.done="1";
+      answered++; if(UQ[qi].opts[oi].ok)right++;
+      document.querySelectorAll(`.uq-opt[data-q="${qi}"]`).forEach(b=>{const bo=+b.dataset.o;b.setAttribute("disabled","");
+        if(UQ[qi].opts[bo].ok)b.classList.add("correct"); else if(bo===oi)b.classList.add("wrong");
+        document.getElementById(`why${qi}_${bo}`).classList.add("show");});
+      document.getElementById("uqscore").textContent=`(${right} of ${answered} right)`;
+    };
+  });
+}
+
+const state={i:0,trials:[],log:[]};
+// JPEG XL decodes in Safari 17+ and in Chrome from 155 (stable 2026-10-06;
+// checked in Canary 157 on 2026-10-02: both format calls draw, the diff map
+// reads both tiles, and Chrome 154 still hides the axis). Firefox is on the way.
+// A format call the browser cannot draw would be two tiles with one blank, so
+// the axis is gated on actually decoding a 25-byte, 1px lossless JXL. Asking the
+// decoder is the only honest test: a type check says what the browser claims.
+const CAN_JXL=new Promise(r=>{const i=new Image();i.onload=()=>r(i.naturalWidth===1);i.onerror=()=>r(false);
+  i.src="data:image/jxl;base64,/woAEBBQXAgIAAEALABLGIsVwklBHoAAAA==";});
+// The intro heading and lede ship in the HTML, so the page reads without
+// JavaScript and the intro stays on screen while the manifest loads.
+// screenIntro reuses those bytes rather than keeping a second copy.
+const stage=document.getElementById("main"), INTRO=stage.innerHTML.trim(), sbLeft=document.getElementById("sb-left"), sbRight=document.getElementById("sb-right");
+const loupe=document.getElementById("loupe"), lctx=loupe.getContext("2d"); loupe.width=150;loupe.height=150;const ZOOM=3;
+const kb=n=>(n/1024).toFixed(1)+"KB";
+const tileSrc=o=>o.png||o.src||o.uri;          // split build: o.src (tile file). fat build: o.uri (data-URI). AV2: o.png, its decode
+
+// ---- AV2 tiles ----
+// No browser decodes AV2, and an AV2 file handed to an <img> draws broken
+// (gotcha 7), so an AV2 tile never reaches one as a file. The page fetches it,
+// decodes it on a worker with AOM's reference decoder compiled to WebAssembly
+// (the one /garage/av2 runs, bit-exact against native AVM), and gives the
+// <img> a lossless PNG of the result as a data: URL, which the page's img-src
+// already allows. The loupe, the diff map and the zooms then read it like any
+// other tile. The decoder, about 550 KB, is fetched only by a run that draws
+// an AV2 tile.
+const isAv2=o=>o.label.startsWith("AV2 ");
+// Whether this session draws AV2 at all: false for a manifest cut before the
+// format axis carried it, and false once the decoder has failed here. Every
+// AV2 mention outside a call keys on it, so the page never tallies a format
+// it didn't show.
+const VS=()=>state.av2?"JPEG XL vs AVIF vs AV2":"JPEG XL vs AVIF";
+const FMT_LIST=()=>state.noJxl?"AVIF and AV2":state.av2?"JPEG XL, AVIF and AV2":"JPEG XL and AVIF";
+let av2Worker=null,av2Next=0;const av2Waiting={},av2Png=new Map();
+function av2Decode(src){
+  if(av2Png.has(src))return av2Png.get(src);
+  const job=fetch(src).then(r=>{if(!r.ok)throw new Error(`${src}: HTTP ${r.status}`);return r.arrayBuffer();}).then(buf=>new Promise((resolve,reject)=>{
+    if(!av2Worker){
+      av2Worker=new Worker("/garage/av2-decode.js",{type:"module"});
+      av2Worker.onmessage=e=>{const w=av2Waiting[e.data.id];delete av2Waiting[e.data.id];if(e.data.error)w.reject(new Error(e.data.error));else w.resolve(e.data);};
+      av2Worker.onerror=()=>{av2Worker.dead=true;for(const id in av2Waiting){av2Waiting[id].reject(new Error("the decoder didn't start"));delete av2Waiting[id];}};
+    }
+    if(av2Worker.dead){reject(new Error("the decoder didn't start"));return;}
+    const id=av2Next++;av2Waiting[id]={resolve,reject};av2Worker.postMessage({id,buf},[buf]);
+  })).then(d=>{const c=document.createElement("canvas");c.width=d.width;c.height=d.height;
+    c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(d.rgba),d.width,d.height),0,0);return c.toDataURL("image/png");});
+  av2Png.set(src,job);return job;
+}
+// Resolves once every AV2 tile in a trial has its PNG. A trial without one
+// resolves at once.
+const av2Ready=t=>Promise.all(t.options.filter(isAv2).map(o=>av2Decode(o.src).then(u=>{o.png=u;})));
+// A format this browser can't draw leaves a call, and the call's winners are
+// worked out again over what's left, the way the generator's markWinners
+// does. A call left with one tile is no call, and its caller drops it.
+function dropFmt(t,is){if(!t.options.some(is))return t;
+  const options=t.options.filter(o=>!is(o)), s2=Math.max(...options.map(o=>o.s2)), bu=Math.min(...options.map(o=>o.butter));
+  const ranked=options.map(o=>({...o,s2best:o.s2===s2,butterbest:o.butter===bu}));
+  return {...t,options:ranked,cut:true,disagree:ranked.find(o=>o.s2best)!==ranked.find(o=>o.butterbest)};}
+// If the decoder can't run here, AV2 sits out the rest of the session.
+function av2Off(err){
+  state.av2Error=err&&err.message||String(err); state.av2=false;
+  const strip=t=>dropFmt(t,isAv2);
+  DATA.trials=DATA.trials.map(strip).filter(t=>t.options.length>=2);
+  state.trials=state.trials.map((t,i)=>i<state.i?t:strip(t)).filter((t,i)=>i<state.i||t.options.length>=2);
+}
+const rnd=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+
+// The page now shares a desktop with nav.js's Run palette, so the 1/2/3 tile
+// shortcuts must not fire while the visitor is typing into it (or any field).
+const typing=e=>{const t=e.target;return (t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))||!!document.querySelector("#axp-run[open]");};
+
+// build one play: sample + interleave across axes so the player never knows what to look for
+// Format trials shuffled so that every tier comes up once before any tier
+// comes up twice: a run that drew two calls from one tier would show one
+// format winning and teach half the lesson.
+function byTier(pool){
+  const tiers={}; rnd(pool.slice()).forEach(t=>{(tiers[t.tier]=tiers[t.tier]||[]).push(t);});
+  const lanes=rnd(Object.values(tiers)), out=[];
+  for(let i=0;lanes.some(l=>l[i]);i++) lanes.forEach(l=>{if(l[i])out.push(l[i]);});
+  return out;
+}
+function buildRun(mode){
+  state.mode=mode||"exam";
+  const byAxis={}; DATA.trials.forEach(t=>{(byAxis[t.axis]=byAxis[t.axis]||[]).push(t);});
+  const chosen=[], used=new Set();
+  const take=t=>{chosen.push(t); used.add(t.crop);};
+  if(state.mode==="showdown"){
+    // photo-unique first; a pool with too few photos repeats one rather than run short
+    const pool=byTier(byAxis.format||[]);
+    for(const t of pool){if(chosen.length>=SHOWDOWN_SIZE)break; if(!used.has(t.crop))take(t);}
+    for(const t of pool){if(chosen.length>=SHOWDOWN_SIZE)break; if(!chosen.includes(t))take(t);}
+    state.trials=rnd(chosen); state.i=0; state.log=[]; warmAv2(); return;
+  }
+  // each axis to its quota, never showing the same photo twice in one play
+  for(const axis in AXIS_QUOTA){
+    let n=0;
+    for(const t of axis==="format"?byTier(byAxis[axis]||[]):rnd((byAxis[axis]||[]).slice())){
+      if(n>=AXIS_QUOTA[axis])break;
+      if(!used.has(t.crop)){take(t);n++;}
+    }
+  }
+  const rest=rnd(DATA.trials.filter(t=>!chosen.includes(t)));
+  for(const t of rest){if(chosen.length>=RUN_SIZE)break; if(!used.has(t.crop))take(t);}   // top up, still photo-unique
+  for(const t of rest){if(chosen.length>=RUN_SIZE)break; if(!chosen.includes(t))take(t);} // last resort if the pool is short
+  state.trials=rnd(chosen); state.i=0; state.log=[]; warmAv2();
+}
+// decode the run's AV2 tiles one call at a time, in play order, so a call is
+// usually ready by the time it comes up; a failure surfaces when it's drawn
+function warmAv2(){state.trials.reduce((p,t)=>p.then(()=>av2Ready(t)),Promise.resolve()).catch(()=>{});}
+
+function screenIntro(){
+  sbLeft.textContent="← aadhar.sh · prototype"; sbRight.textContent="real encoders · two metrics";
+  // a link to #jxl-vs-avif lands on the same intro with that run as the default button
+  const showdownFirst=!state.noJxl&&location.hash===SHOWDOWN_HASH;
+  stage.innerHTML=`${INTRO}
+   <div class="gb"><span class="gb-legend">${RUN_SIZE} quick calls</span>
+     <p style="margin:0 0 6px">behind the scenes, every set is judged by two machine metrics too, <b style="color:var(--s2)">ssimulacra2</b> and <b style="color:var(--bt-ink)">butteraugli</b>. they're rival models of human vision, not ground truth, and they <b>disagree</b>. at the end you'll see what your eye is quietly tuned to, which metric it thinks like, and a little grid you can paste anywhere.</p>
+   </div>
+   <div class="gb"><span class="gb-legend">or: ${VS()}</span>
+     <p style="margin:0">${state.noJxl
+       ?`your browser can't decode JPEG XL yet, so this run is off. Chrome 155+, Firefox 158+, and Safari 17+ can.${state.av2?` the exam still has format calls: AVIF against AV2, which this page decodes for you.`:``}`
+       :state.av2
+       ?`Chrome 155 decodes JPEG XL now, so here are ${SHOWDOWN_SIZE} calls with nothing but formats: JPEG XL, AVIF, and AV2, the codec meant to follow the AV1 inside AVIF, every tile in a call at one file size. no browser decodes AV2 yet, so this page decodes it for you, with a 550 KB reference decoder it fetches when the first AV2 tile comes up. the budgets run from a tight squeeze, where AVIF made its name, to a lossless JPEG transcode, which only JPEG XL can do. the question underneath: which format should a photo ship as, and where does AV2 change the answer? it comes at the end, along with where WebP lands.`
+       :`Chrome 155 decodes JPEG XL now, so here are ${SHOWDOWN_SIZE} calls with nothing but JPEG XL against AVIF, every pair at one file size. the budgets run from a tight squeeze, where AVIF made its name, to a lossless JPEG transcode, which only JPEG XL can do. the question underneath: when should a photo ship as JPEG XL instead of AVIF? the answer comes at the end, along with where AV2 and WebP land.`}</p>
+   </div>
+   <div class="row spread" style="margin-top:12px">
+     <small>hover any tile to pixel-peep · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> or click</small>
+     <span class="row"><button class="xp-button compact${showdownFirst?"":" default"}" id="go">Start the exam ▸</button>
+     <button class="xp-button compact${showdownFirst?" default":""}" id="showdown"${state.noJxl?" disabled":""}>${VS()} ▸</button></span></div>`;
+  document.getElementById("go").onclick=()=>{if(!DATA)return;buildRun();screenTrial();};
+  document.getElementById("showdown").onclick=()=>{if(!DATA)return;buildRun("showdown");screenTrial();};
+}
+const pips=()=>state.trials.map((_,i)=>`<span class="dot ${i<state.i?'done':i===state.i?'on':''}"></span>`).join("");
+
+function screenTrial(){
+  loupe.style.display="none";
+  if(state.i>=state.trials.length){screenResult();return;}
+  const trial=state.trials[state.i];
+  if(trial.options.some(o=>isAv2(o)&&!o.png)){
+    sbRight.textContent=`decoding AV2…`;
+    stage.innerHTML=`<p class="hint">decoding the AV2 tile with AOM's reference decoder, running in your browser…</p>`;
+    av2Ready(trial).catch(av2Off).then(screenTrial);
+    return;
+  }
+  const order=rnd(trial.options.map((_,i)=>i));   // random tile positions every call
+  state.picking=true;
+  sbLeft.textContent=`call ${state.i+1} of ${state.trials.length}`; sbRight.textContent=`pick the best`;
+  stage.innerHTML=`
+    <div class="row spread" style="margin-bottom:6px"><h2>which looks best?</h2>
+      <span class="chapters">${pips()}</span></div>
+    <div class="gb" style="padding-top:16px"><span class="gb-legend">same photo · ${trial.options.length===2?"two":"three"} ways</span>
+      <div class="tiles">${order.map((_,pos)=>`<div class="opt"><div class="tile" data-pos="${pos}"><span class="tag">${pos+1}</span></div><div class="cap" id="cap${pos}"></div></div>`).join("")}</div>
+      <p class="hint" id="hint">hover to pixel-peep · trust your gut, don't overthink it</p>
+    </div><div id="fb"></div>`;
+  const tiles=[...document.querySelectorAll(".tile")];
+  tiles.forEach((tile,pos)=>{
+    const o=trial.options[order[pos]];
+    const img=new Image(); img.src=tileSrc(o); tile.appendChild(img);
+    const cv=document.createElement("canvas");
+    img.onload=()=>{cv.width=img.naturalWidth;cv.height=img.naturalHeight;cv.getContext("2d").drawImage(img,0,0);};
+    tile.onclick=()=>onPick(pos,order,trial);
+    attachLoupe(tile,cv,img);
+  });
+  const nx=state.trials[state.i+1]; if(nx) nx.options.forEach(o=>{if(!isAv2(o)){const p=new Image();p.src=tileSrc(o);}}); // warm next call (warmAv2 has the AV2 tiles)
+  document.onkeydown=e=>{if(!state.picking||typing(e))return;const n=parseInt(e.key);if(n>=1&&n<=3&&tiles[n-1])tiles[n-1].click();};
+}
+
+function onPick(pos,order,trial){
+  if(!state.picking)return;state.picking=false;
+  const tiles=[...document.querySelectorAll(".tile")];
+  // an axis with a known answer marks it as both metrics' pick would be marked
+  const answer=AXES[trial.axis].answer;
+  const s2Pos=order.findIndex(i=>answer?answer(trial.options[i]):trial.options[i].s2best), btPos=answer?s2Pos:order.findIndex(i=>trial.options[i].butterbest);
+  const chosen=trial.options[order[pos]];
+  const sided = chosen.s2best&&chosen.butterbest?"both":chosen.s2best?"s2":chosen.butterbest?"butter":"neither";
+  document.getElementById("hint").style.visibility="hidden";
+  tiles.forEach((tile,p)=>{tile.onclick=null;
+    const o=trial.options[order[p]];
+    if(p===s2Pos&&p===btPos)tile.classList.add("bothwin");
+    else if(p===s2Pos)tile.classList.add("s2win");
+    else if(p===btPos)tile.classList.add("btwin");
+    else tile.classList.add("dim");
+    if(p===pos)tile.classList.add("pick");
+    const cap=document.getElementById("cap"+p);
+    cap.innerHTML=`<span class="lab">${o.label.split(" · ")[0]}</span>${kb(o.bytes)}<br>`+
+      (o.s2===null?(o.light==null?``:`<span class="m">light kept ${o.light.toFixed(1)}%</span>`):`<span class="m s2">s2 ${o.s2}${o.s2best?" ✓":""}</span><span class="m bt">bu ${o.butter}${o.butterbest?" ✓":""}</span>`)+
+      (p===pos?`<span class="yours">▲ your pick</span>`:``);
+  });
+  const right=answer?answer(chosen):chosen.s2best&&chosen.butterbest;
+  state.log.push({axis:trial.axis,disagree:trial.disagree,sided,correct:trial.disagree?null:right,trial,picked:chosen});
+  const fb=document.getElementById("fb");
+  let cls,head,extra;
+  if(trial.disagree){cls="split";head="⚖ the metrics split here";
+    extra = sided==="s2"?` your eye sided with <b style="color:var(--s2)">ssimulacra2</b> (the sharper one).`
+          : sided==="butter"?` your eye sided with <b style="color:var(--bt-ink)">butteraugli</b> (the truer color).`
+          : ` you picked the one <b>neither</b> metric ranked first. rebel.`;
+  } else if(answer){cls=right?"ok":"no";head=right?`✓ ${AXES[trial.axis].right}`:`✕ ${AXES[trial.axis].wrong}`;extra="";
+  } else {cls=right?"ok":"no";head=right?"✓ both metrics agree, and so did you":"✕ both metrics picked another one";extra="";}
+  const gl=diffGL();
+  fb.innerHTML=`<div class="banner ${cls}"><span class="g">${head}</span><span>${extra}${crowdLine(trial,chosen)} ${teachFor(trial)}</span></div>
+    ${gl?diffHTML(trial,order):""}
+    <div class="row" style="justify-content:flex-end"><button class="xp-button compact default" id="next">${state.i===state.trials.length-1?"See my profile ▸":"Next ▸"}</button></div>`;
+  if(gl)wireDiff(gl,tiles,trial,order,pos);
+  // focus without the scroll: Next sits under the diff map, and a plain focus()
+  // dragged it into view, which threw the tiles you just judged off the top
+  const next=document.getElementById("next");next.focus({preventScroll:true});next.onclick=advance;
+  // the diff map's own buttons take Enter and Space, so those keys only advance from elsewhere
+  document.onkeydown=e=>{if(typing(e)||(e.target instanceof Element&&e.target.closest("#diff")))return;if(e.key==="Enter"||e.key===" ")advance();};
+}
+function advance(){document.onkeydown=null;state.i++;
+  if(state.i>=state.trials.length){screenResult();return;} screenTrial();}
+
+// n rides along because a run now asks ONE chroma call: a bare "100%" off a
+// single sample reads like a finding, and it isn't one.
+function acc(...axes){const rows=state.log.filter(l=>axes.includes(l.axis)&&l.correct!==null);
+  return rows.length?{pct:Math.round(100*rows.filter(l=>l.correct).length/rows.length),n:rows.length}:null;}
+
+function screenResult(){
+  const agreeRows=state.log.filter(l=>l.correct!==null);
+  const overall=agreeRows.length?Math.round(100*agreeRows.filter(l=>l.correct).length/agreeRows.length):0;
+  // chroma + tradeoff are one lesson to a player ("did you see the color go?"),
+  // and folding them together is also what keeps the Color bar off a sample of 1.
+  const sharp=acc("quality"), color=acc("chroma","tradeoff"), enc=acc("encoder"), fmt=acc("format");
+  const dis=state.log.filter(l=>l.disagree);
+  const s2n=dis.filter(l=>l.sided==="s2").length, btn=dis.filter(l=>l.sided==="butter").length;
+  const own=dis.filter(l=>l.sided==="neither").length, decisive=s2n+btn;
+  const lean=decisive?btn/decisive:0.5;
+  const leaner=decisive?(btn>s2n?"butteraugli":s2n>btn?"ssimulacra2":"neither"):"neither";
+  const grade=overall>=85?"Golden eye":overall>=68?"Sharp eye":overall>=50?"Average human":"Forgiving eye";
+  let alignCap;
+  if(!dis.length) alignCap=`this run didn't hit any of the calls where the two metrics disagree. play again for a different mix.`;
+  else if(!decisive) alignCap=`on the ${dis.length} calls where the metrics split, you never picked either metric's favorite. your eye does its own thing, which is the honest truth about these razor-edge cases.`;
+  else if(leaner==="neither") alignCap=`you split evenly (${s2n} vs ${btn}) on the calls where the metrics disagreed. no lean either way, itself a fair verdict: at these margins it's close to a coin flip.`;
+  else alignCap=`on the ${dis.length} calls where <b style="color:var(--s2)">ssimulacra2</b> and <b style="color:var(--bt-ink)">butteraugli</b> disagreed, your eye sided with <b>${leaner}</b> ${leaner==="butteraugli"?btn:s2n} of ${decisive} times${own?` (and went rogue on ${own})`:``}. you weight <b>${leaner==="butteraugli"?"color":"structure"}</b> the way ${leaner} does. fair warning: these are the closest calls in the test, so take it with salt.`;
+  let colorAha = color===null?"" : color.pct<=45
+    ? ` you didn't see the color being thrown away, and almost nobody does: human eyes resolve very little color detail, which is why 4:2:0 is free on most photos.`
+    : color.pct>=70 ? ` and you caught chroma subsampling most people miss, so keep 4:2:2 on saturated work.` : ``;
+  // what the shareable grid and card are built from
+  const marks=marksFrom(state.log);
+  const clearCount=agreeRows.filter(l=>l.correct).length;
+  const clearLine=`called ${clearCount} of ${agreeRows.length} clear calls right`;
+  const showdown=state.mode==="showdown", tally=fmtTally(state.log);
+  const leanLine=showdown
+    ? `picked JPEG XL ${tally.pj}, AVIF ${tally.pa}${state.av2?`, AV2 ${tally.p2}`:""} · metrics: JPEG XL ${tally.mj}, AVIF ${tally.ma}${state.av2?`, AV2 ${tally.m2}`:""}`
+    : !decisive
+    ? (dis.length?`no decisive lean on the ${dis.length} split calls`:`this run hit no split calls`)
+    : leaner==="neither"
+      ? `split evenly on the close calls, ${s2n}–${btn}`
+      : `eye leans ${leaner} (${leaner==="butteraugli"?"color":"structure"}) ${Math.max(s2n,btn)}–${Math.min(s2n,btn)}`;
+  sbLeft.textContent="← aadhar.sh · prototype"; sbRight.textContent=showdown?VS():decisive?`your eye leans ${leaner}`:`profile`;
+  stage.innerHTML=`
+    <h1>${showdown?`${FMT_LIST()}, through your eyes`:"your visual system, profiled"}</h1>
+    <div class="score-hero"><div class="pct">${overall}<span style="font-size:15pt">%</span></div>
+      <div class="grade">${grade} · you called the clear ones right ${overall}% of the time</div></div>
+    <div class="gb" id="crowd" hidden><span class="gb-legend">you vs everyone</span><div id="crowdbody"></div></div>
+    ${showdown?showdownHTML(tally):`<div class="gb" style="margin-top:14px"><span class="gb-legend">whose eye do you have?</span>
+      <div class="axiswrap">
+        <div class="axislabels"><span class="l">ssimulacra2<small>structure / detail</small></span><span class="r" style="text-align:right">butteraugli<small>color / masking</small></span></div>
+        <div class="axis" id="axis">${axisSVG(lean,decisive,null)}</div>
+        <p class="axiscap">${alignCap}</p></div></div>
+    <div class="gb"><span class="gb-legend">where your eye is sharp</span>
+      ${bar("Sharpness",sharp,"spotting the higher-quality JPEG")}
+      ${bar("Color",color,"catching chroma subsampling",true)}
+      ${bar("Encoders",enc,"separating real encoders at equal bytes")}
+      ${state.noJxl&&!state.av2?"":bar("Formats",fmt,`telling ${FMT_LIST()} apart at equal bytes`)}</div>
+    <div class="banner info"><span class="g">the takeaway</span><span>the metrics agree on the obvious calls and only split at the margins, where the differences are near invisible.${colorAha} that margin is exactly where an export preset should live: the setting no human, and barely a metric, can flag.</span></div>`}
+    <div class="gb"><span class="gb-legend">share your run</span>
+      ${shareGridHTML(marks)}
+      <div class="sharekey">${shareKeyHTML(marks)}</div>
+      <div class="row" style="margin-top:10px;justify-content:center">
+        <button class="xp-button compact" id="copytext">Copy result</button>
+        <button class="xp-button compact" id="copyimg">Copy image</button>
+        <a class="xp-button compact" id="dlimg" download="pixel-peeper.png">Save PNG</a>
+        <button class="xp-button compact" id="showcard">Preview image</button></div>
+      <div id="cardwrap"></div></div>
+    <div class="gb"><span class="gb-legend">what's real, what's next</span>
+      <p style="margin:0">every tile was a genuine encode (zenc · mozjpeg · sips; cjxl · avifenc${state.av2||state.av2Error?" · AVM 1.0.0":""} for the format calls; real 4:2:2 / 4:2:0 on 4:2:2-native files), scored by <b style="color:var(--s2)">ssimulacra2</b> and <b style="color:var(--bt-ink)">butteraugli</b> against the original. encoder and format calls are searched onto <b>one shared byte budget</b>, so neither an encoder nor a format ever wins by being handed a bigger file. the format budgets are all read off what this site ships: its 600px photos' bits per pixel, its AVIF, its JPEG, and that JPEG transcoded losslessly to JPEG XL.${state.noJxl?state.av2?" your browser can't decode JPEG XL yet, so its tiles sat out and the format calls ran AVIF against AV2. Chrome 155+, Firefox 158+, and Safari 17+ add it.":" your browser can't decode JPEG XL yet, so the format calls sat this run out. Chrome 155+, Firefox 158+, and Safari 17+ can.":""}${state.av2Error?` the AV2 decoder couldn't run here (${state.av2Error}), so AV2 sat out the rest of this session.`:""} every finished run joins the pool above, with nothing about who played. next: <b>sharpYUV</b>, a bigger photo set, and the crowd threshold read into an <b>instagram export preset</b>.</p></div>
+    ${quizHTML(showdown)}
+    <div class="row spread" style="margin-top:14px">
+      <small>your grid spoils nothing: no photo, encoder or setting is named</small>
+      <button class="xp-button compact default" id="again">Play again ▸</button></div>`;
+  submitRun(overall,lean,decisive);
+  wireQuiz();
+  if(showdown){wireWins("jxl");wireWins("av2");wireLadder();}
+  // a showdown card puts its needle on the line from JPEG XL to the AV1 family:
+  // the share of your picks that went to AVIF or its successor, AV2
+  wireShare(marks,overall,grade,clearLine,leanLine,showdown?(tally.pa+tally.p2)/Math.max(1,tally.n):lean,showdown?tally.n:decisive,showdown);
+  document.getElementById("again").onclick=()=>{buildRun(state.mode);screenTrial();};
+}
+
+// Count a showdown's picks by format, the metrics' winners by format, and
+// how you did on each format's home ground (FMT[tier].turf).
+const fmtOf=o=>o.label.startsWith("JPEG XL")?"jxl":isAv2(o)?"av2":"avif";
+function fmtTally(log){
+  const rows=log.filter(l=>l.axis==="format");
+  const winner=l=>{const w=l.trial.options.find(o=>o.s2best&&o.butterbest);return w?fmtOf(w):null;};
+  const turf=f=>{const r=rows.filter(l=>FMT[l.trial.tier].turf===f&&l.correct!==null);return{n:r.length,hit:r.filter(l=>l.correct).length};};
+  return{rows,n:rows.length,
+    pj:rows.filter(l=>fmtOf(l.picked)==="jxl").length, pa:rows.filter(l=>fmtOf(l.picked)==="avif").length, p2:rows.filter(l=>fmtOf(l.picked)==="av2").length,
+    mj:rows.filter(l=>winner(l)==="jxl").length, ma:rows.filter(l=>winner(l)==="avif").length, m2:rows.filter(l=>winner(l)==="av2").length,
+    avif:turf("avif"), jxl:turf("jxl"), winner};
+}
+const FMT_NAME={jxl:"JPEG XL",avif:"AVIF",av2:"AV2"};
+function showdownHTML(t){
+  const rows=t.rows.map((l,i)=>{const w=t.winner(l), mine=fmtOf(l.picked);
+    return `<tr><td>${i+1}</td><td>${FMT[l.trial.tier].name}</td><td>${kb(l.trial.budget)}</td><td>${FMT_NAME[mine]}</td><td>${w?FMT_NAME[w]:"split"}</td><td>${l.trial.spread}</td><td>${l.correct===null?"·":l.correct?"✓":"✕"}</td></tr>`;}).join("");
+  const turfLine=(f,where)=>t[f].n?`on ${FMT_NAME[f]}'s home ground (${where}) you sided with the metrics ${t[f].hit} of ${t[f].n} times. `:"";
+  return `<div class="gb" style="margin-top:14px"><span class="gb-legend">call by call</span>
+      <table class="fmtcard"><thead><tr><th>#</th><th>budget</th><th>size</th><th>you</th><th>metrics</th><th>gap, s2</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="meta" style="margin:6px 0 0">every tile in a call was the same size to within 2%. "gap" is how far apart ssimulacra2 scored the best and worst tile, and 3.5 is the least a call needed to make this test.</p></div>
+    <div class="banner info"><span class="g">the takeaway</span><span>you picked JPEG XL ${t.pj} times${state.av2?`, AVIF ${t.pa} and AV2 ${t.p2}`:` and AVIF ${t.pa}`}. ${turfLine("avif","tight budgets")}${turfLine("jxl","transcoding a JPEG")}the metrics' winner was AVIF on ${t.ma} of these calls${state.av2?`, JPEG XL on ${t.mj} and AV2 on ${t.m2}${t.ma&&t.mj?". AVIF and JPEG XL splitting is what Chrome's own advice points at: try both":", and a different draw of photos would split them differently"}`:` and JPEG XL on ${t.mj}${t.ma&&t.mj?", which is the split Chrome's own advice points at: try both":", and a different draw of photos would split them"}`}.</span></div>
+    <div class="gb"><span class="gb-legend">so which one ships?</span>
+      <dl class="fmtq">${FMT_QS.filter(x=>!x.when||x.when()).map(x=>`<dt>${x.q}</dt><dd>${x.a}${x.more?x.more():""}</dd>`).join("")}</dl></div>`;
+}
+function bar(label,val,sub,gold){
+  const w=val===null?0:val.pct, n=val===null?"n/a":`${val.pct}% of ${val.n}`;
+  return `<div class="bar"><div class="lab"><b>${label}</b> <span class="n">${n}</span></div>
+    <div class="track"><div class="fill ${gold?'gold':''}" style="width:${w}%"></div></div><small style="color:var(--ink-dim)">${sub}</small></div>`;}
+
+/* ---- share ---------------------------------------------------------------
+   A paragraph of text is not a share. This is the Wordle shape instead: one
+   square per call, so the grid says how the run WENT without naming a single
+   photo, encoder or quality setting — paste it anywhere and it spoils nothing
+   for the next player. The five colors are the page's own, and the on-page
+   preview uses them too, so what you see is what lands in the tweet. */
+const MARK={
+  hit: {e:"\u{1F7E9}",c:"#3a7d2c",t:"called it"},
+  miss:{e:"⬛",   c:"#5a5a52",t:"missed it"},
+  s2:  {e:"\u{1F7E6}",c:"#0b57c9",t:"split → sided ssimulacra2"},
+  bt:  {e:"\u{1F7E7}",c:"#c8811c",t:"split → sided butteraugli"},
+  own: {e:"⬜",   c:"#d8d4c4",t:"split → neither"},
+};
+const COLS=6;
+const marksFrom=log=>log.map(l=>!l.disagree?(l.correct?"hit":"miss")
+  :l.sided==="s2"?"s2":l.sided==="butter"?"bt":"own");
+const gridRows=m=>{const r=[];for(let i=0;i<m.length;i+=COLS)r.push(m.slice(i,i+COLS));return r;};
+
+function shareText(m,head,leanLine,showdown){
+  return `Pixel Peeper · ${head}\n`+
+    gridRows(m).map(r=>r.map(k=>MARK[k].e).join("")).join("\n")+
+    `\n${leanLine}\naadhar.sh/pixel-peeper${showdown?SHOWDOWN_HASH:""}`;
+}
+function shareGridHTML(m){
+  // one img role for the whole grid: 12 separately-announced coloured squares is
+  // noise, and the counts are the thing a screen reader actually wants.
+  const tally=Object.keys(MARK).filter(k=>m.includes(k))
+    .map(k=>`${m.filter(v=>v===k).length} ${MARK[k].t}`).join(", ");
+  return `<div class="sharegrid" role="img" aria-label="your ${m.length} calls: ${tally}">`+
+    gridRows(m).map(r=>`<div class="r">${r.map(k=>`<span class="sq ${k}" title="${MARK[k].t}"></span>`).join("")}</div>`).join("")+
+    `</div>`;
+}
+function shareKeyHTML(m){
+  const seen=[...new Set(m)];
+  return seen.map(k=>`<span><i style="background:${MARK[k].c}"></i>${MARK[k].t}</span>`).join("");
+}
+
+// the needle line: which metric this eye thinks like, or in a showdown, which format it picked
+const needleLabels=showdown=>showdown?{l:"JPEG XL",r:state.av2?"AVIF or AV2":"AVIF",ls:"picked more often",rs:"picked more often",cl:"#0a246a",cr:"#0a246a",gl:"#8a866f",gr:"#8a866f"}
+  :{l:"ssimulacra2",r:"butteraugli",ls:"structure / detail",rs:"color / masking",cl:"#0b57c9",cr:"#9c640d",gl:"#0b57c9",gr:"#c8811c"};
+const cardFoot=showdown=>(showdown?"real encodes · cjxl · avifenc":"real encodes · zenc · mozjpeg · sips · cjxl · avifenc")+(state.av2?" · AVM":"")+" · equal byte budgets";
+
+// The card as the page's own HTML and tokens, for HTML-in-Canvas. It reuses the
+// share grid and key the page shows above it, so the two can't drift.
+function cardHTML(m,overall,grade,clearLine,leanLine,lean,decisive,showdown){
+  const L=needleLabels(showdown);
+  return `<div class="pc" drawable>
+    <div class="pc-title"><span>${showdown?`Pixel Peeper · ${VS()}`:"Pixel Peeper · compression eye exam"}</span><small>aadhar.sh/pixel-peeper</small></div>
+    <div class="pc-body">
+      <div class="pc-score"><small>your visual system, profiled</small>
+        <div class="pc-pct">${overall}<span>%</span></div>
+        <div class="pc-grade">${grade}</div><div>${clearLine}</div></div>
+      <div class="pc-run"><small>how the calls went</small>${shareGridHTML(m)}<div class="sharekey">${shareKeyHTML(m)}</div></div>
+    </div>
+    <div class="pc-axis">
+      <div class="axislabels"><span style="color:${L.cl}">${L.l}</span><span style="color:${L.cr}">${L.r}</span></div>
+      <div class="pc-bar" style="background:linear-gradient(90deg,${L.gl},${L.gr})">${decisive?`<i class="pc-needle" style="left:${11+lean*(1088-22)}px"></i>`:""}</div>
+      <div class="axislabels"><small>${L.ls}</small><small>${L.rs}</small></div>
+    </div>
+    <div class="pc-lean">${leanLine}</div>
+    <div class="pc-foot"><small>${cardFoot(showdown)}</small><b>whose eye do you have?</b></div>
+  </div>`;
+}
+
+// Paints the HTML card into a canvas on the browser's next paint. Rejects when
+// the browser can't, so the caller falls back to drawCard.
+function cardCanvas(html){
+  return new Promise((resolve,reject)=>{
+    const hold=document.createElement("div");hold.className="cardhold";hold.setAttribute("aria-hidden","true");
+    const cv=document.createElement("canvas");cv.width=1200;cv.height=630;cv.setAttribute("content","drawable");
+    cv.innerHTML=html;hold.appendChild(cv);document.body.appendChild(hold);
+    const fail=e=>{hold.remove();reject(e);};
+    const late=setTimeout(()=>fail(new Error("no paint event")),2000);
+    cv.addEventListener("paint",()=>{
+      clearTimeout(late);
+      try{
+        const x=cv.getContext("2d");x.reset();x.drawElementImage(cv.firstElementChild,0,0);
+        // On this page an unpainted source throws, but on a bare test page in
+        // Chrome 157 (2026-11-10) an off-screen one drew transparent without
+        // throwing, so read the title bar back before trusting the card.
+        if(x.getImageData(600,28,1,1).data[3]!==255) throw new Error("card drew blank");
+        cv.replaceChildren();cv.removeAttribute("content");hold.remove();resolve(cv);
+      }catch(e){fail(e);}
+    },{once:true});
+    cv.requestPaint();
+  });
+}
+
+// The canvas-primitives card, for browsers without HTML-in-Canvas (Safari and
+// Firefox, Chrome before 157). Twitter renders an image far louder than it
+// renders text art, and canvas keeps the site's no-web-fonts rule: every face
+// here is one the OS already has, exactly like the page itself.
+function drawCard(m,overall,grade,clearLine,leanLine,lean,decisive,showdown){
+  const L=needleLabels(showdown);
+  const W=1200,H=630,cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  const x=cv.getContext("2d");
+  const UI='Tahoma,Verdana,Geneva,sans-serif',CAP='"Trebuchet MS",Verdana,sans-serif',MONO='"Courier New",Menlo,Courier,monospace';
+  const bevel=(bx,by,bw,bh,fill)=>{x.fillStyle=fill;x.fillRect(bx,by,bw,bh);
+    x.fillStyle="rgba(255,255,255,.32)";x.fillRect(bx,by,bw,2);x.fillRect(bx,by,2,bh);
+    x.fillStyle="rgba(0,0,0,.22)";x.fillRect(bx,by+bh-2,bw,2);x.fillRect(bx+bw-2,by,2,bh);};
+
+  x.fillStyle="#ECE9D8";x.fillRect(0,0,W,H);
+  const g=x.createLinearGradient(0,0,0,56);
+  g.addColorStop(0,"#4aa3ff");g.addColorStop(.14,"#1f6fe0");g.addColorStop(.55,"#0a53c9");g.addColorStop(1,"#0a246a");
+  x.fillStyle=g;x.fillRect(0,0,W,56);
+  x.fillStyle="#fff";x.font=`bold 24px ${CAP}`;x.textBaseline="middle";
+  x.fillText(showdown?`Pixel Peeper · ${VS()}`:"Pixel Peeper · compression eye exam",24,29);
+  x.font=`15px ${MONO}`;x.fillStyle="rgba(255,255,255,.85)";x.textAlign="right";
+  x.fillText("aadhar.sh/pixel-peeper",W-24,30);x.textAlign="left";
+
+  // left: the score
+  x.fillStyle="#636363";x.font=`15px ${MONO}`;x.fillText("your visual system, profiled",56,112);
+  x.fillStyle="#0a246a";x.font=`bold 130px ${MONO}`;x.textBaseline="alphabetic";
+  x.fillText(String(overall),56,242);
+  const wpct=x.measureText(String(overall)).width;
+  x.font=`bold 50px ${MONO}`;x.fillText("%",56+wpct+8,242);
+  x.fillStyle="#3a7d2c";x.font=`bold 34px ${CAP}`;x.fillText(grade,58,290);
+  x.fillStyle="#454545";x.font=`18px ${UI}`;x.fillText(clearLine,58,322);
+
+  // right: the run, one square per call
+  const GX=600,GY=112,S=70,GAP=12;
+  x.fillStyle="#636363";x.font=`15px ${MONO}`;x.fillText("how the calls went",GX,GY-14);
+  gridRows(m).forEach((row,ri)=>row.forEach((k,ci)=>
+    bevel(GX+ci*(S+GAP),GY+ri*(S+GAP),S,S,MARK[k].c)));
+
+  // A shared image has to explain itself — nobody who sees this in a timeline
+  // has the page's key next to it. Only the marks this run actually used.
+  let lx=GX, ly=GY+Math.ceil(m.length/COLS)*(S+GAP)+26;
+  x.font=`14px ${MONO}`;
+  [...new Set(m)].forEach(k=>{
+    const t=MARK[k].t, tw=x.measureText(t).width;
+    if(lx+18+tw>W-48){lx=GX;ly+=24;}
+    bevel(lx,ly-11,13,13,MARK[k].c);
+    x.fillStyle="#454545";x.fillText(t,lx+19,ly);
+    lx+=19+tw+22;
+  });
+
+  // the needle: which metric this eye thinks like
+  const BX=56,BY=436,BW=W-112;
+  x.fillStyle=L.cl;x.font=`bold 22px ${CAP}`;x.fillText(L.l,BX,BY-16);
+  x.fillStyle=L.cr;x.textAlign="right";x.fillText(L.r,BX+BW,BY-16);x.textAlign="left";
+  x.fillStyle="#636363";x.font=`13px ${MONO}`;x.fillText(L.ls,BX,BY+48);
+  x.textAlign="right";x.fillText(L.rs,BX+BW,BY+48);x.textAlign="left";
+  const bg=x.createLinearGradient(BX,0,BX+BW,0);
+  bg.addColorStop(0,L.gl);bg.addColorStop(1,L.gr);
+  x.fillStyle=bg;x.fillRect(BX,BY,BW,20);
+  x.strokeStyle="#8a866f";x.lineWidth=1;x.strokeRect(BX+.5,BY+.5,BW-1,19);
+  if(decisive){
+    // inset so a 100%-one-way lean still draws a whole arrowhead inside the bar
+    const nx=BX+11+lean*(BW-22);
+    x.strokeStyle="#0a246a";x.lineWidth=3;
+    x.beginPath();x.moveTo(nx,BY-8);x.lineTo(nx,BY+28);x.stroke();
+    x.fillStyle="#0a246a";x.beginPath();x.moveTo(nx-9,BY-8);x.lineTo(nx+9,BY-8);x.lineTo(nx,BY+7);x.closePath();x.fill();
+  }
+  x.fillStyle="#1a1a1a";x.font=`20px ${UI}`;x.textAlign="center";
+  x.fillText(leanLine,W/2,BY+90);x.textAlign="left";
+
+  // footer
+  x.fillStyle="#ACA899";x.fillRect(0,H-52,W,1);
+  x.fillStyle="#636363";x.font=`15px ${MONO}`;
+  x.fillText(cardFoot(showdown),24,H-22);
+  x.textAlign="right";x.fillStyle="#0b3fae";
+  x.fillText("whose eye do you have?",W-24,H-22);x.textAlign="left";
+  return cv;
+}
+
+function wireShare(m,overall,grade,clearLine,leanLine,lean,decisive,showdown){
+  const txt=shareText(m,`${showdown?`${VS()} · `:""}${overall}% · ${grade}`,leanLine,showdown);
+  const flash=(el,msg)=>{const was=el.textContent;el.textContent=msg;setTimeout(()=>el.textContent=was,1500);};
+  const args=[m,overall,grade,clearLine,leanLine,lean,decisive,showdown];
+  let card=null;
+  const png=()=>(card=card||("drawElementImage" in CanvasRenderingContext2D.prototype
+    ?cardCanvas(cardHTML(...args)).catch(()=>drawCard(...args))
+    :Promise.resolve(drawCard(...args))));
+  const blob=()=>png().then(c=>new Promise(res=>c.toBlob(res,"image/png")));
+
+  // the button's own text is the visible feedback; a screen reader needs a live
+  // region outside the button, already in the DOM before the first copy
+  const live=document.createElement("span");live.setAttribute("role","status");
+  Object.assign(live.style,{position:"absolute",width:"1px",height:"1px",overflow:"hidden",clipPath:"inset(50%)",whiteSpace:"nowrap"});
+  document.getElementById("copyimg").after(live);
+  const say=(el,msg)=>{live.textContent=live.textContent===msg?msg+"\u00A0":msg;flash(el,msg);};
+  document.getElementById("copytext").onclick=ev=>{
+    const b=ev.target;if(!navigator.clipboard){say(b,"Copy failed");return;}
+    navigator.clipboard.writeText(txt).then(()=>say(b,"Copied ✓"),()=>say(b,"Copy failed"));};
+
+  const ci=document.getElementById("copyimg");
+  // ClipboardItem takes the PROMISE, not the blob — Safari requires the item to
+  // be constructed inside the click, before any await. Firefox has no image
+  // clipboard write at all, so it gets the download button and nothing else.
+  if(!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write)) ci.hidden=true;
+  else ci.onclick=async ev=>{
+    try{await navigator.clipboard.write([new ClipboardItem({"image/png":blob()})]);say(ev.target,"Copied ✓");}
+    catch(e){say(ev.target,"Use Save PNG");}
+  };
+  // A REAL link, not a click handler: rendering the PNG needs an await, and a
+  // programmatic a.click() after one has left the user gesture, which Safari
+  // blocks. So the anchor simply has no href until the bytes exist, and from
+  // then on the download is the browser's own.
+  const dl=document.getElementById("dlimg");
+  dl.removeAttribute("href");
+  blob().then(b=>{dl.href=URL.createObjectURL(b);});
+  document.getElementById("showcard").onclick=ev=>{
+    const holder=document.getElementById("cardwrap");
+    if(holder.firstChild){holder.innerHTML="";ev.target.textContent="Preview image";return;}
+    ev.target.textContent="Hide image";
+    png().then(c=>{c.className="sharecard";c.setAttribute("role","img");
+      c.setAttribute("aria-label",`Pixel Peeper result card: ${overall}%, ${grade}. ${leanLine}`);
+      holder.appendChild(c);});
+  };
+}
+
+// The shape behind the needle is every exam run's lean, in tenths, read from
+// the pool (pixel-peeper-crowd.ts, the g: keys). It was a drawn bell curve
+// labelled "other players" until the pool existed; with no pool it draws none.
+function axisSVG(lean,decisive,dist){
+  const W=680,H=54,pad=10,x=pad+lean*(W-2*pad);
+  const counts=Array.from({length:11},(_,i)=>(dist&&dist[i])||0), total=counts.reduce((a,b)=>a+b,0), top=Math.max(1,...counts);
+  let crowd="";
+  if(total){
+    let d=`M ${pad} 40`;
+    counts.forEach((n,i)=>{d+=` L ${(pad+i/10*(W-2*pad)).toFixed(1)} ${(40-n/top*22).toFixed(1)}`;});
+    d+=` L ${W-pad} 40 Z`;
+    crowd=`<path d="${d}" fill="#0a246a" opacity="0.10"/>
+    <text x="${pad}" y="52" font-family="Courier New,monospace" font-size="7.5" fill="#9a9684">${total.toLocaleString()} ${total===1?"run":"runs"} in the pool</text>`;
+  }
+  const needle=decisive?`
+    <line x1="${x}" y1="6" x2="${x}" y2="44" stroke="#0a246a" stroke-width="2"/>
+    <polygon points="${x-5},6 ${x+5},6 ${x},14" fill="#0a246a"/>
+    <circle cx="${x}" cy="40" r="4.5" fill="#fff" stroke="#0a246a" stroke-width="2"/>`
+    :`<text x="${W/2}" y="26" text-anchor="middle" font-family="Courier New,monospace" font-size="10" fill="#636363">no decisive lean</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="metric alignment">
+    <defs><linearGradient id="mg" x1="0" x2="1"><stop offset="0" stop-color="#0b57c9"/><stop offset="1" stop-color="#c8811c"/></linearGradient></defs>
+    ${crowd}
+    <rect x="${pad}" y="40" width="${W-2*pad}" height="6" fill="url(#mg)"/>
+    <rect x="${pad}" y="40" width="${W-2*pad}" height="6" fill="none" stroke="#8a866f" stroke-width="0.5"/>
+    ${needle}</svg>`;
+}
+
+/* ---- the crowd -----------------------------------------------------------
+   Everyone's finished runs, pooled by pixel-peeper-crowd.ts. The page reads
+   the pool once at boot for the line under each call, then posts the run from
+   the result screen and draws the copy that answer carries, which includes
+   this run. The server scores the run again from the picks alone; the page
+   never sends a score. Any failure (a preview URL refuses the POST, the
+   pool is unbound in dev) leaves the screen as it was before the pool. */
+const tileId=src=>src.slice(src.lastIndexOf("/")+1).split(".")[0];
+// below this many players a share is a handful of people, so it isn't shown
+const CROWD_MIN=10;
+function crowdLine(trial,chosen){
+  const c=state.crowd; if(!c||trial.cut)return"";
+  const n=trial.options.reduce((a,o)=>a+(c.picks[tileId(o.src)]||0),0);
+  if(n<CROWD_MIN)return"";
+  return ` <b>${Math.round(100*(c.picks[tileId(chosen.src)]||0)/n)}%</b> of ${n.toLocaleString()} players picked this one too.`;
+}
+function submitRun(overall,lean,decisive){
+  const run=state.trials; if(state.posted===run)return; state.posted=run;
+  const body={mode:state.mode,picks:state.log.map(l=>({pick:l.picked.src,shown:l.trial.options.map(o=>o.src)}))};
+  const local=()=>state.crowd&&drawCrowd({counted:null,you:{overall},crowd:state.crowd},run,lean,decisive);
+  fetch("/pixel-peeper/runs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})
+    .then(r=>r.ok?r.json():null)
+    .then(d=>{if(!d){local();return;} state.crowd=d.crowd; drawCrowd(d,run,lean,decisive);})
+    .catch(local);
+}
+function drawCrowd(d,run,lean,decisive){
+  // the player may have pressed Play again while the POST was out
+  const box=document.getElementById("crowd"); if(!box||state.trials!==run)return;
+  const c=d.crowd, runs=c.runs[state.mode]||0, hist=c.hist[state.mode]||{}, you=d.you.overall;
+  if(!runs)return;
+  const bins=Array(10).fill(0); let below=0;
+  for(const [k,n] of Object.entries(hist)){const v=+k; bins[Math.min(9,Math.floor(v/10))]+=n; if(v<you)below+=n;}
+  const yb=Math.min(9,Math.floor(you/10)), top=Math.max(1,...bins);
+  // narrower than the axis's 680 so its counts stay legible once a phone scales it down
+  const W=480,H=96,pad=10,bw=(W-2*pad)/10;
+  const bars=bins.map((n,i)=>{const h=n/top*64, bx=pad+i*bw;
+    return `<rect x="${(bx+2).toFixed(1)}" y="${(74-h).toFixed(1)}" width="${(bw-4).toFixed(1)}" height="${h.toFixed(1)}" fill="#0a246a" opacity="${i===yb?1:0.22}"/>`+
+      (n?`<text x="${(bx+bw/2).toFixed(1)}" y="${(70-h).toFixed(1)}" text-anchor="middle" font-family="Courier New,monospace" font-size="9" fill="#636363">${n}</text>`:"");}).join("");
+  const ticks=[0,50,100].map(t=>`<text x="${pad+t/100*(W-2*pad)}" y="88" text-anchor="${t?t===100?"end":"middle":"start"}" font-family="Courier New,monospace" font-size="9" fill="#9a9684">${t}%</text>`).join("");
+  const pct=Math.round(100*below/runs);
+  const head=runs===1?`yours is the first run in the pool.`
+    :`you scored higher than <b>${pct}%</b> of ${runs.toLocaleString()} runs.`;
+  const note=d.counted===false?` today's pool is full, so this run sits out until tomorrow.`
+    :d.counted===null?` this run couldn't be added, so the chart is the pool before it.`:``;
+  const L=c.lean, dec=L.s2+L.butter;
+  const crowdLean=dec>=CROWD_MIN?`<p class="axiscap">on the calls where the metrics split, everyone's picks went to <b style="color:var(--bt-ink)">butteraugli</b> ${Math.round(100*L.butter/dec)}% of the time and <b style="color:var(--s2)">ssimulacra2</b> ${Math.round(100*L.s2/dec)}%${L.neither?`, with ${L.neither.toLocaleString()} picks going to neither`:``}.</p>`:``;
+  document.getElementById("crowdbody").innerHTML=`<p style="margin:0 0 4px">${head}${note}</p>
+    <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="scores of ${runs} runs in tenths; ${runs===1?"yours is the only one":`you scored higher than ${pct}%`}">${bars}
+      <rect x="${pad}" y="74" width="${W-2*pad}" height="1" fill="#8a866f"/>${ticks}</svg>
+    <small>score on the clear calls, in 10-point bins. the dark bar is yours.</small>${crowdLean}`;
+  box.hidden=false;
+  const axis=document.getElementById("axis"); if(axis&&c.leanRuns)axis.innerHTML=axisSVG(lean,decisive,c.leanRuns);
+}
+function attachLoupe(tile,cv,img){
+  tile.addEventListener("mousemove",e=>{
+    if(!cv.width){loupe.style.display="none";return;}
+    const r=img.getBoundingClientRect(),rx=(e.clientX-r.left)/r.width,ry=(e.clientY-r.top)/r.height;
+    if(rx<0||rx>1||ry<0||ry>1){loupe.style.display="none";return;}
+    const sx=rx*cv.width,sy=ry*cv.height,span=loupe.width/ZOOM;
+    lctx.imageSmoothingEnabled=false;lctx.clearRect(0,0,loupe.width,loupe.height);
+    lctx.drawImage(cv,sx-span/2,sy-span/2,span,span,0,0,loupe.width,loupe.height);
+    loupe.style.display="block";loupe.style.left=(e.clientX-loupe.width/2)+"px";loupe.style.top=(e.clientY-loupe.height/2)+"px";});
+  tile.addEventListener("mouseleave",()=>loupe.style.display="none");
+}
+
+/* ---- diff map --------------------------------------------------------------
+   After the pick, where two tiles differ. Shown only once the call is made: a
+   map drawn during the pick would hand over the answer the test exists to ask.
+   There is no original on the page, so it compares tiles with each other.
+
+   The map is SIGNED: each spot takes the color of the tile that is ahead
+   there, so it answers "which one is brighter, sharper, more colorful here"
+   rather than only "they differ here". Each mode measures one quantity per
+   tile and subtracts:
+     brighter     luma
+     sharper      local contrast, the standard deviation of luma over the 3x3
+                  around the pixel: texture a tile kept, or ringing and blocks
+                  it added, and the tiles beside the map show which
+     more color   chroma magnitude, the saturation 4:2:0 smears away
+   All three are taken in JPEG's own space, YCbCr over the decoded sRGB bytes,
+   because that is where the encoders made their choices. A fragment shader
+   does it per pixel, so the gain slider and the mode buttons are a uniform
+   change and a redraw rather than a pass over the pixels in JS. */
+const DIFF_VS=`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
+const DIFF_FS=`#version 300 es
+precision highp float;
+uniform sampler2D A,B;uniform float gain;uniform int mode;uniform bool raw;
+out vec4 o;
+const mat3 YCC=mat3(.299,-.168736,.5,.587,-.331264,-.418688,.114,.5,-.081312);
+const vec3 CA=vec3(.122,.71,.839),CB=vec3(.878,.278,.62);   // --da, --db
+vec3 ycc(sampler2D T,ivec2 p){return YCC*texelFetch(T,clamp(p,ivec2(0),textureSize(T,0)-1),0).rgb;}
+float sig(sampler2D T,ivec2 p){
+  if(mode==1){float s=0.,q=0.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){float l=ycc(T,p+ivec2(x,y)).x;s+=l;q+=l*l;}
+    float m=s/9.;return sqrt(max(q/9.-m*m,0.));}
+  vec3 c=ycc(T,p);return mode==2?length(c.yz):c.x;
+}
+void main(){
+  float s=sig(A,ivec2(gl_FragCoord.xy))-sig(B,ivec2(gl_FragCoord.xy));
+  // raw: the first tile's lead in red, the second's in green, at gain 1, for readback
+  if(raw){o=vec4(max(s,0.),max(-s,0.),0.,1.);return;}
+  o=vec4(min((max(s,0.)*CA+max(-s,0.)*CB)*gain,vec3(1.)),1.);
+}`;
+const DIFF_MODES=[["brighter",0],["sharper",1],["more color",2]];
+// Which question the map opens on: the one the call's axis is about.
+const diffModeFor=axis=>axis==="resample"?0:axis==="chroma"||axis==="tradeoff"?2:1;
+// Format calls differ by very different amounts per tier (mean 2.4-4.9 levels
+// on a tight budget, 0.6-1.7 on a repack, measured 2026-10-07), so no one gain
+// shows both: x8 left a repack map black, and x32 clips a tight-budget map to
+// white. 48 keeps the tight budgets at x8-x16 and lifts repacks to x32, and
+// the opening gain never drops below the x8 every other call opens at. 24 was
+// tried first and opened one tight-budget map at x4, darker than before.
+const AUTO_GAIN_MEAN=48;
+// One context for the page's whole life. A context per call would pass the
+// browser's live-context cap inside a single play, and the oldest one is lost.
+let DIFF;
+function diffGL(){
+  if(DIFF!==undefined)return DIFF;
+  const cv=document.createElement("canvas"), gl=cv.getContext("webgl2",{alpha:false,antialias:false});
+  if(!gl)return DIFF=null;
+  const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;};
+  const p=gl.createProgram();
+  gl.attachShader(p,sh(gl.VERTEX_SHADER,DIFF_VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,DIFF_FS));gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))return DIFF=null;
+  gl.useProgram(p);
+  gl.uniform1i(gl.getUniformLocation(p,"A"),0);gl.uniform1i(gl.getUniformLocation(p,"B"),1);
+  const uGain=gl.getUniformLocation(p,"gain"), uMode=gl.getUniformLocation(p,"mode"), uRaw=gl.getUniformLocation(p,"raw");
+  const tex=[0,1].map(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+    [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST));
+    [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE));return t;});
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  // the decoded bytes as the encoder wrote them, never color-managed on the way in
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+  cv.className="diffmap";cv.setAttribute("role","img");
+  cv.addEventListener("webglcontextlost",()=>{DIFF=undefined;});
+  const draw=(gain,mode,raw=false)=>{gl.viewport(0,0,cv.width,cv.height);gl.uniform1f(uGain,gain);gl.uniform1i(uMode,mode);gl.uniform1i(uRaw,raw?1:0);gl.drawArrays(gl.TRIANGLES,0,3);};
+  // Each side's lead in levels of 255, read back from the shader's own raw
+  // output, so the numbers and the picture cannot disagree about who is ahead.
+  // `a` and `b` are the share of the tile where that side leads by a level or
+  // more; the rest is a tie at this precision.
+  let px=null;
+  const measure=mode=>{draw(1,mode,true);const n=cv.width*cv.height;if(!px||px.length!==n*4)px=new Uint8Array(n*4);
+    gl.readPixels(0,0,cv.width,cv.height,gl.RGBA,gl.UNSIGNED_BYTE,px);
+    let max=0,sum=0,a=0,b=0;
+    for(let i=0;i<px.length;i+=4){const v=px[i]+px[i+1];if(v>max)max=v;sum+=v;if(px[i])a++;else if(px[i+1])b++;}
+    return{max,mean:sum/n,a:a/n,b:b/n};};
+  return DIFF={cv,draw,
+    load(a,b){cv.width=a.naturalWidth;cv.height=a.naturalHeight;
+      [a,b].forEach((img,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[i]);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);});
+      return DIFF_MODES.map(([,m])=>measure(m));}};
+}
+// a tile's short name, the same one its caption shows once revealed: "quality 45", "zenc", "4:2:0"
+const tileName=(trial,order,p)=>trial.options[order[p]].label.split(" · ")[0];
+function diffHTML(trial,order){
+  const n=order.length, pairs=n===2?[[0,1]]:[[0,1],[0,2],[1,2]], nm=p=>tileName(trial,order,p);
+  return `<div class="gb" id="diff"><span class="gb-legend">diff map</span>
+    <div class="diffrow"><div id="diffwrap"></div>
+      <div class="diffctl">
+        ${pairs.length>1?`<div class="row seg" role="group" aria-label="compare">${pairs.map(([a,b])=>`<button class="xp-button compact" data-pair="${a},${b}" aria-pressed="false">${nm(a)} vs ${nm(b)}</button>`).join("")}</div>`:""}
+        <div class="row seg" role="group" aria-label="show">${DIFF_MODES.map(([t,m])=>`<button class="xp-button compact" data-mode="${m}" aria-pressed="false">${t}</button>`).join("")}</div>
+        <p class="meta dkey" id="dkey" style="margin:0"></p>
+        <label class="meta">gain ×<output id="dgv"></output> <input type="range" id="dgain" min="0" max="5" step="1" value="3"></label>
+        <p class="meta" id="dstat" style="margin:0"></p>
+        <p style="margin:0;font-size:9pt">each spot takes the color of the tile that's ahead there, brighter for a bigger lead, and black means they match. <b>sharper</b> is local contrast: texture a tile kept, or ringing and blocks it added, so check the tiles to see which.</p>
+      </div></div></div>`;
+}
+// Which tile the map compares your pick against when it opens. Wrong on a
+// clear call: the one both metrics chose. On a split: the winner of the metric
+// you did not side with. Right: the runner-up you beat. The resample calls
+// carry no scores by design, and have two tiles, so that is simply the other one.
+function diffDefault(trial,order,pos){
+  const at=f=>order.findIndex(i=>f(trial.options[i]));
+  const s2=at(o=>o.s2best), bt=at(o=>o.butterbest);
+  if(s2<0)return (pos+1)%order.length;
+  if(trial.disagree)return pos===s2?bt:s2;
+  if(pos!==s2)return s2;
+  let best=-1;
+  order.forEach((i,p)=>{if(p!==pos&&(best<0||trial.options[i].s2>trial.options[order[best]].s2))best=p;});
+  return best;
+}
+function wireDiff(gl,tiles,trial,order,pos){
+  document.getElementById("diffwrap").appendChild(gl.cv);
+  const other=diffDefault(trial,order,pos), nm=p=>tileName(trial,order,p);
+  let pair=[Math.min(pos,other),Math.max(pos,other)], mode=diffModeFor(trial.axis), s=null;
+  const gain=document.getElementById("dgain"), gv=document.getElementById("dgv"), stat=document.getElementById("dstat"), key=document.getElementById("dkey");
+  const g=()=>2**+gain.value, pct=v=>`${Math.round(100*v)}%`;
+  const press=(sel,on)=>document.querySelectorAll(`#diff [${sel}]`).forEach(b=>b.setAttribute("aria-pressed",String(b.getAttribute(sel)===on)));
+  // who leads in this mode, and over how much of the tile
+  const tell=()=>{if(!s)return;const v=s[mode],[A,B]=pair.map(nm),word=DIFF_MODES[mode][0];
+    stat.textContent=`${word}: ${A} in ${pct(v.a)} of the tile, ${B} in ${pct(v.b)}, the rest within a level · lead avg ${v.mean.toFixed(1)}, max ${v.max} levels of 255`;
+    gl.cv.setAttribute("aria-label",`where each tile is ${word}, ${A} against ${B}: ${stat.textContent}`);};
+  // Until the visitor moves the slider, the gain follows the shown mode: the
+  // one that lands its mean lead near AUTO_GAIN_MEAN levels, never under x8.
+  // The modes differ as much as the format tiers do (a resample call leads by
+  // 2.4 levels on brightness and 0.9 on local contrast), so one gain per call
+  // left the sharper map black.
+  let auto=true;
+  const fit=()=>{if(auto&&s)gain.value=String(Math.min(+gain.max,Math.max(3,Math.round(Math.log2(AUTO_GAIN_MEAN/Math.max(s[mode].mean,.01))))));};
+  const redraw=()=>{fit();gv.textContent=g();gl.draw(g(),mode);tell();};
+  const load=()=>{
+    const [a,b]=pair.map(p=>tiles[p].querySelector("img"));
+    if(!a.complete||!b.complete||!a.naturalWidth){stat.textContent="tiles still loading";return;}
+    s=gl.load(a,b);
+    key.innerHTML=pair.map((p,i)=>`<span><i style="background:var(${i?"--db":"--da"})"></i>${nm(p)} ahead</span>`).join("");
+    press("data-pair",pair.join(","));redraw();};
+  document.querySelectorAll("#diff [data-pair]").forEach(b=>b.onclick=()=>{pair=b.dataset.pair.split(",").map(Number);load();});
+  document.querySelectorAll("#diff [data-mode]").forEach(b=>b.onclick=()=>{mode=+b.dataset.mode;press("data-mode",String(mode));redraw();});
+  gain.oninput=()=>{auto=false;redraw();};
+  press("data-mode",String(mode));load();
+}
+
+let DATA=null;
+// The intro is drawn now, before the manifest lands, as most visitors get it:
+// JPEG XL decodes and the manifest carries AV2. Drawn only once the manifest
+// had landed, its two boxes came in under a painted heading and pushed the
+// status bar 487px down, layout shift 0.029 at 390px (gotcha 98, 2026-11-16).
+// boot() draws it again from what the browser and manifest say.
+state.av2=true; screenIntro();
+fetch('/pixel-peeper/crowd.json').then(r=>r.ok?r.json():null).then(c=>{if(c&&!state.crowd)state.crowd=c;}).catch(()=>{});
+Promise.all([fetch('/pixel-peeper/manifest.json').then(r=>r.json()),CAN_JXL]).then(([d,jxl])=>{
+  // Without JPEG XL a format call loses that tile and stays a call between
+  // what's left: AVIF against AV2, which this page decodes itself. Before the
+  // manifest carried AV2 that left one tile, so the format calls sat out.
+  state.noJxl=!jxl; if(!jxl)d.trials=d.trials.map(t=>dropFmt(t,o=>o.label.startsWith("JPEG XL"))).filter(t=>t.options.length>=2); DATA=d;
+  state.av2=d.trials.some(t=>t.options.some(isAv2)); boot();}).catch(e=>{stage.innerHTML='<h1>could not load</h1><p>'+e+'</p>';});
+function boot(){ screenIntro(); }
+
