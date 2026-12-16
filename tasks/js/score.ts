@@ -32,7 +32,7 @@ type Entry = {
   module: boolean;
   parse_module: boolean;
   source: string;
-  set: "tuned" | "heldout";
+  set: "tuned" | "study" | "heldout";
 };
 type Job = { engine: string; entry: Entry };
 type Done =
@@ -249,7 +249,7 @@ if (process.argv[2] === JOB_FLAG) {
       "the replay isn't what the site ships, so the totals mean nothing; is SITE built at the locked commit?",
     );
 
-  for (const set of ["tuned", "heldout"] as const) {
+  for (const set of ["tuned", "study", "heldout"] as const) {
     const all = set === "tuned" ? [...engines, "site"] : engines;
     const mine = entries.filter((e) => e.set === set);
     const steady = (e: Entry) => {

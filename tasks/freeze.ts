@@ -8,9 +8,10 @@
 // Git holds the scripts. The other kinds (7 MB) stay local; build the site at
 // the lock's site_commit and freeze again to get them back.
 //
-// Two sets. `tuned` is what tasks/corpus.ts lists, which shave was developed
-// on. `heldout` is every distinct inline script in the readable page twins;
-// nobody tuned shave on those, so a change that helps `tuned` alone is suspect.
+// Three sets. `tuned` is what tasks/corpus.ts lists, which shave was developed
+// on. The distinct inline scripts in the readable page twins were all held out
+// until 2026-12-16, then split by page: `study` may be read for ideas, and
+// `heldout` is only ever summed. The files all stay under `heldout/`.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -26,6 +27,11 @@ const REPO = join(import.meta.dir, "..");
 type Locked = { file: string; sha256: string };
 const sha256 = (text: string | Buffer) =>
   createHash("sha256").update(text).digest("hex");
+
+// By a hash of the page, so nobody chooses, and scripts that share a page, and
+// so share code, land on the same side.
+const inlineSet = (page: string) =>
+  Number.parseInt(sha256(page)[0]!, 16) % 2 === 0 ? "study" : "heldout";
 
 function check(): void {
   const lock: { files: Locked[] } = JSON.parse(readFileSync(LOCK, "utf8"));
@@ -97,7 +103,8 @@ function freeze(site: string): void {
       if (!runs) continue;
       if (code.length < INLINE_BYTES_MIN || seen.has(sha256(code))) continue;
       seen.add(sha256(code));
-      const rel = `${page.replace(/\.src\.html$/, "")}-${index + 1}.js`;
+      const name = page.replace(/\.src\.html$/, "");
+      const rel = `${name}-${index + 1}.js`;
       const source = copy("heldout", rel, code);
       const module = type === "module";
       manifest.push({
@@ -106,7 +113,7 @@ function freeze(site: string): void {
         module,
         source,
         parse_module: module,
-        set: "heldout",
+        set: inlineSet(name),
       });
     }
   }
@@ -118,7 +125,7 @@ function freeze(site: string): void {
     LOCK,
     `${JSON.stringify({ site_commit: commit.stdout.toString().trim(), files }, null, 2)}\n`,
   );
-  console.log(`froze ${files.length} files, ${seen.size} held out, in ${DIR}`);
+  console.log(`froze ${files.length} files, ${seen.size} inline, in ${DIR}`);
 }
 
 if (process.argv[2] === "--check") check();
