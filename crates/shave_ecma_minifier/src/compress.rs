@@ -282,6 +282,18 @@ impl Compressor<'_> {
         {
             out.pop();
         }
+        if body != Body::Block {
+            // Declarations hoist, so where they sit doesn't matter; together, the
+            // statements they separated merge.
+            let (declared, rest): (Vec<StmtId>, Vec<StmtId>) = out[floor..].iter().partition(|&&s| matches!(self.ast.stmt(s), Stmt::FnDecl(_)));
+            out.truncate(floor);
+            
+            for id in rest {
+                out.push(id);
+                self.merge_tail(&mut out, floor);
+            }
+            out.extend(declared);
+        }
         self.ast.push_stmts(&out)
     }
 
