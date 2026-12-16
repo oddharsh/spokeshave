@@ -1,6 +1,6 @@
 // A differential fuzzer for the compressor's statement folds. It generates
-// small seeded functions out of `if`, `else`, blocks, returns, `var`s and
-// logged calls, minifies them with shave, then runs source and output under
+// small seeded functions out of `if`, `else`, loops, blocks, returns, `var`s
+// and logged calls, minifies them with shave, then runs source and output under
 // every truth assignment of the conditions (with an object as `this`) and compares the call logs and
 // return values. The vm oracle sees one path per branch; this sees all 8.
 //
@@ -26,8 +26,23 @@ const random = () => {
 const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)]!;
 let call = 0;
 const f = () => `f(${call++})`;
-const cond = () =>
+const simple = () =>
   pick([
+    () => `c${pick([0, 1, 2])}`,
+    () => `!c${pick([0, 1, 2])}`,
+    () =>
+      `c${pick([0, 1, 2])}${pick(["===", "!==", "==", "!="])}${pick(["1", "null", "c0"])}`,
+    () => `typeof c${pick([0, 1])}${pick(["===", "!=="])}"number"`,
+    () => `c${pick([0, 1])}<${pick(["1", "c2"])}`,
+  ])();
+const cond = (): string =>
+  pick([
+    simple,
+    () => `${simple()}&&${simple()}`,
+    () => `${simple()}||${simple()}`,
+    () => `!(${simple()}&&${simple()})`,
+    () => `(${simple()}||${simple()})&&${simple()}`,
+    () => `!!(${simple()}||${f()})`,
     () => `c${pick([0, 1, 2])}`,
     () => `!c${pick([0, 1, 2])}`,
     () => `${f()}&&c${pick([0, 1, 2])}`,
@@ -65,6 +80,10 @@ const strings = () =>
 const value = (): string =>
   pick([
     f,
+    () => `(${cond()})`,
+    () => `${pick([w(), "c1", "v0"])}==null?${f()}:${w()}`,
+    () => `v0==null?${f()}:v0`,
+    () => `v0*3+c1*${f()}`,
     () => `${cond()}?${f()}:${f()}`,
     () => `v${pick([0, 1])}`,
     w,
@@ -76,10 +95,116 @@ const value = (): string =>
     () => `(()=>{return {k:${f()}}})().k`,
     () => `(()=>{if(${cond()})${f()};return ${value()}})()`,
     () => `f(${w()})`,
+    () => `(()=>{if(${cond()})return;${f()};return ${w()}})()`,
     () => `g${pick([0, 1])}()`,
     () => `(function(c1){return g${pick([0, 1])}()+c1})(${f()})`,
     () => `(()=>${w()})()`,
   ])();
+
+// `continue` and `break` need a loop around them in the same function.
+let loops = 0;
+const inLoop = (body: () => string) => {
+  loops++;
+  const text = body();
+  loops--;
+  return text;
+};
+const inFunction = (body: () => string) => {
+  const outer = loops;
+  loops = 0;
+  const text = body();
+  loops = outer;
+  return text;
+};
+// Every head ends by itself, so no program can hang.
+const loop = (depth: number) => {
+  const i = `i${call++}`;
+  const body = inLoop(() => stmts(depth + 1));
+  return pick([
+    () => `for(var ${i}=0;${i}<3;${i}++){${body}}`,
+    () => `var ${i}=0;for(;${i}++<2;){${body}}`,
+    () => `var ${i};${i}=${f()}*0;for(;${i}<2;${i}++){${body}}`,
+    () => `var ${i}=3;while(--${i}){${body}}`,
+    () => `var ${i}=0;do{${body}}while(${i}++<2);`,
+    () => `for(var ${i} of[c0,c1]){f(${i});${body}}`,
+    () => `for(var ${i} in{a:1,b:2}){${body}}`,
+    () => `var ${i}=0;for(;;){if(${i}++>2)break;${body}}`,
+    () => `var ${i}="k"in{k:${f()}};for(;${i};${i}=!1){${body}}`,
+  ])();
+};
+
+// A single-use value read past other parts of a statement. The logged calls
+// show evaluation order, and a move into a part that doesn't run, or past a
+// name the value's initializer reassigns, loses or changes a log entry.
+const readLater = (): string => {
+  const n = call++;
+  const [q, k, o] = [`q${n}`, `k${n}`, `o${n}`];
+  const fn = `(a,b)=>(f(a),f(b),a)`;
+  const init = pick([
+    f,
+    () => `(${k}=(a,b)=>(f(-1),b),${f()})`,
+    () => `(${o}={m:(a)=>f(-2)},${f()})`,
+    () => `(${o}.m=(a)=>f(-3),${f()})`,
+    () => `${o}.m(${call++})`,
+    cond,
+  ])();
+  const use = pick([
+    () => `${k}(${q},${f()})`,
+    () => `${k}(${f()},${q})`,
+    () => `${k}(1,${q})`,
+    () => `${k}(${o}.j,${q})`,
+    () => `${k}(${o},${q})`,
+    () => `${o}.m(${q})`,
+    () => `k0?.(${q})`,
+    () => `k0?.[${q}]`,
+    () => `${k}?.(${q},2)`,
+    () => `f([1,${q},${f()}].length)`,
+    () => `f({a:1,b:${q},c:${f()}}.b)`,
+    () => `f({[${f()}]:1,b:${q}}.b)`,
+    () => `f("s"+${q})`,
+    () => `f("s"+${o}.j+${q})`,
+    () => `f(\`${"$"}{k0}${"$"}{${q}}\`)`,
+    () => `f(1===${q})`,
+    () => `f(c0===${q})`,
+    () => `f(v0===${q})`,
+    () => `f(c0?${q}:1)`,
+    () => `f(c0&&${q})`,
+    () => `${o}.z=${q};f(${o}.z)`,
+    () => `${o}[${f()}]=${q}`,
+    () => `v0=${q};f(v0)`,
+    () => `v0+=${q};f(v0)`,
+    () => `f((1,${q}))`,
+    () => `f(!${q})`,
+    () => `f(typeof ${q})`,
+    () => `new ${o}.N(${q})`,
+  ])();
+  return `{var k0=null,${k}=${fn},${o}={m:(a)=>f(a),j:1,N:function(a){f(a)}};var ${q}=${init};${use};}`;
+};
+
+// A function read once as a value. Moved into a loop or a closure that runs
+// twice, one function would become two, which `===` shows.
+const functionValue = (): string => {
+  const n = call++;
+  const [h, a] = [`h${n}`, `a${n}`];
+  const body = `f(this&&this.k);${f()};return ${w()}`;
+  const make = pick([
+    () => `function ${h}(){${body}}`,
+    () => `var ${h}=function(){${body}};`,
+    () => `var ${h}=()=>{${body}};`,
+  ])();
+  const use = pick([
+    () => `${a}.push(${h});`,
+    () => `for(var i${n}=0;i${n}<2;i${n}++)${a}.push(${h});`,
+    () => `var i${n}=2;while(i${n}--){${a}.push(${h})}`,
+    () => `var b${n}=()=>${a}.push(${h});b${n}();b${n}();`,
+    () => `[1,2].forEach(()=>${a}.push(${h}));`,
+    () => `if(${cond()})${a}.push(${h});else ${f()};`,
+    () => `${a}.push({m:${h}}.m);`,
+    () => `{${a}.push(${h})}`,
+  ])();
+  const order = pick([`${make}${use}`, `${make}${use}`, `${use}${make}`]);
+  return `f(function(){var ${a}=[];${order}f(${a}.length);f(${a}[0]===${a}[1]);${a}[0]&&${a}[0].call({k:8});return 2}.call({k:7}));`;
+};
 
 function stmt(depth: number): string {
   const options = [
@@ -93,6 +218,13 @@ function stmt(depth: number): string {
     () => `return;`,
     () => `;`,
   ];
+  if (loops > 0)
+    options.push(
+      () => "continue;",
+      () => `if(${cond()})continue;`,
+      () => `if(${cond()}){${f()};continue}`,
+      () => `if(${cond()})break;`,
+    );
   if (depth === 0) {
     // Hoisted, so a call can run before a `var` it reads; g2 calls only itself.
     options.push(
@@ -109,6 +241,15 @@ function stmt(depth: number): string {
   }
   if (depth < 3) {
     options.push(
+      () => `{${loop(depth)}}`,
+      readLater,
+      functionValue,
+      () => `(function(){${inFunction(readLater)}})();`,
+      // Directly in a function body, where its list is the body's own.
+      () => `f(function(){${inFunction(readLater).slice(1, -1)}return 1}());`,
+      () => `if(${cond()}){if(${cond()})${stmt(depth + 1)}}`,
+      () => `if(${cond()}){${stmts(depth + 1)}return}`,
+      () => `if(${cond()})return;`,
       () => `if(${cond()})${stmt(depth + 1)}`,
       () => `if(${cond()})${stmt(depth + 1)}else ${stmt(depth + 1)}`,
       () => `{${stmts(depth + 1)}}`,
@@ -116,16 +257,18 @@ function stmt(depth: number): string {
       // IIFEs for the flattener: early exits, a `this` read (p runs with an
       // object as `this`), a name that collides with the caller's, and a call
       // inside a sequence.
-      () => `(function(){${stmts(depth + 1)}})();`,
-      () => `(()=>{${stmts(depth + 1)}})();`,
-      () => `(function(){f(this&&this.k);${stmts(depth + 1)}})();`,
+      () => `(function(){${inFunction(() => stmts(depth + 1))}})();`,
+      () => `(()=>{${inFunction(() => stmts(depth + 1))}})();`,
+      () =>
+        `(function(){f(this&&this.k);${inFunction(() => stmts(depth + 1))}})();`,
       () => `(function(){var v0=${f()};f(v0)})();`,
       () => {
         // The flattener guards early exits; a `let` after one must stop it.
         const n = call++;
         return `(function(){var g8=()=>typeof u${n};if(${cond()})return;let u${n}=${f()};f(g8())})();`;
       },
-      () => `${f()},(function(){${stmts(depth + 1)}})(),${f()};`,
+      () =>
+        `${f()},(function(){${inFunction(() => stmts(depth + 1))}})(),${f()};`,
     );
   }
   return pick(options)();

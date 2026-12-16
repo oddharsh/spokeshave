@@ -11,6 +11,7 @@
 use rustc_hash::{FxHashMap, FxHashSet};
 use shave_ecma_ast::*;
 
+mod exits;
 mod iife;
 mod inline;
 mod strings;
@@ -22,12 +23,14 @@ pub struct Compressor<'a> {
 }
 
 /// Rounds of unused-binding removal before giving up on a fixed point; each
-/// round re-runs scope analysis (about 0.3 ms on lens.js).
-const MAX_ROUNDS: usize = 8;
+/// round moves at most one function, and 8 rounds cut lens.js short (124 B of
+/// brotli over the 27 tuned scripts, 2026-12-15).
+const MAX_ROUNDS: usize = 64;
 
 pub fn compress(ast: &mut Ast, text: &mut String) {
     let mut c = Compressor { ast, text };
     c.literals();
+    c.nullish();
     c.join_strings();
     c.fold();
     for _ in 0..MAX_ROUNDS {
@@ -55,7 +58,10 @@ impl Compressor<'_> {
         self.ast.body = self.list(body, Body::Program);
         for index in 0..self.ast.fns.len() {
             if let FnBody::Block(body) = self.ast.fns[index].body {
-                let folded = self.list(body, Body::Function);
+                let mut folded = self.list(body, Body::Function);
+                if let Some(shorter) = self.without_tail_jumps(folded, Stmt::Return(None)) {
+                    folded = self.list(shorter, Body::Function);
+                }
                 self.ast.fns[index].body = match *self.ast.stmts_of(folded) {
                     // `=>{return x}` to `=>x`; the printer parenthesizes an
                     // object or a sequence.
@@ -88,6 +94,22 @@ impl Compressor<'_> {
         }
     }
 
+    /// `x == null ? y : x` to `x ?? y`.
+    fn nullish(&mut self) {
+        for index in 0..self.ast.exprs.len() {
+            let Expr::Cond(test, yes, no) = self.ast.exprs[index] else { continue };
+            let Expr::Binary(op, a, b) = self.ast.expr(test) else { continue };
+            let (kept, other) = match op {
+                BinaryOp::Eq => (no, yes),
+                BinaryOp::NotEq => (yes, no),
+                _ => continue,
+            };
+            if self.ast.expr(b) == Expr::Null && matches!(self.ast.expr(a), Expr::Ident(_)) && self.same_leaf(a, kept) {
+                self.ast.exprs[index] = Expr::Binary(BinaryOp::Nullish, a, other);
+            }
+        }
+    }
+
     // ----- expressions built by the folds -----
 
     /// `a, b` with nested sequences flattened.
@@ -103,26 +125,30 @@ impl Compressor<'_> {
         self.add(Expr::Seq(list))
     }
 
-    fn void0(&mut self) -> ExprId {
-        let zero = self.synth("0");
-        let zero = self.add(Expr::Num(zero));
-        self.add(Expr::Unary(UnaryOp::Void, zero))
-    }
-
-    /// `test ? yes : no`, flipping a negated test.
+    /// `test ? yes : no`, the other way round when the negated test is shorter.
     fn cond(&mut self, test: ExprId, yes: ExprId, no: ExprId) -> ExprId {
-        match self.ast.expr(test) {
-            Expr::Unary(UnaryOp::Not, inner) => self.add(Expr::Cond(inner, no, yes)),
-            _ => self.add(Expr::Cond(test, yes, no)),
+        let (test, yes, no) = match self.ast.expr(test) {
+            _ if let (negated, cost) = self.negated(test) && cost < 0 => (negated, no, yes),
+            _ => (test, yes, no),
+        };
+        self.add(Expr::Cond(test, yes, no))
+    }
+
+    /// Two names or constants spelled the same.
+    fn same_leaf(&self, a: ExprId, b: ExprId) -> bool {
+        match (self.ast.expr(a), self.ast.expr(b)) {
+            (Expr::Ident(a), Expr::Ident(b)) | (Expr::Num(a), Expr::Num(b)) | (Expr::Str(a), Expr::Str(b)) => a.text(self.text) == b.text(self.text),
+            (Expr::Unary(op, a), Expr::Unary(other, b)) => op == other && matches!(self.ast.expr(a), Expr::Num(_)) && self.same_leaf(a, b),
+            (Expr::Null, Expr::Null) => true,
+            _ => false,
         }
     }
 
-    /// `test && then`, or `inner || then` when the test is `!inner`.
+    /// `test && then`, or `negated || then` when that's shorter. A statement,
+    /// so nothing reads the value.
     fn guard(&mut self, test: ExprId, then: ExprId) -> ExprId {
-        match self.ast.expr(test) {
-            Expr::Unary(UnaryOp::Not, inner) => self.add(Expr::Binary(BinaryOp::Or, inner, then)),
-            _ => self.add(Expr::Binary(BinaryOp::And, test, then)),
-        }
+        let (negated, cost) = self.negated(test);
+        if cost < 0 { self.add(Expr::Binary(BinaryOp::Or, negated, then)) } else { self.add(Expr::Binary(BinaryOp::And, test, then)) }
     }
 
     // ----- statements -----
@@ -140,6 +166,18 @@ impl Compressor<'_> {
     /// `let`, `const` and function declarations, which a block scopes.
     fn declares_lexically(&self, id: StmtId) -> bool {
         matches!(self.ast.stmt(id), Stmt::Var(VarKind::Let | VarKind::Const, _) | Stmt::FnDecl(_))
+    }
+
+    /// Fold a loop's body.
+    fn loop_body(&mut self, body: StmtId) -> StmtId {
+        self.stmt(body);
+        if let Stmt::Block(list) = self.ast.stmt(body)
+            && let Some(shorter) = self.without_tail_jumps(list, Stmt::Continue)
+        {
+            let shorter = self.list(shorter, Body::Block);
+            self.ast.set_stmt(body, Stmt::Block(shorter));
+        }
+        self.unwrap(body)
     }
 
     /// Fold one statement's children, then the statement.
@@ -168,27 +206,22 @@ impl Compressor<'_> {
             }
             Stmt::For(index) => {
                 let body = self.ast.fors[index as usize].body;
-                self.stmt(body);
-                self.ast.fors[index as usize].body = self.unwrap(body);
+                self.ast.fors[index as usize].body = self.loop_body(body);
             }
             Stmt::ForIn { left, right, body } => {
-                self.stmt(body);
-                let body = self.unwrap(body);
+                let body = self.loop_body(body);
                 self.ast.set_stmt(id, Stmt::ForIn { left, right, body });
             }
             Stmt::ForOf { left, right, body, is_await } => {
-                self.stmt(body);
-                let body = self.unwrap(body);
+                let body = self.loop_body(body);
                 self.ast.set_stmt(id, Stmt::ForOf { left, right, body, is_await });
             }
             Stmt::While(test, body) => {
-                self.stmt(body);
-                let body = self.unwrap(body);
+                let body = self.loop_body(body);
                 self.ast.set_stmt(id, Stmt::While(test, body));
             }
             Stmt::DoWhile(body, test) => {
-                self.stmt(body);
-                let body = self.unwrap(body);
+                let body = self.loop_body(body);
                 self.ast.set_stmt(id, Stmt::DoWhile(body, test));
             }
             Stmt::Try(index) => {
@@ -277,6 +310,18 @@ impl Compressor<'_> {
         {
             out.pop();
         }
+        if body != Body::Block {
+            // Declarations hoist, so where they sit doesn't matter; together, the
+            // statements they separated merge.
+            let (declared, rest): (Vec<StmtId>, Vec<StmtId>) = out[floor..].iter().partition(|&&s| matches!(self.ast.stmt(s), Stmt::FnDecl(_)));
+            out.truncate(floor);
+            
+            for id in rest {
+                out.push(id);
+                self.merge_tail(&mut out, floor);
+            }
+            out.extend(declared);
+        }
         self.ast.push_stmts(&out)
     }
 
@@ -311,8 +356,8 @@ impl Compressor<'_> {
             // `if (a) return x; return y;`
             (Stmt::If(test, cons, None), Stmt::Return(no)) => {
                 let Stmt::Return(yes) = self.ast.stmt(cons) else { return None };
-                let yes = yes.unwrap_or_else(|| self.void0());
-                let no = no.unwrap_or_else(|| self.void0());
+                // One bare `return` is cheaper as an `if` (exits.rs) than as `void 0`.
+                let (yes, no) = (yes?, no?);
                 Stmt::Return(Some(self.cond(test, yes, no)))
             }
             _ => return None,
