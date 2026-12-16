@@ -11,6 +11,7 @@
 use rustc_hash::{FxHashMap, FxHashSet};
 use shave_ecma_ast::*;
 
+mod exits;
 mod iife;
 mod inline;
 mod strings;
@@ -55,7 +56,10 @@ impl Compressor<'_> {
         self.ast.body = self.list(body, Body::Program);
         for index in 0..self.ast.fns.len() {
             if let FnBody::Block(body) = self.ast.fns[index].body {
-                let folded = self.list(body, Body::Function);
+                let mut folded = self.list(body, Body::Function);
+                if let Some(shorter) = self.without_tail_jumps(folded, Stmt::Return(None)) {
+                    folded = self.list(shorter, Body::Function);
+                }
                 self.ast.fns[index].body = match *self.ast.stmts_of(folded) {
                     // `=>{return x}` to `=>x`; the printer parenthesizes an
                     // object or a sequence.
@@ -103,12 +107,6 @@ impl Compressor<'_> {
         self.add(Expr::Seq(list))
     }
 
-    fn void0(&mut self) -> ExprId {
-        let zero = self.synth("0");
-        let zero = self.add(Expr::Num(zero));
-        self.add(Expr::Unary(UnaryOp::Void, zero))
-    }
-
     /// `test ? yes : no`, flipping a negated test.
     fn cond(&mut self, test: ExprId, yes: ExprId, no: ExprId) -> ExprId {
         match self.ast.expr(test) {
@@ -142,6 +140,18 @@ impl Compressor<'_> {
         matches!(self.ast.stmt(id), Stmt::Var(VarKind::Let | VarKind::Const, _) | Stmt::FnDecl(_))
     }
 
+    /// Fold a loop's body.
+    fn loop_body(&mut self, body: StmtId) -> StmtId {
+        self.stmt(body);
+        if let Stmt::Block(list) = self.ast.stmt(body)
+            && let Some(shorter) = self.without_tail_jumps(list, Stmt::Continue)
+        {
+            let shorter = self.list(shorter, Body::Block);
+            self.ast.set_stmt(body, Stmt::Block(shorter));
+        }
+        self.unwrap(body)
+    }
+
     /// Fold one statement's children, then the statement.
     fn stmt(&mut self, id: StmtId) {
         match self.ast.stmt(id) {
@@ -168,27 +178,22 @@ impl Compressor<'_> {
             }
             Stmt::For(index) => {
                 let body = self.ast.fors[index as usize].body;
-                self.stmt(body);
-                self.ast.fors[index as usize].body = self.unwrap(body);
+                self.ast.fors[index as usize].body = self.loop_body(body);
             }
             Stmt::ForIn { left, right, body } => {
-                self.stmt(body);
-                let body = self.unwrap(body);
+                let body = self.loop_body(body);
                 self.ast.set_stmt(id, Stmt::ForIn { left, right, body });
             }
             Stmt::ForOf { left, right, body, is_await } => {
-                self.stmt(body);
-                let body = self.unwrap(body);
+                let body = self.loop_body(body);
                 self.ast.set_stmt(id, Stmt::ForOf { left, right, body, is_await });
             }
             Stmt::While(test, body) => {
-                self.stmt(body);
-                let body = self.unwrap(body);
+                let body = self.loop_body(body);
                 self.ast.set_stmt(id, Stmt::While(test, body));
             }
             Stmt::DoWhile(body, test) => {
-                self.stmt(body);
-                let body = self.unwrap(body);
+                let body = self.loop_body(body);
                 self.ast.set_stmt(id, Stmt::DoWhile(body, test));
             }
             Stmt::Try(index) => {
@@ -311,8 +316,8 @@ impl Compressor<'_> {
             // `if (a) return x; return y;`
             (Stmt::If(test, cons, None), Stmt::Return(no)) => {
                 let Stmt::Return(yes) = self.ast.stmt(cons) else { return None };
-                let yes = yes.unwrap_or_else(|| self.void0());
-                let no = no.unwrap_or_else(|| self.void0());
+                // One bare `return` is cheaper as an `if` (exits.rs) than as `void 0`.
+                let (yes, no) = (yes?, no?);
                 Stmt::Return(Some(self.cond(test, yes, no)))
             }
             _ => return None,
