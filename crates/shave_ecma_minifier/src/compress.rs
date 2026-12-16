@@ -23,8 +23,9 @@ pub struct Compressor<'a> {
 }
 
 /// Rounds of unused-binding removal before giving up on a fixed point; each
-/// round re-runs scope analysis (about 0.3 ms on lens.js).
-const MAX_ROUNDS: usize = 8;
+/// round moves at most one function, and 8 rounds cut lens.js short (124 B of
+/// brotli over the 27 tuned scripts, 2026-12-15).
+const MAX_ROUNDS: usize = 64;
 
 pub fn compress(ast: &mut Ast, text: &mut String) {
     let mut c = Compressor { ast, text };
