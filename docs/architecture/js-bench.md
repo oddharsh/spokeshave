@@ -450,3 +450,53 @@ function and reruns scope analysis.
 
 `x??y` differs from `x==null?y:x` for one value, `document.all`, which no script
 in the corpus reads. The dialect doesn't refuse it yet.
+
+### Climb from the inline scripts, 2026-12-16
+
+The 59 held-out scripts were split to find out why shave does worse on inline
+code. A hash of the page path puts 40 scripts in `study`, which may be read, and
+19 in `heldout`, which is still only summed. Scripts from one page stay
+together. Held-out numbers above cover all 59, so they don't compare with these.
+
+In `study`, 2 scripts held 46% of the raw bytes shave had over terser. Both name
+their layout constants (`var BW=132`) and read them all over. Shave kept the
+names. The methods match the climb above, 64 permutations each:
+
+| Step                                         |   Tuned |    Study | Held out | Kept |
+| -------------------------------------------- | ------: | -------: | -------: | ---- |
+| `a?x=b:x=c` to `x=a?b:c`                     |  -8 ± 5 |   -7 ± 2 |   -5 ± 4 | yes  |
+| wrap early exits in a second phase           | -20 ± 5 |  -21 ± 2 |   -9 ± 1 | yes  |
+| copy short numbers into reads, fold integers | -10 ± 6 | -196 ± 3 | -254 ± 6 | yes  |
+| the same without the second phase            | -10 ± 5 |  -12 ± 1 | -147 ± 5 | no   |
+| `undefined` to `void 0`                      | +18 ± 5 |   +1 ± 2 |   +2 ± 4 | no   |
+| `!function(){}()` for `(function(){}())`     | +23 ± 5 |   -5 ± 3 |  +11 ± 3 | no   |
+| `a===b?!0:c` to `a===b\|\|c`                 |   0 ± 0 |   -5 ± 2 |    0 ± 0 | no   |
+| `var` into a `for` head (again)              |  +8 ± 5 |  +12 ± 2 |  +41 ± 3 | no   |
+| `==` for `typeof` comparisons (again)        |  -5 ± 5 |  -12 ± 1 |   +7 ± 4 | no   |
+| all kept steps                               | -37 ± 5 | -223 ± 3 | -267 ± 6 |      |
+
+The second phase is there because the fold that turns `if(!x)return;rest` into
+`if(x){rest}` moved declarations off the top of the function, where the constant
+copier looks for them. Moving `var` into loop heads saves 517 raw bytes and
+costs 61 compressed.
+
+`score.ts`, brotli q11 bytes. Shipped for `tuned`, renamed for the others:
+
+| Engine               | Tuned (25) | Study (37) | Held out (19) |
+| -------------------- | ---------: | ---------: | ------------: |
+| shave                |     87,170 |     39,377 |        57,476 |
+| terser               |     87,354 |     39,334 |        57,449 |
+| swc                  |     87,100 |     39,449 |        57,529 |
+| oxc                  |     87,822 |     39,742 |        57,607 |
+| oxc, then terser     |     87,173 |     39,268 |        57,298 |
+| swc, then oxc        |     87,025 |     39,365 |        57,413 |
+| the site's own picks |     86,915 |            |               |
+
+Held out, shave is 27 B behind terser and ahead of swc by 53 B. Each total is one
+brotli sample, so gaps that small could flip with a different renaming. On
+`tuned`, adding shave to the portfolio still saves only 21 B. lens.js takes 36 ms
+to minify.
+
+Constants declared in a module are copied into its exported functions. A module
+in an import cycle could call one before the constant is set, and would now see
+the number instead of an error. The fuzzer doesn't build modules.
