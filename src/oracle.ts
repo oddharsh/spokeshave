@@ -39,7 +39,13 @@ export type Verdict =
 const MAX_DEPTH = 12;
 const MAX_EFFECTS = 60_000;
 const MAX_CALLBACKS = 4_000;
-const RUN_TIMEOUT_MS = 500;
+// A step still running after this long is hung, and the run stops there. It is
+// the one real clock left, so it never stands in for an answer: a source that
+// reaches it is "source-failed", and it sits far above the slowest step that
+// finishes: 426 ms, in aadhar.sh's nav-pipes.js on a 14-core Mac at load 229 on
+// 2026-12-15. The limit counts wall time: at load 150, a script cut off at 500 ms
+// had run for 45 ms.
+const HANG_MS = 10_000;
 
 // Identifier-like tokens from both texts; each one that is not already a
 // global of a fresh context gets a stub. Over-supplying is harmless because a
@@ -78,6 +84,21 @@ const record = (rec: Recorder, effect: Effect) => {
   if (rec.effects.length < MAX_EFFECTS) rec.effects.push(effect);
   else rec.truncated = true;
 };
+
+// Thrown into the code under test once the trace is full. A loop that calls
+// stubs forever then stops at the same effect in every run.
+class TraceFull extends Error {}
+
+const isHang = (e: unknown): boolean =>
+  (e as { code?: unknown } | null)?.code === "ERR_SCRIPT_EXECUTION_TIMEOUT";
+
+// One event-loop turn drains every microtask. Timers and I/O are stubs, so a
+// promise still pending after that is waiting on a callback the oracle fires.
+const drainMicrotasks = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const fireCallback = new vm.Script(
+  "__spokeshave_cb[0].call(__spokeshave_cb[1], __spokeshave_cb[2], __spokeshave_cb[3])",
+);
 
 const STUB_PATH = Symbol("spokeshave.stubPath");
 
@@ -135,6 +156,11 @@ const assignedNames = (texts: string[]): Set<string> => {
 const makeStubs = (rec: Recorder, world: World, assigned: Set<string>) => {
   const callCounts = new Map<string, number>();
   const stubs = new Map<string, unknown>();
+
+  const effect = (text: string) => {
+    record(rec, text);
+    if (rec.truncated) throw new TraceFull();
+  };
 
   const describe = (value: unknown, depth = 0): string => {
     if (value === null) return "null";
@@ -204,7 +230,7 @@ const makeStubs = (rec: Recorder, world: World, assigned: Set<string>) => {
     const call = (args: unknown[], verb: string) => {
       const n = callCounts.get(path) ?? 0;
       callCounts.set(path, n + 1);
-      record(rec, `${verb} ${path}(${args.map((a) => describe(a)).join(",")})`);
+      effect(`${verb} ${path}(${args.map((a) => describe(a)).join(",")})`);
       queueCallbacks(`${path}@${n}`, args);
       return world.callsReturnNull ? null : stub(`${path}@${n}()`, depth + 1);
     };
@@ -239,19 +265,19 @@ const makeStubs = (rec: Recorder, world: World, assigned: Set<string>) => {
         return stub(`${path}.${prop}`, depth + 1);
       },
       set(_t, prop, value) {
-        record(rec, `set ${path}.${String(prop)}=${describe(value)}`);
+        effect(`set ${path}.${String(prop)}=${describe(value)}`);
         queueFunctionsIn(`${path}.${String(prop)}`, value, 0);
         written.set(prop, value);
         return true;
       },
       deleteProperty(_t, prop) {
-        record(rec, `delete ${path}.${String(prop)}`);
+        effect(`delete ${path}.${String(prop)}`);
         written.delete(prop);
         return true;
       },
       has: () => true,
       defineProperty(_t, prop, desc) {
-        record(rec, `define ${path}.${String(prop)}=${describe(desc.value)}`);
+        effect(`define ${path}.${String(prop)}=${describe(desc.value)}`);
         written.set(prop, desc.value);
         return true;
       },
@@ -292,9 +318,11 @@ const run = async (
   assigned: Set<string>,
   seed: number,
   world: World,
-): Promise<Trace & { globals: string }> => {
+  hangMs: number,
+): Promise<Trace & { globals: string; hung: string | undefined }> => {
   const rec: Recorder = { effects: [], callbacks: [], truncated: false };
   const { stub, describe } = makeStubs(rec, world, assigned);
+  let hung: string | undefined;
   const context = vm.createContext({});
   const builtins = new Set(
     vm.runInContext(
@@ -337,7 +365,7 @@ const run = async (
         );
         return synthetic;
       });
-      await mod.evaluate({ timeout: RUN_TIMEOUT_MS });
+      await mod.evaluate({ timeout: hangMs });
       const ns = mod.namespace as Record<string, unknown>;
       for (const key of Object.keys(ns).sort()) {
         const value = ns[key];
@@ -347,18 +375,23 @@ const run = async (
       }
     } else {
       new vm.Script(input.code).runInContext(context, {
-        timeout: RUN_TIMEOUT_MS,
+        timeout: hangMs,
       });
     }
   } catch (e) {
-    record(rec, `throw ${errorName(e)}`);
+    if (isHang(e)) hung = "the top level";
+    else record(rec, `throw ${errorName(e)}`);
     if (process.env.SPOKESHAVE_DEBUG) console.error(e);
   }
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await drainMicrotasks();
 
   // Fire callbacks in the order the run registered them; a callback may
   // register more, and the queue cap bounds the total.
-  for (let i = 0; i < rec.callbacks.length && i < MAX_CALLBACKS; i++) {
+  for (
+    let i = 0;
+    i < rec.callbacks.length && i < MAX_CALLBACKS && !rec.truncated && !hung;
+    i++
+  ) {
     const { fn, path } = rec.callbacks[i]!;
     record(rec, `fire ${path}`);
     try {
@@ -371,30 +404,27 @@ const run = async (
           stub(`arg1:${path}`, 0),
         ],
       });
-      const result = vm.runInContext(
-        "__spokeshave_cb[0].call(__spokeshave_cb[1], __spokeshave_cb[2], __spokeshave_cb[3])",
-        context,
-        { timeout: RUN_TIMEOUT_MS },
-      );
+      const result = fireCallback.runInContext(context, {
+        timeout: hangMs,
+      });
       if (
         result instanceof Promise ||
         (result && typeof (result as { then?: unknown }).then === "function")
       ) {
-        await Promise.race([
-          Promise.resolve(result).then(
-            (v) => record(rec, `resolve ${describe(v)}`),
-            (e) => record(rec, `reject ${errorName(e)}`),
-          ),
-          new Promise((resolve) => setTimeout(resolve, 50)),
-        ]);
+        Promise.resolve(result).then(
+          (v) => record(rec, `resolve ${describe(v)}`),
+          (e) => record(rec, `reject ${errorName(e)}`),
+        );
+        await drainMicrotasks();
       } else {
         record(rec, `return ${describe(result)}`);
       }
     } catch (e) {
-      record(rec, `throw ${errorName(e)}`);
+      if (isHang(e)) hung = path;
+      else record(rec, `throw ${errorName(e)}`);
     }
   }
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await drainMicrotasks();
 
   const after = vm.runInContext(
     "Object.getOwnPropertyNames(globalThis)",
@@ -412,25 +442,33 @@ const run = async (
         ? rec.effects
         : rec.effects.slice(0, 40),
     );
-  return { effects: rec.effects, truncated: rec.truncated, globals };
+  return { effects: rec.effects, truncated: rec.truncated, globals, hung };
 };
 
 // Compare a candidate against its source. The seed makes Math.random agree;
 // running each side twice with the same seed and requiring the source to agree
-// with itself catches nondeterminism the stubs did not cover (a real timer
-// race, say), which would otherwise read as a minifier bug.
+// with itself catches nondeterminism the stubs did not cover, which would
+// otherwise read as a minifier bug.
 export const compare = async (
   source: OracleInput,
   candidate: OracleInput,
   seed = 1,
   worlds: readonly World[] = WORLDS,
+  hangMs = HANG_MS,
 ): Promise<Verdict> => {
   const names = freeNameCandidates([source.code, candidate.code]);
   const assigned = assignedNames([source.code, candidate.code]);
   let effects = 0;
   for (const world of worlds) {
-    const a = await run(source, names, assigned, seed, world);
-    const a2 = await run(source, names, assigned, seed, world);
+    const a = await run(source, names, assigned, seed, world, hangMs);
+    const a2 = await run(source, names, assigned, seed, world, hangMs);
+    const hung = a.hung ?? a2.hung;
+    if (hung !== undefined)
+      return {
+        kind: "source-failed",
+        world: world.name,
+        reason: `${hung} was still running after ${hangMs} ms`,
+      };
     if (
       a.effects.join("\n") !== a2.effects.join("\n") ||
       a.globals !== a2.globals
@@ -440,9 +478,12 @@ export const compare = async (
         world: world.name,
         reason: "the source trace changes between two seeded runs",
       };
-    const b = await run(candidate, names, assigned, seed, world);
+    const b = await run(candidate, names, assigned, seed, world, hangMs);
     const sourceEffects = [...a.effects, `globals ${a.globals}`];
-    const candidateEffects = [...b.effects, `globals ${b.globals}`];
+    const candidateEffects = [
+      ...b.effects,
+      b.hung === undefined ? `globals ${b.globals}` : `hang ${b.hung}`,
+    ];
     const n = Math.max(sourceEffects.length, candidateEffects.length);
     for (let i = 0; i < n; i++) {
       if (sourceEffects[i] !== candidateEffects[i])
