@@ -127,6 +127,14 @@ impl Compressor<'_> {
 
     /// `test ? yes : no`, the other way round when the negated test is shorter.
     fn cond(&mut self, test: ExprId, yes: ExprId, no: ExprId) -> ExprId {
+        // `a ? x = b : x = c` to `x = a ? b : c`
+        if let (Expr::Assign(AssignOp::Assign, x, b), Expr::Assign(AssignOp::Assign, other, c)) = (self.ast.expr(yes), self.ast.expr(no))
+            && matches!(self.ast.expr(x), Expr::Ident(_))
+            && self.same_leaf(x, other)
+        {
+            let value = self.cond(test, b, c);
+            return self.add(Expr::Assign(AssignOp::Assign, x, value));
+        }
         let (test, yes, no) = match self.ast.expr(test) {
             _ if let (negated, cost) = self.negated(test) && cost < 0 => (negated, no, yes),
             _ => (test, yes, no),
