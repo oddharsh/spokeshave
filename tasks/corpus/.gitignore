@@ -1,0 +1,5 @@
+# Git holds the scripts; tasks/freeze.ts says how to get the rest back.
+names/
+tuned/**
+!tuned/**/
+!tuned/**/*.js

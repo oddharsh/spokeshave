@@ -8,7 +8,7 @@
 // caught plants is its measured reach.
 //
 //   cargo build --release -p shave_ecma_minifier --example minify_ecma -p shave_ecma_mangler --example mangle
-//   bun tasks/js/compress.ts ~/noodling/shave-corpus/corpus.json
+//   bun tasks/js/compress.ts tasks/corpus/corpus.json
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
