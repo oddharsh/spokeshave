@@ -127,7 +127,7 @@ impl Compressor<'_> {
     /// `test ? yes : no`, the other way round when the negated test is shorter.
     fn cond(&mut self, test: ExprId, yes: ExprId, no: ExprId) -> ExprId {
         let (test, yes, no) = match self.ast.expr(test) {
-            Expr::Unary(UnaryOp::Not, inner) => (inner, no, yes),
+            _ if let (negated, cost) = self.negated(test) && cost < 0 => (negated, no, yes),
             _ => (test, yes, no),
         };
         self.add(Expr::Cond(test, yes, no))
@@ -146,10 +146,8 @@ impl Compressor<'_> {
     /// `test && then`, or `negated || then` when that's shorter. A statement,
     /// so nothing reads the value.
     fn guard(&mut self, test: ExprId, then: ExprId) -> ExprId {
-        match self.ast.expr(test) {
-            Expr::Unary(UnaryOp::Not, inner) => self.add(Expr::Binary(BinaryOp::Or, inner, then)),
-            _ => self.add(Expr::Binary(BinaryOp::And, test, then)),
-        }
+        let (negated, cost) = self.negated(test);
+        if cost < 0 { self.add(Expr::Binary(BinaryOp::Or, negated, then)) } else { self.add(Expr::Binary(BinaryOp::And, test, then)) }
     }
 
     // ----- statements -----
