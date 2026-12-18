@@ -581,3 +581,49 @@ Averaged, shave minus each rival, brotli q11 bytes:
 
 On `study`, one sample put shave 22 B behind terser, and the average puts it
 7 B ahead.
+
+### Climb toward oxc, then terser, 2026-12-18
+
+Averaged, oxc then terser beat shave by 86 ± 4 B on `study` and 108 ± 6 B on
+`heldout`, and trailed it by 27 ± 6 B on `tuned` as shipped. Its outputs were
+645 raw bytes smaller over the 39 `study` scripts. Shave printed every number
+as the source spelled it (`0.153`, `2.360`, `1000000`) and every string in its
+source quote, escapes included (`"<p class=\"note\">"`).
+
+`climb.ts` judged passes on raw output, and every file the site ships goes
+through `renameForBrotli` first. On this climb the two disagreed in sign, so
+`climb.ts` now measures after the renamer. Its first run reproduced the split
+below to the tenth of a byte. A run takes 42 s.
+
+| Step                                                 | Measured on |       Tuned |       Study |    Held out | Kept |
+| ---------------------------------------------------- | ----------- | ----------: | ----------: | ----------: | ---- |
+| shortest number spelling, after the other passes     | renamed     |  +0.2 ± 5.6 | -35.9 ± 2.4 | -34.1 ± 5.5 | yes  |
+|                                                      | raw         | -22.2 ± 5.2 | -11.1 ± 1.9 | -11.9 ± 5.1 |      |
+| requote strings to the quote with fewer escapes      | renamed     |       0 ± 0 | -14.4 ± 1.4 |  +9.2 ± 2.0 | no   |
+|                                                      | raw         |       0 ± 0 | -26.0 ± 0.9 |  -6.6 ± 1.7 |      |
+| print `new X` for `new X()` below member level       | renamed     | -16.6 ± 5.7 | -10.9 ± 1.2 | +35.2 ± 4.0 | no   |
+|                                                      | raw         |  -7.7 ± 4.4 |  -9.2 ± 0.6 |  -6.9 ± 4.0 |      |
+| shortest number spelling before the other passes too | raw         |  +6.0 ± 1.0 |       0 ± 0 |       0 ± 0 | no   |
+| `a["name"]` to `a.name`                              | raw         |  +2.8 ± 4.3 |  -1.6 ± 0.6 |       0 ± 0 | no   |
+| requoting prefers `"` on a tie                       | raw         |  -2.9 ± 1.3 | +24.5 ± 2.2 | -11.6 ± 4.7 | no   |
+
+The last 3 were judged on raw output before the measure changed, so a rerun
+on renamed output could keep one of them. The number pass rewrites the text of
+the literal and never goes through a double: `0.50` to `.5`, `1000000` to
+`1e6`, `0xff` to `255`, with legacy octal and hex above 2^53 left alone.
+
+`score.ts`, shave minus oxc then terser, averaged: `tuned` shipped -34 ± 7 B,
+`study` +54 ± 4 B, `heldout` +74 ± 5 B. Most of what's left is spellings this
+table and the earlier ones rejected: `var` joined into `for` heads,
+`!function(){}()`, and `catch{}`.
+
+The fold fuzzer now covers long number spellings, strings with escaped quotes
+and `new` with no arguments as a value, an object and a callee. The final build
+had 0 differences in 20,000 programs (seeds 61 and 62). Broken builds were
+caught: a number pass with its decimal point one place off made 492 of 3,000
+programs differ, requoting that forgot to escape the new quote 28, and `new X`
+printed without `()` as an object or callee 136. The fuzzer also stopped being
+reproducible: its constants generator shuffled with `sort(() => random() - 0.5)`,
+which calls the comparator a varying number of times, so one seed gave
+different programs from run to run. It shuffles with Fisher-Yates now, and 3
+runs of seed 61 give the same 3,000 programs.
