@@ -627,3 +627,23 @@ reproducible: its constants generator shuffled with `sort(() => random() - 0.5)`
 which calls the comparator a varying number of times, so one seed gave
 different programs from run to run. It shuffles with Fisher-Yates now, and 3
 runs of seed 61 give the same 3,000 programs.
+
+### Rejected steps rerun on renamed output, 2026-12-18
+
+The 3 steps the climb above rejected on raw output, rerun with `climb.ts`
+measuring after `renameForBrotli`:
+
+| Step                                           |      Tuned |       Study |    Held out | Kept |
+| ---------------------------------------------- | ---------: | ----------: | ----------: | ---- |
+| `a["name"]` to `a.name`                        | -9.1 ± 5.0 | -13.9 ± 0.8 |       0 ± 0 | yes  |
+| shortest number spelling before the passes too | +2.9 ± 1.0 |       0 ± 0 |       0 ± 0 | no   |
+| `"` for `'` on a tie, alone                    | +3.3 ± 1.5 | +46.4 ± 2.9 | +10.8 ± 4.5 | no   |
+| `"` on a tie, with requoting to fewer escapes  | +3.3 ± 1.5 | +33.9 ± 3.0 | +21.6 ± 4.7 | no   |
+
+On raw output `a["name"]` read +2.8 ± 4.3 on `tuned`. It applies to an ASCII
+identifier name with no escapes, reserved words included, so `o["catch"]`
+becomes `o.catch` and `o["1a"]` and `o["\x61"]` stay. `score.ts`, shave minus
+oxc then terser: `tuned` shipped -42 ± 7 B, `study` +40 ± 4 B, `heldout`
++74 ± 5 B. The fuzzer's new case for bracketed keys made 91 of 3,000 programs
+differ when the check let a name start with a digit, and 91 when it let a
+backslash through; the final build had 0 differences in 20,000.
