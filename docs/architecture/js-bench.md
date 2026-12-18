@@ -535,8 +535,9 @@ helped `tuned`, the set its idea came from, and nothing else.
 
 Renamed, shave is 66 B smaller than swc. Shipped, it's 26 B larger, because the
 site's custom-property and class renames take 256 B off swc's output and 164 B
-off shave's. The rest of the gap to swc is in those steps. Held out, shave is
-23 B smaller than terser, though each total is one brotli sample. Shave alone is
+off shave's. Each of those totals is one brotli sample, and averaged over
+permutations the shipped gap is a tie (next section). Held out, shave is 23 B
+smaller than terser. Shave alone is
 smallest on 5 tuned files, and adding it to the portfolio saves 24 B. lens.js
 takes 37 ms to minify.
 
@@ -545,3 +546,38 @@ after a `var` that later folded away moved to the top of its function and
 became a directive: `var l=[];"use strict";` turned the function strict. Shave
 now drops string statements past the prologue, since they do nothing there.
 Taking that out makes 335 of 3,000 fuzzed programs differ.
+
+### Shipped gap to swc, 2026-12-18
+
+The 26 B shipped gap above was one brotli sample per engine. Averaged over the
+64 permutations of one-letter names that `climb.ts` uses, shave's shipped
+`tuned` total is 1 ± 7 B larger than swc's: a tie. `score.ts` now prints that
+average for shave against every rival, from `permute.ts`, which `climb.ts`
+shares.
+
+The custom-property and class renames make the same edits in both engines'
+output, down to the same new names, and remove the same raw bytes. Averaged,
+they save 397 B on swc's output, 346 B on shave's and 343 B on terser's. lens.js
+accounts for half of that difference (137 B on swc's output, 111 B on shave's).
+The swing in single samples is larger: on `nav-pipes.js` the one edit,
+`"axp-pipes"` to `"f3"`, cost shave's sample 45 B and swc's 3 B, in the same
+context, and averaged it saves both about 1 B.
+
+The climb's measure, renamed bytes, carries through the renames. Over the
+3 passes of the climb toward swc, shave's averaged renamed total fell 121 ± 7 B
+and its shipped total 113 ± 6 B. So a pass doesn't need judging on shipped
+bytes, and nothing in shave makes the renames save less. swc's extra saving
+comes from how brotli prices its layout, which I didn't trace further.
+
+Averaged, shave minus each rival, brotli q11 bytes:
+
+| Rival                | Tuned shipped | Study renamed | Held out renamed |
+| -------------------- | ------------: | ------------: | ---------------: |
+| terser               |      -286 ± 6 |        -7 ± 4 |          -69 ± 6 |
+| swc                  |        +1 ± 7 |      -108 ± 4 |          -79 ± 6 |
+| oxc, then terser     |       -27 ± 6 |       +86 ± 4 |         +108 ± 6 |
+| swc, then oxc        |       +67 ± 6 |       -17 ± 4 |            0 ± 7 |
+| the site's own picks |      +208 ± 6 |               |                  |
+
+On `study`, one sample put shave 22 B behind terser, and the average puts it
+7 B ahead.

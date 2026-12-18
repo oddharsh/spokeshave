@@ -24,7 +24,12 @@
 // inside pages that this doesn't rebuild.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { brotliCompressSync, constants } from "node:zlib";
+import {
+  brotli,
+  meanDifference,
+  PERMUTATIONS,
+  permutedSizes,
+} from "./permute.ts";
 
 type Entry = {
   rel: string;
@@ -48,13 +53,6 @@ const ORACLE_TRIES = 3;
 const JOB_FLAG = "--job";
 const DIR = join(import.meta.dir, "../corpus");
 const from = (module: string) => import(join(SITE, module));
-const brotli = (text: string) =>
-  brotliCompressSync(text, {
-    params: {
-      [constants.BROTLI_PARAM_QUALITY]: 11,
-      [constants.BROTLI_PARAM_SIZE_HINT]: Buffer.byteLength(text),
-    },
-  }).length;
 
 async function minified(
   { engine, entry }: Job,
@@ -330,7 +328,28 @@ if (process.argv[2] === JOB_FLAG) {
       `largest gaps: ${worst
         .slice(0, 8)
         .map((w) => `${w.rel} +${w.gap}`)
-        .join(", ")}\n`,
+        .join(", ")}`,
+    );
+    // The totals above are one brotli sample each, and permuting only the
+    // one-letter names moves one by about 100 B over the corpus. Rank shave
+    // against each rival by the mean over the permutations climb.ts uses.
+    const text = (engine: string, rel: string) => {
+      if (last === "shipped") return shipped.get(engine)!.get(rel)!;
+      return (done.get(`${engine} ${rel}`)! as { renamed: string }).renamed;
+    };
+    const permuted = (engine: string) =>
+      common
+        .map((e) => permutedSizes(text(engine, e.rel)))
+        .reduce((sum, sizes) => sum.map((n, k) => n + sizes[k]!));
+    const ours = permuted("shave");
+    const versus = all
+      .filter((engine) => engine !== "shave")
+      .map((rival) => {
+        const { mean, error } = meanDifference(ours, permuted(rival));
+        return `${rival} ${mean > 0 ? "+" : ""}${mean.toFixed(0)} ± ${error.toFixed(0)}`;
+      });
+    console.log(
+      `shave ${last} minus each, mean of ${PERMUTATIONS} permutations: ${versus.join(", ")}\n`,
     );
   }
 }
