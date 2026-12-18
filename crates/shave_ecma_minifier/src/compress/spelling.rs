@@ -50,5 +50,4 @@ impl Compressor<'_> {
             }
         }
     }
-
 }
