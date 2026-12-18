@@ -51,3 +51,40 @@ impl Compressor<'_> {
         }
     }
 }
+
+impl Compressor<'_> {
+    /// `a["name"]` to `a.name`, when the string spells an identifier name with
+    /// no escapes. Reserved words count: `a.catch` has been legal since ES5.
+    pub(super) fn dot_names(&mut self) {
+        for index in 0..self.ast.exprs.len() {
+            let Expr::Index { obj, prop, optional } = self.ast.exprs[index] else { continue };
+            let Expr::Str(s) = self.ast.expr(prop) else { continue };
+            if is_identifier_name(s.text(self.text)) {
+                let name = Span::new(s.start + 1, s.end - 1);
+                self.ast.exprs[index] = Expr::Member { obj, prop: name, optional };
+            }
+        }
+    }
+}
+
+/// A quoted string whose inside is an ASCII identifier name.
+fn is_identifier_name(quoted: &str) -> bool {
+    let [quote, inside @ .., end] = quoted.as_bytes() else { return false };
+    let word = |b: &u8| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'$';
+    matches!(quote, b'"' | b'\'') && quote == end && inside.first().is_some_and(|b| word(b) && !b.is_ascii_digit()) && inside.iter().all(word)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_identifier_name;
+
+    #[test]
+    fn identifier_names() {
+        for yes in [r#""catch""#, "'x'", r#""$""#, r#""_a1""#] {
+            assert!(is_identifier_name(yes), "{yes}");
+        }
+        for no in [r#""1a""#, r#""a-b""#, r#""\x61""#, r#""""#, r#""é""#, r#""a b""#, r#""a'"#] {
+            assert!(!is_identifier_name(no), "{no}");
+        }
+    }
+}

@@ -299,8 +299,9 @@ const spellings = (): string => {
   ])()}}`;
 };
 
-// Numbers written long, which the compressor respells, and strings with
-// escaped quotes and `new` with no arguments as a value, an object and a callee.
+// Numbers written long, which the compressor respells, strings with escaped
+// quotes, `new` with no arguments as a value, an object and a callee, and
+// string keys in brackets, some of which can't become `.name`.
 const num = () =>
   pick([
     "0.50",
@@ -341,6 +342,8 @@ const printing = (): string =>
     () =>
       `f(new Date(0).getTime());f(typeof new Object);f(new Array().length);`,
     () => `f(new (function(){this.v=3})().v);`,
+    () =>
+      `{var o={catch:f(1),x:2,$:3,a1:4,"1a":5,"a-b":6,"\\x61":7,"é":8};f(o["catch"]);f(o['x']);o["x"]=f(2);f(o.x);f(o?.["$"]);f(o["a1"]);f(o["1a"]);f(o["a-b"]);f(o["\\x61"]);f(o["é"])}`,
   ])()}}`;
 
 function stmt(depth: number): string {
