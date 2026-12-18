@@ -3,9 +3,14 @@
 // compared permutation by permutation. The spread printed is the standard error
 // of the mean difference.
 //
+// Each file goes through renameForBrotli first, as every file the site ships
+// does. A pass can save raw bytes and still lose after it: on 2026-12-18
+// printing `new X` for `new X()` took 6.9 B off held out's raw output and
+// added 35.2 B once renamed.
+//
 // Held-out files are only ever summed, so nobody tunes against one of them.
-// It models size alone: permuted code isn't meant to run, and the site's own
-// renaming steps are left out (score.ts has those).
+// It models size alone: permuted code isn't meant to run, and the custom
+// property and class renames are left out (score.ts has those).
 //
 //   cargo build --release -p shave_ecma_minifier --example minify_ecma
 //   bun tasks/js/climb.ts save before.json     then change a pass, rebuild, and
@@ -25,7 +30,7 @@ type Row = { rel: string; set: string; raw: number; sizes: number[] };
 
 const ROOT = join(import.meta.dir, "../..");
 const SHARDS = 8;
-function measure(entry: Entry): Row[] {
+async function measure(entry: Entry): Promise<Row[]> {
   const result = Bun.spawnSync([
     join(ROOT, "target/release/examples/minify_ecma"),
     join(ROOT, entry.source),
@@ -33,12 +38,18 @@ function measure(entry: Entry): Row[] {
   ]);
   if (result.exitCode === 3) return [];
   if (result.exitCode !== 0) throw new Error(`${entry.rel}: ${result.stderr}`);
-  const code = result.stdout.toString();
+  const { renameForBrotli } = await import("../../src/rename.ts");
+  const raw = result.stdout.toString();
+  const code = renameForBrotli(raw, {
+    module: entry.parse_module,
+    toplevel: entry.parse_module,
+    pinAfter: ["--"],
+  }).code;
   return [
     {
       rel: entry.rel,
       set: entry.set,
-      raw: code.length,
+      raw: raw.length,
       sizes: permutedSizes(code),
     },
   ];
@@ -50,7 +61,10 @@ if (command === "--shard") {
     readFileSync(join(ROOT, "tasks/corpus/corpus.json"), "utf8"),
   ).filter((e: Entry) => e.kind === "js");
   const mine = entries.filter((_, i) => i % SHARDS === Number(path));
-  await Bun.write(Bun.stdout, JSON.stringify(mine.flatMap(measure)));
+  await Bun.write(
+    Bun.stdout,
+    JSON.stringify((await Promise.all(mine.map(measure))).flat()),
+  );
 } else {
   if (!path || (command !== "save" && command !== "compare"))
     throw new Error("usage: climb.ts save|compare <file.json>");
