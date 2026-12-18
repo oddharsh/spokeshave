@@ -338,6 +338,10 @@ impl Compressor<'_> {
             }
             match stmt {
                 Stmt::Empty => continue,
+                // A string statement past the prologue does nothing, and moved to
+                // the top of a body (once what precedes it folds away) it would
+                // become a directive, such as "use strict".
+                Stmt::Expr(e) if matches!(self.ast.expr(e), Expr::Str(_)) => continue,
                 Stmt::Block(inner) if !self.ast.stmts_of(inner).iter().any(|&s| self.declares_lexically(s)) => {
                     // Splice its statements in, so they merge with neighbors.
                     // They get folded a second time when popped, which changes
