@@ -500,3 +500,48 @@ to minify.
 Constants declared in a module are copied into its exported functions. A module
 in an import cycle could call one before the constant is set, and would now see
 the number instead of an error. The fuzzer doesn't build modules.
+
+### Climb toward swc, 2026-12-17
+
+Shipped, shave trailed swc by 70 B over the 25 tuned files. The passes came from
+diffing shave's output against swc's with local names blanked out, after
+checking each idea against the two tables above. Each step was measured
+against the build before it, over 64 renamings:
+
+| Step                                             |    Tuned |   Study | Held out | Kept |
+| ------------------------------------------------ | -------: | ------: | -------: | ---- |
+| `let` for a `const` nothing writes               |  -94 ± 2 | -10 ± 1 |  -53 ± 4 | yes  |
+| `Error(x)` and `Array(n)` without `new`          |  -39 ± 5 | -17 ± 1 |   -7 ± 4 | yes  |
+| `"u">typeof x` for `typeof x!=="undefined"`      |   -2 ± 0 | -10 ± 1 |   -6 ± 2 | yes  |
+| `catch{}` when nothing reads the error           |  -21 ± 5 |  -1 ± 1 |   +8 ± 4 | no   |
+| copy number arguments into a called function     |  -35 ± 1 |   0 ± 0 |  +11 ± 1 | no   |
+| `a?a:b` to `a\|\|b`                              |   -4 ± 1 |   0 ± 0 |    0 ± 0 | no   |
+| `if(a)return;if(b)return;` to `if(a\|\|b)return` |  -11 ± 5 |   0 ± 0 |   -1 ± 1 | no   |
+| all kept steps                                   | -134 ± 5 | -37 ± 2 |  -75 ± 5 |      |
+
+A step is kept when it helps at least 2 sets and hurts none. Each rejected step
+helped `tuned`, the set its idea came from, and nothing else.
+
+`score.ts`, brotli q11 bytes over the files every engine took:
+
+| Engine               | Tuned renamed | Tuned shipped | Study (37) | Held out (19) |
+| -------------------- | ------------: | ------------: | ---------: | ------------: |
+| shave                |        87,290 |        87,126 |     39,356 |        57,426 |
+| terser               |        87,556 |        87,354 |     39,334 |        57,449 |
+| swc                  |        87,356 |        87,100 |     39,449 |        57,529 |
+| oxc, then terser     |        87,348 |        87,173 |     39,268 |        57,298 |
+| swc, then oxc        |        87,147 |        87,025 |     39,365 |        57,413 |
+| the site's own picks |        87,117 |        86,915 |            |               |
+
+Renamed, shave is 66 B smaller than swc. Shipped, it's 26 B larger, because the
+site's custom-property and class renames take 256 B off swc's output and 164 B
+off shave's. The rest of the gap to swc is in those steps. Held out, shave is
+23 B smaller than terser, though each total is one brotli sample. Shave alone is
+smallest on 5 tuned files, and adding it to the portfolio saves 24 B. lens.js
+takes 37 ms to minify.
+
+The new fuzz generator found a bug that was already on `main`. A string statement
+after a `var` that later folded away moved to the top of its function and
+became a directive: `var l=[];"use strict";` turned the function strict. Shave
+now drops string statements past the prologue, since they do nothing there.
+Taking that out makes 335 of 3,000 fuzzed programs differ.

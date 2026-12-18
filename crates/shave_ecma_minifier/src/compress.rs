@@ -15,6 +15,7 @@ mod constants;
 mod exits;
 mod iife;
 mod inline;
+mod spelling;
 mod strings;
 mod unused;
 
@@ -35,7 +36,10 @@ const MAX_ROUNDS: usize = 64;
 pub fn compress(ast: &mut Ast, text: &mut String) {
     let mut c = Compressor { ast, text, wrap_exits: false };
     c.literals();
+    c.lets();
+    c.drop_new();
     c.nullish();
+    c.typeof_undefined();
     c.join_strings();
     c.fold();
     c.rounds();
@@ -105,6 +109,29 @@ impl Compressor<'_> {
                 let digit = self.add(Expr::Num(if value { zero } else { one }));
                 self.ast.exprs[index] = Expr::Unary(UnaryOp::Not, digit);
             }
+        }
+    }
+
+    /// `typeof x !== "undefined"` to `"u" > typeof x`. Every other `typeof`
+    /// answer sorts before "u", and "undefined" after it.
+    fn typeof_undefined(&mut self) {
+        let u = self.synth("\"u\"");
+        for index in 0..self.ast.exprs.len() {
+            let Expr::Binary(op, a, b) = self.ast.exprs[index] else { continue };
+            let (t, s) = match (self.ast.expr(a), self.ast.expr(b)) {
+                (Expr::Unary(UnaryOp::Typeof, _), Expr::Str(s)) => (a, s),
+                (Expr::Str(s), Expr::Unary(UnaryOp::Typeof, _)) => (b, s),
+                _ => continue,
+            };
+            if !matches!(s.text(self.text), "\"undefined\"" | "'undefined'") {
+                continue;
+            }
+            let u = self.add(Expr::Str(u));
+            self.ast.exprs[index] = match op {
+                BinaryOp::StrictNotEq | BinaryOp::NotEq => Expr::Binary(BinaryOp::Gt, u, t),
+                BinaryOp::StrictEq | BinaryOp::Eq => Expr::Binary(BinaryOp::Lt, u, t),
+                _ => continue,
+            };
         }
     }
 
@@ -311,6 +338,10 @@ impl Compressor<'_> {
             }
             match stmt {
                 Stmt::Empty => continue,
+                // A string statement past the prologue does nothing, and moved to
+                // the top of a body (once what precedes it folds away) it would
+                // become a directive, such as "use strict".
+                Stmt::Expr(e) if matches!(self.ast.expr(e), Expr::Str(_)) => continue,
                 Stmt::Block(inner) if !self.ast.stmts_of(inner).iter().any(|&s| self.declares_lexically(s)) => {
                     // Splice its statements in, so they merge with neighbors.
                     // They get folded a second time when popped, which changes

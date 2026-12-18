@@ -272,6 +272,26 @@ const constants = (): string => {
   return `f(function(){var l=[];${body.join("")}${functions}${log()}return l.join()}());`;
 };
 
+// Spellings: a `const` that's written (which throws) or isn't, built-ins
+// called with `new` or without, one shadowed, and `typeof` against
+// "undefined" for names that are and aren't declared.
+const spellings = (): string => {
+  const n = call++;
+  const [a, b] = [`x${n}`, `y${n}`];
+  return `{${pick([
+    () =>
+      `try{const ${a}=${f()};${pick(["", `${a}=2;`, `${a}++;`, `[${a}]=[3];`, `for(${a} of[1]);`])}f(${a})}catch(e){f(e.name)}`,
+    () => `{const ${a}=${f()},${b}=()=>${a};f(${b}())}`,
+    () => `for(const ${a} of[1,2])l.push(()=>${a});`,
+    () =>
+      `f(new ${pick(["Error", "TypeError", "RangeError", "Array"])}(${pick(["", "2", '"m"'])}) instanceof ${pick(["Error", "Array", "Object"])});`,
+    () => `f(new Array(3).length);f(new Error("m").message);`,
+    () => `{let Error=function(m){this.m=m;return 7};f(typeof new Error("q"))}`,
+    () =>
+      `f(typeof ${pick([a, "c0", "v0", "f", "nope"])}${pick(["!==", "===", "!=", "=="])}${pick(['"undefined"', "'undefined'", '"number"'])});var ${a};`,
+  ])()}}`;
+};
+
 function stmt(depth: number): string {
   const options = [
     () => `${f()};`,
@@ -282,6 +302,10 @@ function stmt(depth: number): string {
     () => `f(${value()});`,
     () => `return ${value()};`,
     () => `return;`,
+    // No directive once a statement precedes it, even one that folds away.
+    () => `"use strict";`,
+    () =>
+      `f(function(){var u${call++}=0;"use strict";for(;;){w0=${f()};break}return typeof w0}());`,
     () => `;`,
   ];
   if (loops > 0)
@@ -312,6 +336,7 @@ function stmt(depth: number): string {
       functionValue,
       constants,
       constants,
+      spellings,
       () => `(function(){${inFunction(readLater)}})();`,
       // Directly in a function body, where its list is the body's own.
       () => `f(function(){${inFunction(readLater).slice(1, -1)}return 1}());`,
@@ -349,7 +374,7 @@ const stmts = (depth: number) =>
 const programs = Array.from(
   { length: total },
   () =>
-    `function p(c0,c1,c2){${pick(["", '"use"+" strict";', '"use strict";'])}var v0=-1,v1=-2;${stmts(0)}${stmts(0)}}`,
+    `function p(c0,c1,c2){${pick(["", '"use"+" strict";', '"use strict";'])}var l=[];var v0=-1,v1=-2;${stmts(0)}${stmts(0)}}`,
 );
 const dir = mkdtempSync(join(tmpdir(), "shave-fold-fuzz-"));
 const binary = join(
