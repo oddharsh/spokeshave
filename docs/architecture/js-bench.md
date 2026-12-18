@@ -647,3 +647,33 @@ oxc then terser: `tuned` shipped -42 ± 7 B, `study` +40 ± 4 B, `heldout`
 +74 ± 5 B. The fuzzer's new case for bracketed keys made 91 of 3,000 programs
 differ when the check let a name start with a digit, and 91 when it let a
 backslash through; the final build had 0 differences in 20,000.
+
+### Older rejected steps rerun on renamed output, 2026-12-18
+
+The climbs of 12-15, 12-16 and 12-17 rejected 17 steps on raw output. None of
+their code was committed, so 7 were written again behind a switch and climbed
+in one build after `renameForBrotli`, all against the same baseline:
+
+| Step                                             |       Tuned |       Study |    Held out | Kept |
+| ------------------------------------------------ | ----------: | ----------: | ----------: | ---- |
+| `==` for `typeof` comparisons                    | -14.0 ± 5.9 | -15.0 ± 1.2 |  -2.6 ± 4.2 | yes  |
+| `a?a:b` to `a\|\|b`                              |  -4.5 ± 1.5 |       0 ± 0 |       0 ± 0 | no   |
+| `a===b?!0:c` to `a===b\|\|c`                     |       0 ± 0 |  -3.3 ± 1.9 |       0 ± 0 | no   |
+| `catch{}` when nothing reads the error           | -14.1 ± 5.9 |  +5.6 ± 1.6 |  +1.4 ± 4.6 | no   |
+| `!function(){}()` for `(function(){}())`         |  -8.5 ± 5.4 | +20.5 ± 3.8 |  -6.3 ± 3.3 | no   |
+| `undefined` to `void 0`                          | +26.8 ± 5.8 | +13.3 ± 2.2 |  -3.1 ± 4.3 | no   |
+| templates with nothing to substitute, as strings | +13.8 ± 0.6 |  +3.4 ± 0.7 | +13.4 ± 3.6 | no   |
+
+The `typeof` step runs after the other passes, where it was measured. The
+other 10 weren't rebuilt. 4 lost 15 B or more on a set where they'd need to
+gain: function declarations first, constants on the left, `return void b`, and
+`var` into a `for` head (rejected twice). 3 changed 2 B or less on raw output
+(`if(a)if(b)`, `a?x:b?x:y`, parentheses after a dropped `!`). Merging
+`if(a)return` saved 11 B on `tuned` alone, the shape `a?a:b` just lost with.
+Copying number arguments and refolding the source's conditionals were larger
+passes than a rerun justified.
+
+`score.ts`, shave minus oxc then terser: `tuned` shipped -58 ± 6 B, `study`
++30 ± 4 B, `heldout` +72 ± 6 B. The fold fuzzer gains strict comparisons of a
+number with a string; a build that loosened every comparison with a string made
+57 of 3,000 programs differ, and the final build had 0 differences in 20,000.

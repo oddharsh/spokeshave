@@ -342,6 +342,7 @@ const printing = (): string =>
     () =>
       `f(new Date(0).getTime());f(typeof new Object);f(new Array().length);`,
     () => `f(new (function(){this.v=3})().v);`,
+    () => `{var t=1;f(t==="1","1"!==t,typeof t==="number",typeof t!=="1")}`,
     () =>
       `{var o={catch:f(1),x:2,$:3,a1:4,"1a":5,"a-b":6,"\\x61":7,"é":8};f(o["catch"]);f(o['x']);o["x"]=f(2);f(o.x);f(o?.["$"]);f(o["a1"]);f(o["1a"]);f(o["a-b"]);f(o["\\x61"]);f(o["é"])}`,
   ])()}}`;
