@@ -266,8 +266,15 @@ const constants = (): string => {
     ])(),
     pick([() => "", () => `for(var i${n}=0;i${n}<2;i${n}++){${log()}}`])(),
   ];
-  // Mostly in order; sometimes a read comes first.
-  const body = random() < 0.6 ? parts : parts.sort(() => random() - 0.5);
+  // Mostly in order; sometimes a read comes first. A shuffle, since a sort
+  // with a random comparator calls it a varying number of times, and the seed
+  // then stops replaying the same programs.
+  const body = [...parts];
+  if (random() >= 0.6)
+    for (let i = body.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [body[i], body[j]] = [body[j]!, body[i]!];
+    }
   const functions = `function ${g}(){return ${a}+${b}}function ${h}(){return ${pick([`${g}()`, a, `1/${b}`])}}`;
   return `f(function(){var l=[];${body.join("")}${functions}${log()}return l.join()}());`;
 };
