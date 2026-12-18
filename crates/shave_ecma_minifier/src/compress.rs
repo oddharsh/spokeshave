@@ -37,6 +37,7 @@ pub fn compress(ast: &mut Ast, text: &mut String) {
     let mut c = Compressor { ast, text, wrap_exits: false };
     c.literals();
     c.lets();
+    c.drop_new();
     c.nullish();
     c.join_strings();
     c.fold();

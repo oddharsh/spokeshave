@@ -1,8 +1,12 @@
 //! Shorter spellings that mean the same thing: `let` for a `const` nothing
-//! writes. `let` is 2 bytes shorter, and lets
-//! a `const` merge with neighbouring `let`s.
+//! writes, and `Error(x)` for `new Error(x)`.
 
 use super::*;
+
+/// Built-ins that do the same whether called or constructed. Called with
+/// `new` or without, each `Error` makes a new error, and `Array(n)` an array.
+const SAME_WITHOUT_NEW: [&str; 9] =
+    ["Error", "TypeError", "RangeError", "SyntaxError", "ReferenceError", "EvalError", "URIError", "AggregateError", "Array"];
 
 impl Compressor<'_> {
     /// `const` to `let`, when no code writes the names. A write to a `const`
@@ -32,5 +36,19 @@ impl Compressor<'_> {
         }
     }
 
+    /// `new Error(x)` to `Error(x)`, where nothing declares the name.
+    pub(super) fn drop_new(&mut self) {
+        let scopes = shave_ecma_scope::analyze(self.ast, self.text);
+        let globals: FxHashSet<u32> =
+            scopes.unresolved.iter().filter(|u| SAME_WITHOUT_NEW.contains(&u.span.text(self.text))).map(|u| u.span.start).collect();
+        for index in 0..self.ast.exprs.len() {
+            if let Expr::New { callee, args } = self.ast.exprs[index]
+                && let Expr::Ident(name) = self.ast.expr(callee)
+                && globals.contains(&name.start)
+            {
+                self.ast.exprs[index] = Expr::Call { callee, args, optional: false };
+            }
+        }
+    }
 
 }
