@@ -29,19 +29,19 @@ use shave_ecma_scope::{NO_SCOPE, Scopes};
 use super::*;
 
 /// The facts one round decides from.
-struct Facts {
-    scopes: Scopes,
+pub(super) struct Facts {
+    pub(super) scopes: Scopes,
     /// Each symbol's single read, when it has exactly one read and no writes.
     single_read: Vec<Option<shave_ecma_scope::Occurrence>>,
     /// Each identifier node in the tree, by its span's start.
-    ident_at: FxHashMap<u32, ExprId>,
+    pub(super) ident_at: FxHashMap<u32, ExprId>,
     /// The symbol a declaration span declares.
-    declares: FxHashMap<u32, u32>,
+    pub(super) declares: FxHashMap<u32, u32>,
     callees: FxHashSet<ExprId>,
-    shorthand_values: FxHashSet<ExprId>,
+    pub(super) shorthand_values: FxHashSet<ExprId>,
     /// Reads, by span start, of a name no running code can change: one
     /// declaration, no writes, and not visible to other files.
-    steady: FxHashSet<u32>,
+    pub(super) steady: FxHashSet<u32>,
 }
 
 /// What evaluating an expression does before it reaches the target.
@@ -191,7 +191,7 @@ impl Compressor<'_> {
     /// Each identifier under `ids`, with the index of its statement and, in a
     /// `var`, of its declarator. Function declarations are left out: they
     /// hoist, so their reads can run before any statement here.
-    fn positions(&self, ids: &[StmtId]) -> FxHashMap<ExprId, (usize, usize)> {
+    pub(super) fn positions(&self, ids: &[StmtId]) -> FxHashMap<ExprId, (usize, usize)> {
         let mut out = FxHashMap::default();
         let mut stack = Vec::new();
         for (i, &id) in ids.iter().enumerate() {
@@ -236,7 +236,7 @@ impl Compressor<'_> {
         out
     }
 
-    fn collect_idents(&self, stack: &mut Vec<Node>, at: (usize, usize), out: &mut FxHashMap<ExprId, (usize, usize)>) {
+    pub(super) fn collect_idents(&self, stack: &mut Vec<Node>, at: (usize, usize), out: &mut FxHashMap<ExprId, (usize, usize)>) {
         while let Some(node) = stack.pop() {
             match node {
                 Node::Expr(e) => match self.ast.expr(e) {
@@ -256,7 +256,7 @@ impl Compressor<'_> {
         !Self::is_descendant(&facts.scopes, from, facts.scopes.fn_scope[f.index()]) && !self.free_names_shadowed(facts, f, from, home)
     }
 
-    fn facts(&self) -> Facts {
+    pub(super) fn facts(&self) -> Facts {
         let scopes = shave_ecma_scope::analyze(self.ast, self.text);
         let count = scopes.symbol_scope.len();
         let mut reads = vec![0u32; count];
@@ -639,7 +639,7 @@ impl Compressor<'_> {
     }
 
     /// Drop the declarators whose target starts at one of `removed`.
-    fn drop_declarators(&mut self, removed: &FxHashSet<u32>) {
+    pub(super) fn drop_declarators(&mut self, removed: &FxHashSet<u32>) {
         for index in 0..self.ast.stmts.len() {
             let id = StmtId(index as u32);
             let Stmt::Var(kind, decls) = self.ast.stmt(id) else { continue };

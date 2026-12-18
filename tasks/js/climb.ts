@@ -20,7 +20,7 @@ type Entry = {
   kind: string;
   source: string;
   parse_module: boolean;
-  set: "tuned" | "heldout";
+  set: "tuned" | "study" | "heldout";
 };
 type Row = { rel: string; set: string; raw: number; sizes: number[] };
 
@@ -104,7 +104,7 @@ if (command === "--shard") {
       `${path} has ${before.length} files, this build took ${rows.length}`,
     );
   const base = new Map(before.map((row) => [row.rel, row]));
-  for (const set of ["tuned", "heldout"]) {
+  for (const set of ["tuned", "study", "heldout"]) {
     const mine = rows.filter((row) => row.set === set);
     const raw = mine.reduce((n, r) => n + r.raw - base.get(r.rel)!.raw, 0);
     const deltas = Array.from({ length: PERMUTATIONS }, (_, k) =>

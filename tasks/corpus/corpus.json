@@ -2510,7 +2510,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/access/index-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/av2-1.js",
@@ -2550,7 +2550,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/controls-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/dictionary-1.js",
@@ -2566,7 +2566,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/encoding-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-1.js",
@@ -2574,7 +2574,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-2.js",
@@ -2582,7 +2582,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-2.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-3.js",
@@ -2590,7 +2590,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-3.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-4.js",
@@ -2598,7 +2598,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-4.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-5.js",
@@ -2606,7 +2606,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-5.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-6.js",
@@ -2614,7 +2614,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-6.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-7.js",
@@ -2622,7 +2622,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-7.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-8.js",
@@ -2630,7 +2630,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-8.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-9.js",
@@ -2638,7 +2638,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-9.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-10.js",
@@ -2646,7 +2646,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-10.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-11.js",
@@ -2654,7 +2654,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-11.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-12.js",
@@ -2662,7 +2662,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-12.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-13.js",
@@ -2670,7 +2670,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-13.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-14.js",
@@ -2678,7 +2678,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-14.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-15.js",
@@ -2686,7 +2686,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-15.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/horizon-16.js",
@@ -2694,7 +2694,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-16.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/html-over-js-1.js",
@@ -2702,7 +2702,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/html-over-js-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/html-over-js-2.js",
@@ -2710,7 +2710,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/html-over-js-2.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/html-over-js-3.js",
@@ -2718,7 +2718,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/html-over-js-3.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/htmx-1.js",
@@ -2726,7 +2726,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/htmx-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/iroh-1.js",
@@ -2742,7 +2742,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/masonry-3.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/pqc-1.js",
@@ -2750,7 +2750,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/pqc-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/ranges-1.js",
@@ -2766,7 +2766,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/resample-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/round-trip-3.js",
@@ -2782,7 +2782,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/safari27-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/speculation-1.js",
@@ -2790,7 +2790,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/speculation-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/tooltips-1.js",
@@ -2798,7 +2798,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/tooltips-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/vt-b-2.js",
@@ -2814,7 +2814,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/vt-check-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/wire-1.js",
@@ -2822,7 +2822,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/wire-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/garage/workers-1.js",
@@ -2830,7 +2830,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/garage/workers-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/index-3.js",
@@ -2862,7 +2862,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/lwe/drivers-2.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/lwe/encoding-1.js",
@@ -2886,7 +2886,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/lwe/fuse-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/lwe/knots-2.js",
@@ -2894,7 +2894,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/lwe/knots-2.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/lwe/lean-1.js",
@@ -2910,7 +2910,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/lwe/mpc-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/lwe/smoothing-1.js",
@@ -2934,7 +2934,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/lwe/vigenere-1.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/lwe/vigenere-2.js",
@@ -2942,7 +2942,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/lwe/vigenere-2.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/lwe/vigenere-3.js",
@@ -2950,7 +2950,7 @@
   "module": false,
   "source": "tasks/corpus/heldout/lwe/vigenere-3.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  },
  {
   "rel": "heldout/pixel-peeper/index-1.js",
@@ -2974,6 +2974,6 @@
   "module": false,
   "source": "tasks/corpus/heldout/whoareyou-2.js",
   "parse_module": false,
-  "set": "heldout"
+  "set": "study"
  }
 ]

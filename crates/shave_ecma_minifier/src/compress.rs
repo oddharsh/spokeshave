@@ -11,6 +11,7 @@
 use rustc_hash::{FxHashMap, FxHashSet};
 use shave_ecma_ast::*;
 
+mod constants;
 mod exits;
 mod iife;
 mod inline;
@@ -20,6 +21,10 @@ mod unused;
 pub struct Compressor<'a> {
     ast: &'a mut Ast,
     text: &'a mut String,
+    /// Whether `fold` may wrap the statements after an early exit in an `if`.
+    /// Off at first: the passes between folds look for declarations at the top
+    /// of a function, and the wrapping hides them.
+    wrap_exits: bool,
 }
 
 /// Rounds of unused-binding removal before giving up on a fixed point; each
@@ -28,20 +33,15 @@ pub struct Compressor<'a> {
 const MAX_ROUNDS: usize = 64;
 
 pub fn compress(ast: &mut Ast, text: &mut String) {
-    let mut c = Compressor { ast, text };
+    let mut c = Compressor { ast, text, wrap_exits: false };
     c.literals();
     c.nullish();
     c.join_strings();
     c.fold();
-    for _ in 0..MAX_ROUNDS {
-        let dropped = c.drop_unused();
-        let inlined = c.inline_single_use();
-        let flattened = c.flatten_iifes();
-        if !(c.join_strings() || flattened || inlined || dropped) {
-            break;
-        }
-        c.fold();
-    }
+    c.rounds();
+    c.wrap_exits = true;
+    c.fold();
+    c.rounds();
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -52,6 +52,20 @@ enum Body {
 }
 
 impl Compressor<'_> {
+    fn rounds(&mut self) {
+        for _ in 0..MAX_ROUNDS {
+            let dropped = self.drop_unused();
+            let inlined = self.inline_single_use();
+            let flattened = self.flatten_iifes();
+            let copied = self.copy_constants();
+            self.arithmetic();
+            if !(self.join_strings() || flattened || copied || inlined || dropped) {
+                break;
+            }
+            self.fold();
+        }
+    }
+
     /// Fold the program and every function body.
     fn fold(&mut self) {
         let body = self.ast.body;
@@ -59,7 +73,7 @@ impl Compressor<'_> {
         for index in 0..self.ast.fns.len() {
             if let FnBody::Block(body) = self.ast.fns[index].body {
                 let mut folded = self.list(body, Body::Function);
-                if let Some(shorter) = self.without_tail_jumps(folded, Stmt::Return(None)) {
+                if self.wrap_exits && let Some(shorter) = self.without_tail_jumps(folded, Stmt::Return(None)) {
                     folded = self.list(shorter, Body::Function);
                 }
                 self.ast.fns[index].body = match *self.ast.stmts_of(folded) {
@@ -127,6 +141,14 @@ impl Compressor<'_> {
 
     /// `test ? yes : no`, the other way round when the negated test is shorter.
     fn cond(&mut self, test: ExprId, yes: ExprId, no: ExprId) -> ExprId {
+        // `a ? x = b : x = c` to `x = a ? b : c`
+        if let (Expr::Assign(AssignOp::Assign, x, b), Expr::Assign(AssignOp::Assign, other, c)) = (self.ast.expr(yes), self.ast.expr(no))
+            && matches!(self.ast.expr(x), Expr::Ident(_))
+            && self.same_leaf(x, other)
+        {
+            let value = self.cond(test, b, c);
+            return self.add(Expr::Assign(AssignOp::Assign, x, value));
+        }
         let (test, yes, no) = match self.ast.expr(test) {
             _ if let (negated, cost) = self.negated(test) && cost < 0 => (negated, no, yes),
             _ => (test, yes, no),
@@ -171,7 +193,8 @@ impl Compressor<'_> {
     /// Fold a loop's body.
     fn loop_body(&mut self, body: StmtId) -> StmtId {
         self.stmt(body);
-        if let Stmt::Block(list) = self.ast.stmt(body)
+        if self.wrap_exits
+            && let Stmt::Block(list) = self.ast.stmt(body)
             && let Some(shorter) = self.without_tail_jumps(list, Stmt::Continue)
         {
             let shorter = self.list(shorter, Body::Block);
