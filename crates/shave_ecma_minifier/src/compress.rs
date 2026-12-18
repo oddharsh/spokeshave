@@ -15,6 +15,7 @@ mod constants;
 mod exits;
 mod iife;
 mod inline;
+mod spelling;
 mod strings;
 mod unused;
 
@@ -35,6 +36,7 @@ const MAX_ROUNDS: usize = 64;
 pub fn compress(ast: &mut Ast, text: &mut String) {
     let mut c = Compressor { ast, text, wrap_exits: false };
     c.literals();
+    c.lets();
     c.nullish();
     c.join_strings();
     c.fold();

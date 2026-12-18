@@ -334,7 +334,7 @@ impl Compressor<'_> {
     }
 
     /// The span starts of the identifiers an assignment target writes.
-    fn pattern_idents(&self, id: ExprId, out: &mut FxHashSet<u32>) {
+    pub(super) fn pattern_idents(&self, id: ExprId, out: &mut FxHashSet<u32>) {
         match self.ast.expr(id) {
             Expr::Ident(s) => {
                 out.insert(s.start);
