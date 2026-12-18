@@ -15,6 +15,7 @@ mod constants;
 mod exits;
 mod iife;
 mod inline;
+mod numbers;
 mod spelling;
 mod strings;
 mod unused;
@@ -46,6 +47,7 @@ pub fn compress(ast: &mut Ast, text: &mut String) {
     c.wrap_exits = true;
     c.fold();
     c.rounds();
+    c.numbers();
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

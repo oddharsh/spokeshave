@@ -299,6 +299,50 @@ const spellings = (): string => {
   ])()}}`;
 };
 
+// Numbers written long, which the compressor respells, and strings with
+// escaped quotes and `new` with no arguments as a value, an object and a callee.
+const num = () =>
+  pick([
+    "0.50",
+    "5.",
+    "1000",
+    "1500000",
+    "0.0001",
+    "0.00015",
+    "1e+21",
+    "10e2",
+    "1.5e-3",
+    "0xff",
+    "0xFFFF",
+    "0b101",
+    "0o17",
+    "1_000_000",
+    "1e3",
+    "2.360",
+    ".5",
+    "0.0",
+    "1e-7",
+    "4.0e2",
+    "123456789012345678901234567890",
+    "0x20000000000001",
+    "9007199254740993",
+  ]);
+const printing = (): string =>
+  `{${pick([
+    () => `f(${num()});`,
+    () => `f(-${num()});`,
+    () => `f((${num()}).toFixed(2));`,
+    () => `f(${num()}["toString"](36));`,
+    () => `f(1-${num()});`,
+    () =>
+      `f(${pick([`"<p class=\\"a\\">"`, `'it\\'s'`, `'\\"\\"'`, `"\\\\\\""`, `"a\\"b'c'"`, `"\\n\\""`, `'mix\\'"'`])});`,
+    () =>
+      `{var Q=function(){this.v=f(1)};f(new Q().v);f((new Q).v);f(new Q instanceof Q);f([new Q][0].v)}`,
+    () =>
+      `f(new Date(0).getTime());f(typeof new Object);f(new Array().length);`,
+    () => `f(new (function(){this.v=3})().v);`,
+  ])()}}`;
+
 function stmt(depth: number): string {
   const options = [
     () => `${f()};`,
@@ -344,6 +388,7 @@ function stmt(depth: number): string {
       constants,
       constants,
       spellings,
+      printing,
       () => `(function(){${inFunction(readLater)}})();`,
       // Directly in a function body, where its list is the body's own.
       () => `f(function(){${inFunction(readLater).slice(1, -1)}return 1}());`,
