@@ -39,6 +39,7 @@ pub fn compress(ast: &mut Ast, text: &mut String) {
     c.lets();
     c.drop_new();
     c.nullish();
+    c.typeof_undefined();
     c.join_strings();
     c.fold();
     c.rounds();
@@ -108,6 +109,29 @@ impl Compressor<'_> {
                 let digit = self.add(Expr::Num(if value { zero } else { one }));
                 self.ast.exprs[index] = Expr::Unary(UnaryOp::Not, digit);
             }
+        }
+    }
+
+    /// `typeof x !== "undefined"` to `"u" > typeof x`. Every other `typeof`
+    /// answer sorts before "u", and "undefined" after it.
+    fn typeof_undefined(&mut self) {
+        let u = self.synth("\"u\"");
+        for index in 0..self.ast.exprs.len() {
+            let Expr::Binary(op, a, b) = self.ast.exprs[index] else { continue };
+            let (t, s) = match (self.ast.expr(a), self.ast.expr(b)) {
+                (Expr::Unary(UnaryOp::Typeof, _), Expr::Str(s)) => (a, s),
+                (Expr::Str(s), Expr::Unary(UnaryOp::Typeof, _)) => (b, s),
+                _ => continue,
+            };
+            if !matches!(s.text(self.text), "\"undefined\"" | "'undefined'") {
+                continue;
+            }
+            let u = self.add(Expr::Str(u));
+            self.ast.exprs[index] = match op {
+                BinaryOp::StrictNotEq | BinaryOp::NotEq => Expr::Binary(BinaryOp::Gt, u, t),
+                BinaryOp::StrictEq | BinaryOp::Eq => Expr::Binary(BinaryOp::Lt, u, t),
+                _ => continue,
+            };
         }
     }
 
