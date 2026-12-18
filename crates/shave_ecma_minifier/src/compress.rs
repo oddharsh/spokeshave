@@ -41,6 +41,7 @@ pub fn compress(ast: &mut Ast, text: &mut String) {
     c.drop_new();
     c.nullish();
     c.typeof_undefined();
+    c.dot_names();
     c.join_strings();
     c.fold();
     c.rounds();
