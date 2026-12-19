@@ -76,3 +76,76 @@ fn inline_callback_errors_fail_the_page() {
         "<p>no blocks"
     );
 }
+
+#[test]
+fn sota_extras_handles_json_and_style_attr_and_keeps_input_text() {
+    let seen = RefCell::new(Vec::new());
+    let hook = |kind: InlineKind, body: &str| {
+        seen.borrow_mut().push((kind, body.to_owned()));
+        Ok(body.replace(' ', ""))
+    };
+    let options = Options {
+        omit_head_body_start_tags: true,
+        sota_extras: true,
+        inline: Some(&hook),
+    };
+    let out = minify(
+        "<!doctype html><html><head><title>t</title></head><body><p style=\"color: red; \">hi</p><input type=\"text\" name=\"q\"><script type=\"application/ld+json\"> { \"a\": 1 } </script></body></html>",
+        &options,
+    )
+    .unwrap();
+    assert_eq!(
+        out,
+        "<!doctype html><html><title>t</title><p style=color:red;>hi</p><input name=q type=text><script type=application/ld+json>{\"a\":1}</script>"
+    );
+    assert_eq!(
+        *seen.borrow(),
+        vec![
+            (InlineKind::StyleAttr, "color: red;".to_owned()),
+            (InlineKind::Json, "{ \"a\": 1 }".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn refuses_hook_output_that_ends_its_element() {
+    let json = |kind: InlineKind, body: &str| match kind {
+        InlineKind::Json => shave_json_minifier::minify(body, &Default::default()),
+        _ => Ok(body.to_owned()),
+    };
+    let options = Options {
+        sota_extras: true,
+        inline: Some(&json),
+        ..Default::default()
+    };
+    let page = r#"<script type=application/json>{ "a": "<\/script><img src=x onerror=alert(1)>" }</script>"#;
+    assert_eq!(
+        minify(page, &options).unwrap_err()[0].message,
+        "the inline hook's output for a <script> body contains \"</script\", which would end the element early; fix the hook or leave this block out"
+    );
+    // the same hook on a body with nothing to unescape
+    assert_eq!(
+        minify(r#"<script type=application/json>{ "a": "<\/b>" }</script>"#, &options).unwrap(),
+        r#"<script type=application/json>{"a":"</b>"}</script>"#
+    );
+}
+
+#[test]
+fn refuses_hook_output_that_opens_a_comment_or_closes_style() {
+    let echo = |_: InlineKind, body: &str| Ok(body.replace("X", "<!--").replace("Y", "</STYLE"));
+    let options = Options {
+        inline: Some(&echo),
+        ..Default::default()
+    };
+    let message = |s: &str| minify(s, &options).unwrap_err()[0].message.clone();
+    assert_eq!(
+        message("<script>X</script>"),
+        "the inline hook's output for a <script> body contains \"<!--\", which would open a comment; fix the hook or leave this block out"
+    );
+    assert_eq!(
+        message("<style>Y</style>"),
+        "the inline hook's output for a <style> body contains \"</style\", which would end the element early; fix the hook or leave this block out"
+    );
+    // a style body may hold "<!--" (CSS ignores it) and a script body "</style"
+    assert_eq!(minify("<style>X</style><script>Y</script>", &options).unwrap(), "<style><!--</style><script></STYLE</script>");
+}
