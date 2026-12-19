@@ -857,6 +857,38 @@ Removing each guard was caught: read order 5, the per-round `touched` set 1
 (seed 73), a `var` with no value 1,323, the name clash 37, and nested closures
 1,345, each of 10,000. The step and its fuzz shapes were reverted with it.
 
+### Arguments substituted into a parameter read once, 2026-12-19
+
+The narrower follow-up to the step above keeps every name inside the called
+function: when a parameter is read once and never written, its argument takes
+the read's place, and both drop from the call. `(function(a){return a+1})(7)`
+becomes `(function(){return 7+1})()`, which the arithmetic fold then makes
+`return 8`. A constant moves anywhere. A local name with one declaration and no
+writes (`steady`) moves to any read outside a nested function, since a `var`
+read by a closure before its declaration runs sees `undefined`. Anything else
+moves only when `reach` gets to the read first and every later argument has no
+effect. No moving argument may read a name the callee declares, and only an
+arrow's argument may read `this`. Against `main` (brotli, mean over 16 starts):
+
+| Step                         | Raw (B)    |      Tuned |      Study |   Held out | Kept |
+| ---------------------------- | ---------- | ---------: | ---------: | ---------: | ---- |
+| single-read argument to read | -16/-6/-28 | +1.8 ± 9.9 | +4.8 ± 5.2 | +3.2 ± 6.3 | no   |
+
+Every delta sits inside its noise, so it helps no set. The step rarely fires:
+38 calls with arguments are left in the 5 files, against 36 on `main` at the
+diagnosis. Most of their parameters are read 2 or more times. Where one is read
+once, a global read first blocks `reach` (`32-Math.max(0,Math.min(100,t))`), or
+the read sits in a closure (`.then(n=>n.toggle(e,t))`).
+
+So the calls with arguments aren't one cause the compressor can remove a piece
+at a time: the hoisting step costs brotli bytes, and the step that keeps names
+local reaches too few calls to show. The 377 B tuned gap needs another lead.
+
+The fold fuzzer found 0 differences in 30,000 programs with the step correct
+(seeds 81 to 83). Removing each guard was caught, of 10,000 programs: the
+callee-declared name 172, nested closures 1,594, `this` 140, later arguments
+with effects 216, and `reach` 643. The step and its fuzz shapes were reverted.
+
 ### Bare keys and raw non-ASCII, 2026-12-19
 
 A token diff of swc against shave on `lens.js` turned up 2 rewrites every rival
