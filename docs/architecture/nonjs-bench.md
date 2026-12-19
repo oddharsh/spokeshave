@@ -240,10 +240,10 @@ smallest passing rival. A file shave fails scores as its source.
 | Kind | Files | Oracle | shave brotli | Frontier | Gap | Files behind | Unverified | Gap |
 | ---- | ----: | -----: | -----------: | -------: | --: | -----------: | ---------: | --: |
 | css  |     9 |    9/9 |       16,582 |   16,616 | -34 |            4 |     16,454 | 128 |
-| svg  |    13 |  13/13 |        8,722 |    8,697 |  25 |            6 |      8,621 | 101 |
+| svg  |    13 |  13/13 |        8,700 |    8,697 |   3 |            7 |      8,621 |  79 |
 | xml  |     5 |    5/5 |        5,405 |    5,424 | -19 |            0 |      5,400 |   5 |
 
-shave leads CSS and XML and trails svgo on SVG by 25 B. The rivals that came
+shave leads CSS and XML and trails svgo on SVG by 3 B. The rivals that came
 closest are Lightning for CSS and minify-xml for SVG and XML; everything else
 failed the oracle on most files:
 
@@ -270,6 +270,33 @@ oracle compared commands as written and passed 0 of svgo's icons, and SVG
 read as a 1 B lead. `conformance/path-oracle.test.ts` pins the cases; 4
 planted bugs in `shape()` (no reflection, float sums, `Z` leaving the pen,
 arc radii treated as offsets) each fail 1 of its 6 tests.
+
+### Shortest path spelling, 2026-12-19
+
+`shave_xml_minifier`'s `path.rs` used to keep each command as written. It now
+reads every segment into absolute coordinates with exact decimal sums and
+writes the shortest spelling: absolute or relative, H or V where a coordinate
+stays, S or T where the control point is the reflected one, with ties kept as
+written. A coordinate past 18 fraction digits keeps the path as written.
+
+| Step                                                       | SVG raw | SVG brotli | Gap to frontier | Files behind |
+| ---------------------------------------------------------- | ------: | ---------: | --------------: | -----------: |
+| before                                                     |  31,551 |      8,722 |              25 |            6 |
+| shortest spelling (kept)                                   |  31,307 |      8,700 |               3 |            7 |
+| plus a 1-character cost on changing the command (not kept) |         |      8,697 |               0 |            5 |
+
+The kept step saves 22 B brotli, nearly all on `icons.svg` (-22) and
+pixel-peeper.svg (-6); 5 icons grow 1 to 3 B, the size brotli 11 moves on any
+small edit. The variant's 3 B is inside that same range, and SVG has no
+held-out set to settle it, so it stays out.
+
+`bun tasks/path-fuzz.ts 10000 <seed>` writes random paths as SVG files, runs
+the driver, and checks each with the path oracle: 0 of 30,000 differ on seeds
+1 to 3. Of 4 planted bugs, 3 fail the fuzz (relative from the subpath start:
+1,553 of 3,000; H on an equal x: 779; Z leaving the pen: 51). The 4th, a wrong
+reflection, is used the same way reading and writing S, so it cancels and only
+loses bytes: the fuzz saves 40,617 B against 49,959 B, and `cargo test`'s
+`shortest_spelling` fails.
 
 Control: a planted bug in `shave_xml_minifier` that skips every `version`
 attribute took the oracle column to 12/13 for SVG and 2/5 for XML, and the XML
