@@ -804,3 +804,32 @@ found 0 differences in 20,000 with it correct.
 Its new loop shapes also found a mangler bug: a `var` inside a block that
 holds a `let` could get the `let`'s name, and the output failed to parse. PR 20
 fixed it; the site's output didn't change.
+
+### Bare keys and raw non-ASCII, 2026-12-19
+
+A token diff of swc against shave on `lens.js` turned up 2 rewrites every rival
+makes and shave didn't: writing a quoted key that's an identifier name bare
+(`{"a":1}` to `{a:1}`), and writing a non-ASCII escape in a string as the
+character (`"\u00b7"` to `"·"`, 2 bytes of UTF-8 against 6). Both are
+spellings, so they live in `compress/spelling.rs`. A key stays quoted unless
+it's an ASCII identifier name with no escapes. An escape stays when it's ASCII,
+a line or paragraph separator, the byte order mark or a surrogate half, and an
+escaped backslash is copied whole so `\\u00b7` keeps its meaning. Against
+`main` (brotli, mean over 16 starts):
+
+| Step                        | Raw (B)        |       Tuned |      Study |    Held out | Kept |
+| --------------------------- | -------------- | ----------: | ---------: | ----------: | ---- |
+| raw non-ASCII alone         | -45/-5/-10     | -17.5 ± 9.9 | +4.1 ± 5.6 |  +3.4 ± 7.0 | no   |
+| bare keys and raw non-ASCII | -123/-59/-1082 | -32.3 ± 8.4 | +6.2 ± 5.5 | -34.2 ± 6.5 | yes  |
+
+Together they help tuned and held out, and study's +6.2 sits inside its noise.
+Study holds 1 escape, so its cost is the keys'. Held out's 1,082 raw bytes are
+nearly all keys.
+
+The fold fuzzer found 0 differences in 30,000 programs (seeds 91 to 93) with
+new shapes for both. Removing each guard was caught, of 10,000 programs: a
+digit first in a key 397, any character in a key 397, the escaped-backslash
+copy 78, and the hex-digit check, whose removal panics on `\u{e9}`.
+Two guards no fuzz run can catch, because the engine accepts both spellings:
+the line and paragraph separators, which strings may hold raw since ES2019,
+and ASCII escapes, kept only because `\x22` raw would end the string.
