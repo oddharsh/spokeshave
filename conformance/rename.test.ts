@@ -5,6 +5,7 @@ import {
   alphaEquivalent,
   applyRenames,
   renameForBrotli,
+  shuffleNames,
 } from "../src/rename.ts";
 
 const script = { module: false, toplevel: false };
@@ -83,4 +84,24 @@ test("pinAfter keeps a binding's name wherever it follows the given string", () 
   const pinned = renameForBrotli(source, { ...script, pinAfter: ["--"] });
   expect(pinned.code).toContain("--n");
   expect(alphaEquivalent(source, pinned.code, script)).toBe(true);
+});
+
+test("shuffleNames permutes names within a length, and never takes a global's name", () => {
+  const source =
+    "function f(a,b){var c=a+b;return function(d){return c*d+a}}f(1,2);";
+  expect(shuffleNames(source, 0, script)).toBe(source);
+  expect(shuffleNames(source, 1, script)).toBe(
+    "function f(b,d){var a=b+d;return function(c){return a*c+b}}f(1,2);",
+  );
+  // Seed 2 swaps `a` and `b` when both are locals. Here `b` is also a
+  // global read in `f`, so taking it would capture that read.
+  expect(
+    shuffleNames(
+      "function g(b){return b+1}function f(a){return a+2}g(f);",
+      2,
+      script,
+    ),
+  ).toBe("function g(a){return a+1}function f(b){return b+2}g(f);");
+  const global = "function g(b){return b}function f(a){return a+b}g(f);";
+  expect(shuffleNames(global, 2, script)).toBe(global);
 });

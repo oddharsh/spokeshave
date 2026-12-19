@@ -213,6 +213,44 @@ export function applyRenames(
   return out;
 }
 
+// The same program with its renameable names shuffled among themselves, each
+// name only with names of its length so the text keeps its size. It is the
+// bench's placebo: renameForBrotli is a greedy search, so where it ends depends
+// on the names it starts from, and seed 0 returns the code as it was.
+export function shuffleNames(
+  code: string,
+  seed: number,
+  options: RenameOptions,
+): string {
+  if (seed === 0) return code;
+  const { all, live } = analyse(code, options);
+  // Globals are bindings too, never renameable, so this pins their names.
+  const fixed = new Set(all.filter((b) => !b.renameable).map((b) => b.name));
+  const names = [...new Set(live.map((b) => b.name))]
+    .filter((name) => !fixed.has(name))
+    .sort();
+  let state = seed;
+  const random = () => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state / 2147483648;
+  };
+  const to = new Map<string, string>();
+  for (const length of new Set(names.map((name) => name.length))) {
+    const group = names.filter((name) => name.length === length);
+    const shuffled = [...group];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
+    }
+    group.forEach((name, i) => to.set(name, shuffled[i]!));
+  }
+  for (const b of live) b.name = to.get(b.name) ?? b.name;
+  const out = render(code, all);
+  if (!alphaEquivalent(code, out, options))
+    throw new Error(`shuffling names with seed ${seed} changed the program`);
+  return out;
+}
+
 function swapNames(
   code: string,
   all: Binding[],
