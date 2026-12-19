@@ -22,7 +22,10 @@ pub struct Options {}
 const DEPTH_MAX: u32 = 256;
 
 /// Objects with at most this many keys check duplicates linearly on the reused
-/// key stack, avoiding per-object hash set allocation.
+/// key stack, avoiding per-object hash set allocation. Measured 2026-12-19 on
+/// the 226-file corpus, 30 interleaved rounds of best-of-20, median: 8 and 16
+/// tie (1.564 and 1.570 ms, a 16-against-16 placebo 1.567), 32 is 6% slower
+/// (1.664 ms).
 const LINEAR_KEY_LIMIT: usize = 16;
 
 pub fn minify(source: &str, _options: &Options) -> Result<String, Vec<Diagnostic>> {
@@ -34,6 +37,7 @@ pub fn minify(source: &str, _options: &Options) -> Result<String, Vec<Diagnostic
         copied: 0,
         dirty: false,
         key_stack: Vec::with_capacity(32),
+        number: String::new(),
     };
     parser.skip_whitespace();
     parser.value(0).map_err(|d| vec![d])?;
@@ -87,6 +91,8 @@ struct Parser<'a> {
     copied: usize,
     dirty: bool,
     key_stack: Vec<Cow<'a, str>>,
+    /// Scratch for a respelled number, reused across numbers.
+    number: String,
 }
 
 impl<'a> Parser<'a> {
@@ -337,9 +343,11 @@ impl<'a> Parser<'a> {
                             return Err(self.error("lone high surrogate", start));
                         }
                         let scalar = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00);
+                        // SAFETY: a high and a low surrogate combine to 0x10000..=0x10FFFF.
                         char::from_u32(scalar).expect("a surrogate pair decodes to a scalar value")
                     }
                     0xDC00..=0xDFFF => return Err(self.error("lone low surrogate", start)),
+                    // SAFETY: the surrogate range is matched above.
                     _ => char::from_u32(unit).expect("a non-surrogate BMP unit is a scalar value"),
                 };
                 if let Some(d) = decoded {
@@ -430,16 +438,13 @@ impl<'a> Parser<'a> {
         if fraction.is_none() && exponent.is_none() {
             return Ok(());
         }
-        // Only flush and rewrite if the respelled number actually differs from source.
-        let needs_rewrite = fraction.is_some_and(|f| f.ends_with('0'))
-            || exponent.is_some()
-                && (bytes[int_end..i].contains(&b'E')
-                    || bytes[int_end..i].contains(&b'+')
-                    || exponent.is_some_and(|(_, d)| d.starts_with('0'))
-                    || (&self.source[int_start..int_end] == "0" && fraction.is_none_or(|f| f.bytes().all(|b| b == b'0'))));
-        if needs_rewrite {
+        // write_number holds the only copy of the respelling rules, so the
+        // source is kept exactly when its output matches the source.
+        self.number.clear();
+        write_number(&mut self.number, negative, &self.source[int_start..int_end], fraction, exponent);
+        if self.number != self.source[start..i] {
             self.flush_to(start);
-            write_number(&mut self.out, negative, &self.source[int_start..int_end], fraction, exponent);
+            self.out.push_str(&self.number);
             self.copied = i;
         }
         Ok(())
@@ -496,6 +501,8 @@ fn write_char(out: &mut String, c: char, original: &str) {
 mod tests {
     use super::*;
 
+    const DUPLICATE: &str = "duplicate key (JSON.parse keeps the last, other readers the first)";
+
     #[test]
     fn swar_control_byte_matches_naive_for_all_256_bytes() {
         for b in 0u8..=255 {
@@ -509,20 +516,41 @@ mod tests {
     }
 
     #[test]
-    fn large_object_duplicate_keys_detected() {
-        let mut s = String::from("{");
-        for i in 0..25 {
-            if i > 0 {
-                s.push(',');
-            }
-            s.push_str(&format!("\"k{i}\":{i}"));
+    fn duplicate_keys_detected_on_both_sides_of_the_linear_limit() {
+        for count in [LINEAR_KEY_LIMIT, LINEAR_KEY_LIMIT + 1, 25] {
+            let keys: Vec<String> = (0..count).map(|i| format!("\"k{i}\":{i}")).collect();
+            let unique = format!("{{{}}}", keys.join(","));
+            assert_eq!(minify(&unique, &Options::default()), Ok(unique.clone()), "{count} keys");
+            let repeated = format!("{{{},\"k0\":99}}", keys.join(","));
+            let start = repeated.rfind("\"k0\"").expect("repeated key") as u32;
+            assert_eq!(minify(&repeated, &Options::default()), Err(vec![Diagnostic::new(DUPLICATE, start, start + 4)]), "{count} keys");
         }
-        s.push_str(",\"k0\":99}");
-        assert!(minify(&s, &Options::default()).is_err());
     }
 
     #[test]
     fn escaped_duplicate_key_detected() {
-        assert!(minify(r#"{"a":1,"\u0061":2}"#, &Options::default()).is_err());
+        assert_eq!(minify(r#"{"a":1,"\u0061":2}"#, &Options::default()), Err(vec![Diagnostic::new(DUPLICATE, 7, 15)]));
+    }
+
+    // Expected outputs are main's at 3d3ff16, before the zero-copy path.
+    #[test]
+    fn numbers_respell_only_when_write_number_changes_them() {
+        let cases = [
+            ("1E+05", "1e5"),
+            ("1e-0", "1"),
+            ("0e5", "0"),
+            ("-0.0e-00", "-0"),
+            ("1e00001", "1e1"),
+            ("0.00001000", "0.00001"),
+            ("2e+120", "2e120"),
+            ("1.0E-010", "1e-10"),
+            // Already minimal, so the source comes back as is.
+            ("1e5", "1e5"),
+            ("-0.25e-3", "-0.25e-3"),
+            ("0.5", "0.5"),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(minify(&format!("[{input}]"), &Options::default()), Ok(format!("[{expected}]")), "{input}");
+        }
     }
 }
