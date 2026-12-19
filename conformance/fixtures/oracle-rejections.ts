@@ -13,15 +13,6 @@ const rangeError = script(
 );
 const handled = script("Promise.reject(new TypeError()).catch(() => {});");
 
-// With "host", the host process rejects a promise of its own while a run is
-// live, which has to keep Bun's default: printed, and exit code 1.
-if (process.argv[2] === "host") {
-  const live = compare(typeError, typeError);
-  void Promise.reject(new Error("the host's own rejection"));
-  console.log(JSON.stringify([await live]));
-  process.exit();
-}
-
 const verdicts: Verdict[] = [
   await compare(typeError, typeError),
   await compare(typeError, rangeError),

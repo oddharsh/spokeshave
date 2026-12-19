@@ -178,14 +178,19 @@ test("the oracle records a rejection nobody handles and keeps it in the sandbox"
   ]);
   const host = Bun.spawnSync([
     process.execPath,
-    join(import.meta.dir, "fixtures/oracle-rejections.ts"),
-    "host",
+    join(import.meta.dir, "fixtures/oracle-host-rejection.ts"),
   ]);
-  expect(host.stderr.toString()).toContain("the host's own rejection");
+  expect(host.stderr.toString()).toContain("error: the host's own rejection");
+  expect(host.stdout.toString()).toBe("");
   expect(host.exitCode).toBe(1);
-  expect(JSON.parse(host.stdout.toString())).toEqual([
-    { kind: "same", effects: 8 },
+  const handled = Bun.spawnSync([
+    process.execPath,
+    join(import.meta.dir, "fixtures/oracle-host-rejection.ts"),
+    "listener",
   ]);
+  expect(handled.stderr.toString()).toBe("");
+  expect(handled.stdout.toString()).toBe("the host's timer\n");
+  expect(handled.exitCode).toBe(0);
 });
 
 // Pinned from the first corpus run: Bun's bundler treats a classic script as a
