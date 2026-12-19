@@ -78,8 +78,19 @@ if (command === "--shard") {
     return JSON.parse(text) as Row[];
   });
   const rows = (await Promise.all(shards)).flat();
-  if (command === "save") await Bun.write(path, JSON.stringify(rows));
-  const before: Row[] = JSON.parse(readFileSync(path, "utf8"));
+  // Brotli comes from the runtime, and Bun 1.5.0 swapped its encoder: on
+  // 2026-12-18 the same shave output measured 448 B larger on tuned after the
+  // upgrade. Baselines name the Bun that measured them.
+  const bun = `${Bun.version}+${Bun.revision.slice(0, 9)}`;
+  if (command === "save") await Bun.write(path, JSON.stringify({ bun, rows }));
+  const saved: { bun?: string; rows?: Row[] } = JSON.parse(
+    readFileSync(path, "utf8"),
+  );
+  if (saved.bun !== bun)
+    throw new Error(
+      `${path} was measured under Bun ${saved.bun ?? "unrecorded"}, this run under ${bun}; save a new baseline`,
+    );
+  const before = saved.rows!;
   if (before.length !== rows.length)
     throw new Error(
       `${path} has ${before.length} files, this build took ${rows.length}`,

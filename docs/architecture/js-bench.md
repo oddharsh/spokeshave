@@ -677,3 +677,43 @@ passes than a rerun justified.
 +30 ± 4 B, `heldout` +72 ± 6 B. The fold fuzzer gains strict comparisons of a
 number with a string; a build that loosened every comparison with a string made
 57 of 3,000 programs differ, and the final build had 0 differences in 20,000.
+
+### Held-out gap to oxc, then terser, and Bun 1.5's brotli, 2026-12-18
+
+Bun on this machine went from 1.4.x to 1.5.0 at 18:16 (the binary's change
+time), and 1.5.0 replaced the C brotli with a Rust encoder. With byte-identical
+shave output on all 86 corpus scripts, `climb.ts` measured 448.4 ± 5.6 B more
+on `tuned`, 134.8 ± 4.8 B more on `heldout` and 40.5 ± 3.7 B less on `study`
+than the 17:53 baseline. Every number above this section was measured under the
+old encoder. `climb.ts` now saves the Bun version and revision with a baseline
+and refuses to compare against another.
+
+`score.ts` on `main` under 1.5.0 moved the standings more than any pass in
+these climbs. Shave minus oxc then terser, averaged:
+
+| Set             | Bun 1.4.x | Bun 1.5.0 |
+| --------------- | --------: | --------: |
+| `tuned` shipped |   -58 ± 6 |   +37 ± 6 |
+| `study`         |   +30 ± 4 |   +36 ± 3 |
+| `heldout`       |   +72 ± 6 |    +6 ± 4 |
+
+`heldout` can't be read, so the passes came from diffing `study` against oxc
+then terser, and each was climbed under 1.5.0 against one baseline:
+
+| Step                                                       |       Tuned |       Study |   Held out | Kept |
+| ---------------------------------------------------------- | ----------: | ----------: | ---------: | ---- |
+| `if(!a)x;else y` to `if(a)y;else x`                        | -19.6 ± 3.4 | -16.9 ± 1.4 | -3.6 ± 0.6 | yes  |
+| also flip `!=` and `!==` tests in if-else and conditionals | -19.6 ± 3.4 |  -9.7 ± 1.4 | -3.6 ± 0.6 | no   |
+| `"s"==typeof x`, string first                              | -20.6 ± 3.3 | -19.0 ± 1.1 | +5.2 ± 3.1 | no   |
+| the same, on top of the swap                               | +23.2 ± 3.3 | -20.6 ± 1.3 | +5.2 ± 3.1 | no   |
+
+The string-first step changes 2 raw bytes on `tuned` and swung 44 B there
+depending on the build under it, which is `renameForBrotli` settling on
+different names; the ± covers name permutations only. After the swap,
+`score.ts` reads `tuned` shipped +16 ± 5 B, `study` +22 ± 3 B and `heldout`
++3 ± 4 B. The rest of the `study` diff is spellings already rejected: `var` in
+`for` heads, `!function(){}()`, `catch{}`, requoting, and `new X`.
+
+A build that dropped the `!` without swapping the branches made 213 of 3,000
+fuzzed programs differ; the final build had 0 differences in 20,000 (seeds 61
+and 62).
