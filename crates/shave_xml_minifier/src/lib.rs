@@ -6,8 +6,13 @@
 //! and `<path d>` data respelled with the fewest characters. Element names,
 //! attribute names, ids and every non-whitespace text survive unchanged.
 //! See README.md for the rules and what this refuses.
+//!
+//! Attribute values and text runs without entities or control line endings
+//! borrow straight from the source string.
 
 mod path;
+
+use std::borrow::Cow;
 
 pub use shave_diagnostics::Diagnostic;
 
@@ -21,6 +26,24 @@ const DEPTH_MAX: usize = 256;
 /// text-bearing elements of RSS and Atom feeds. Matched on the local name.
 const PRESERVE_WHITESPACE: [&str; 12] =
     ["text", "tspan", "textPath", "title", "desc", "style", "script", "summary", "content", "description", "subtitle", "rights"];
+
+/// Lookup table for ASCII XML name characters (`[A-Za-z0-9:_.-]` or `>= 0x80`).
+const NAME_CHAR: [bool; 256] = {
+    let mut t = [false; 256];
+    let mut b = 0usize;
+    while b < 256 {
+        t[b] = (b >= b'A' as usize && b <= b'Z' as usize)
+            || (b >= b'a' as usize && b <= b'z' as usize)
+            || (b >= b'0' as usize && b <= b'9' as usize)
+            || b == b':' as usize
+            || b == b'_' as usize
+            || b == b'-' as usize
+            || b == b'.' as usize
+            || b >= 0x80;
+        b += 1;
+    }
+    t
+};
 
 pub fn minify(source: &str, _options: &Options) -> Result<String, Vec<Diagnostic>> {
     let document = Parser { source, bytes: source.as_bytes(), pos: 0 }.document().map_err(|d| vec![d])?;
@@ -47,8 +70,8 @@ struct Element<'a> {
 
 struct Attribute<'a> {
     name: &'a str,
-    /// Decoded and normalized: literal tabs and newlines are already spaces.
-    value: String,
+    /// Decoded and normalized: borrows from `source` when no entities or control whitespace appear.
+    value: Cow<'a, str>,
     /// Byte range of the value between its quotes, for diagnostics.
     start: usize,
     end: usize,
@@ -57,14 +80,17 @@ struct Attribute<'a> {
 enum Node<'a> {
     Element(Element<'a>),
     /// Decoded character data, with line endings normalized.
-    Text(String),
+    Text(Cow<'a, str>),
     /// A CDATA section's content, printed back verbatim.
     CData(&'a str),
 }
 
+#[inline]
 fn local_name(name: &str) -> &str {
     name.rsplit_once(':').map_or(name, |(_, local)| local)
 }
+
+// ── Zero-copy XML parser ────────────────────────────────────────────────────
 
 struct Parser<'a> {
     source: &'a str,
@@ -73,22 +99,26 @@ struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
+    #[cold]
     fn error(&self, message: impl Into<String>, start: usize) -> Diagnostic {
         Diagnostic::new(message, start as u32, (start + 1).min(self.bytes.len()) as u32)
     }
 
+    #[inline]
     fn rest(&self) -> &'a [u8] {
         &self.bytes[self.pos..]
     }
 
+    #[inline]
     fn skip_whitespace(&mut self) {
         while let Some(b' ' | b'\t' | b'\n' | b'\r') = self.bytes.get(self.pos) {
             self.pos += 1;
         }
     }
 
-    fn find(&self, needle: &str, from: usize) -> Option<usize> {
-        memchr::memmem::find(&self.bytes[from..], needle.as_bytes()).map(|i| from + i)
+    #[inline]
+    fn find(&self, needle: &[u8], from: usize) -> Option<usize> {
+        memchr::memmem::find(&self.bytes[from..], needle).map(|i| from + i)
     }
 
     fn document(mut self) -> Result<Document<'a>, Diagnostic> {
@@ -97,7 +127,7 @@ impl<'a> Parser<'a> {
         }
         let mut declaration = "";
         if self.rest().starts_with(b"<?xml ") {
-            let end = self.find("?>", 0).ok_or_else(|| self.error("unterminated XML declaration", 0))? + 2;
+            let end = self.find(b"?>", 0).ok_or_else(|| self.error("unterminated XML declaration", 0))? + 2;
             declaration = &self.source[..end];
             if let Some(encoding) = declaration.find("encoding=") {
                 let value = &declaration[encoding + 10..];
@@ -137,7 +167,7 @@ impl<'a> Parser<'a> {
 
     fn comment(&mut self) -> Result<(), Diagnostic> {
         let start = self.pos;
-        let end = self.find("--", start + 4).ok_or_else(|| self.error("unterminated comment", start))?;
+        let end = self.find(b"--", start + 4).ok_or_else(|| self.error("unterminated comment", start))?;
         if self.bytes.get(end + 2) != Some(&b'>') {
             return Err(self.error("`--` inside a comment", end));
         }
@@ -145,16 +175,16 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    #[inline]
     fn name(&mut self) -> Result<&'a str, Diagnostic> {
         let start = self.pos;
-        while let Some(&b) = self.bytes.get(self.pos) {
-            let ok = b.is_ascii_alphanumeric() || matches!(b, b':' | b'_' | b'-' | b'.') || b >= 0x80;
-            if !ok {
-                break;
-            }
-            self.pos += 1;
+        let bytes = self.bytes;
+        let mut i = start;
+        while i < bytes.len() && NAME_CHAR[bytes[i] as usize] {
+            i += 1;
         }
-        let name = &self.source[start..self.pos];
+        self.pos = i;
+        let name = &self.source[start..i];
         match name.bytes().next() {
             Some(first) if !first.is_ascii_digit() && first != b'-' && first != b'.' => Ok(name),
             _ => Err(self.error("expected a name", start)),
@@ -208,6 +238,7 @@ impl<'a> Parser<'a> {
         Ok(Element { name, attributes, children })
     }
 
+    #[inline]
     fn attribute(&mut self) -> Result<Attribute<'a>, Diagnostic> {
         let name = self.name()?;
         self.skip_whitespace();
@@ -223,11 +254,10 @@ impl<'a> Parser<'a> {
         let start = self.pos + 1;
         let end = memchr::memchr(quote, &self.bytes[start..]).map(|i| start + i).ok_or_else(|| self.error("unterminated attribute value", start))?;
         let raw = &self.source[start..end];
-        if let Some(i) = raw.find('<') {
+        if let Some(i) = memchr::memchr(b'<', raw.as_bytes()) {
             return Err(self.error("`<` in an attribute value", start + i));
         }
-        let mut value = String::with_capacity(raw.len());
-        self.decode(raw, start, &mut value, true)?;
+        let value = self.decode_cow(raw, start, true)?;
         self.pos = end + 1;
         Ok(Attribute { name, value, start, end })
     }
@@ -236,29 +266,39 @@ impl<'a> Parser<'a> {
     /// of one joins into a single text node.
     fn content(&mut self, depth: usize) -> Result<Vec<Node<'a>>, Diagnostic> {
         let mut children = Vec::new();
-        let mut text = String::new();
+        let mut pending: Option<Cow<'a, str>> = None;
         loop {
             let run_start = self.pos;
             let run_len = memchr::memchr(b'<', self.rest()).ok_or_else(|| self.error("unclosed element", run_start))?;
-            let raw = &self.source[run_start..run_start + run_len];
-            if let Some(i) = raw.find("]]>") {
-                return Err(self.error("`]]>` in text", run_start + i));
+            if run_len > 0 {
+                let raw = &self.source[run_start..run_start + run_len];
+                if let Some(i) = memchr::memmem::find(raw.as_bytes(), b"]]>") {
+                    return Err(self.error("`]]>` in text", run_start + i));
+                }
+                match &mut pending {
+                    None => pending = Some(self.decode_cow(raw, run_start, false)?),
+                    Some(prev) => {
+                        let buf = prev.to_mut();
+                        self.decode_into(raw, run_start, buf, false)?;
+                    }
+                }
+                self.pos += run_len;
             }
-            self.decode(raw, run_start, &mut text, false)?;
-            self.pos += run_len;
             let rest = self.rest();
             if rest.starts_with(b"<!--") {
                 self.comment()?;
                 continue;
             }
-            if !text.is_empty() {
-                children.push(Node::Text(std::mem::take(&mut text)));
+            if let Some(text) = pending.take()
+                && !text.is_empty()
+            {
+                children.push(Node::Text(text));
             }
             if rest.starts_with(b"</") {
                 return Ok(children);
             } else if rest.starts_with(b"<![CDATA[") {
                 let start = self.pos + 9;
-                let end = self.find("]]>", start).ok_or_else(|| self.error("unterminated CDATA section", self.pos))?;
+                let end = self.find(b"]]>", start).ok_or_else(|| self.error("unterminated CDATA section", self.pos))?;
                 children.push(Node::CData(&self.source[start..end]));
                 self.pos = end + 3;
             } else if rest.starts_with(b"<!") || rest.starts_with(b"<?") {
@@ -269,18 +309,33 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Decodes references and normalizes line endings into `out`. In an
-    /// attribute, literal tabs and newlines also become spaces, as every XML
-    /// reader does before handing the value over.
-    fn decode(&self, raw: &str, offset: usize, out: &mut String, attribute: bool) -> Result<(), Diagnostic> {
+    /// Fast zero-copy decode: returns `Cow::Borrowed(raw)` if no `&`, `\r`, or
+    /// (for attributes) `\n`/`\t` appears.
+    #[inline]
+    fn decode_cow(&self, raw: &'a str, offset: usize, attribute: bool) -> Result<Cow<'a, str>, Diagnostic> {
+        let bytes = raw.as_bytes();
+        let needs = if attribute {
+            memchr::memchr2(b'&', b'\r', bytes).is_some() || memchr::memchr2(b'\n', b'\t', bytes).is_some()
+        } else {
+            memchr::memchr2(b'&', b'\r', bytes).is_some()
+        };
+        if !needs {
+            return Ok(Cow::Borrowed(raw));
+        }
+        let mut out = String::with_capacity(raw.len());
+        self.decode_into(raw, offset, &mut out, attribute)?;
+        Ok(Cow::Owned(out))
+    }
+
+    fn decode_into(&self, raw: &str, offset: usize, out: &mut String, attribute: bool) -> Result<(), Diagnostic> {
         let mut rest = raw;
         let mut at = offset;
-        while let Some(i) = rest.find(['&', '\r', '\n', '\t']) {
+        while let Some(i) = find_decode_special(rest.as_bytes(), attribute) {
             out.push_str(&rest[..i]);
             let tail = &rest[i..];
             let consumed = match tail.as_bytes()[0] {
                 b'&' => {
-                    let semicolon = tail.find(';').ok_or_else(|| self.error("`&` without `;`", at + i))?;
+                    let semicolon = memchr::memchr(b';', tail.as_bytes()).ok_or_else(|| self.error("`&` without `;`", at + i))?;
                     out.push(self.reference(&tail[1..semicolon], at + i)?);
                     semicolon + 1
                 }
@@ -322,6 +377,21 @@ impl<'a> Parser<'a> {
     }
 }
 
+#[inline]
+fn find_decode_special(bytes: &[u8], attribute: bool) -> Option<usize> {
+    if !attribute {
+        return memchr::memchr2(b'&', b'\r', bytes);
+    }
+    let a = memchr::memchr2(b'&', b'\r', bytes);
+    let b = memchr::memchr2(b'\n', b'\t', bytes);
+    match (a, b) {
+        (Some(x), Some(y)) => Some(x.min(y)),
+        (Some(x), None) | (None, Some(x)) => Some(x),
+        (None, None) => None,
+    }
+}
+
+#[inline]
 fn is_xml_char(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..)
 }
@@ -336,6 +406,7 @@ impl Printer {
         self.out.push('<');
         self.out.push_str(element.name);
         let mut preserve = preserve_inherited;
+        let local = local_name(element.name);
         for attribute in &element.attributes {
             if attribute.name == "xml:space" {
                 preserve = attribute.value == "preserve";
@@ -343,11 +414,12 @@ impl Printer {
             self.out.push(' ');
             self.out.push_str(attribute.name);
             self.out.push('=');
-            if self.rewrite_paths && attribute.name == "d" && local_name(element.name) == "path" {
-                let data = path::minify(&attribute.value).map_err(|message| Diagnostic::new(message, attribute.start as u32, attribute.end as u32))?;
+            if self.rewrite_paths && attribute.name == "d" && local == "path" {
+                let data = path::minify(&attribute.value)
+                    .map_err(|message| Diagnostic::new(message, attribute.start as u32, attribute.end as u32))?;
                 self.attribute_value(&data);
             } else {
-                self.attribute_value(&attribute.value);
+                write_attribute_value(&mut self.out, &attribute.value);
             }
         }
         if element.children.is_empty() {
@@ -356,7 +428,7 @@ impl Printer {
         }
         self.out.push('>');
         let has_element_child = element.children.iter().any(|c| matches!(c, Node::Element(_)));
-        let keep_whitespace = preserve || !has_element_child || PRESERVE_WHITESPACE.contains(&local_name(element.name));
+        let keep_whitespace = preserve || !has_element_child || PRESERVE_WHITESPACE.contains(&local);
         for child in &element.children {
             match child {
                 Node::Element(child) => self.element(child, preserve)?,
@@ -375,27 +447,19 @@ impl Printer {
         Ok(())
     }
 
+    #[inline]
     fn attribute_value(&mut self, value: &str) {
-        let doubles = value.bytes().filter(|&b| b == b'"').count();
-        let singles = value.bytes().filter(|&b| b == b'\'').count();
-        let quote = if doubles > singles { '\'' } else { '"' };
-        self.out.push(quote);
-        for c in value.chars() {
-            match c {
-                '&' => self.out.push_str("&amp;"),
-                '<' => self.out.push_str("&lt;"),
-                '"' if quote == '"' => self.out.push_str("&quot;"),
-                '\'' if quote == '\'' => self.out.push_str("&apos;"),
-                '\t' => self.out.push_str("&#9;"),
-                '\n' => self.out.push_str("&#10;"),
-                '\r' => self.out.push_str("&#13;"),
-                _ => self.out.push(c),
-            }
-        }
-        self.out.push(quote);
+        write_attribute_value(&mut self.out, value);
     }
 
+    #[inline]
     fn text(&mut self, text: &str) {
+        let bytes = text.as_bytes();
+        // Fast path: no `&`, `<`, `\r`, or `>` (which could complete `]]>`) -> bulk copy.
+        if !bytes.iter().any(|&b| matches!(b, b'&' | b'<' | b'>' | b'\r')) {
+            self.out.push_str(text);
+            return;
+        }
         for c in text.chars() {
             match c {
                 '&' => self.out.push_str("&amp;"),
@@ -408,4 +472,33 @@ impl Printer {
             }
         }
     }
+}
+
+#[inline]
+fn write_attribute_value(out: &mut String, value: &str) {
+    let bytes = value.as_bytes();
+    // Fast path: no `"`, `&`, `<`, or control whitespace -> write directly with `"` quotes.
+    if !bytes.iter().any(|&b| matches!(b, b'"' | b'&' | b'<' | b'\t' | b'\n' | b'\r')) {
+        out.push('"');
+        out.push_str(value);
+        out.push('"');
+        return;
+    }
+    let doubles = bytes.iter().filter(|&&b| b == b'"').count();
+    let singles = bytes.iter().filter(|&&b| b == b'\'').count();
+    let quote = if doubles > singles { '\'' } else { '"' };
+    out.push(quote);
+    for c in value.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '"' if quote == '"' => out.push_str("&quot;"),
+            '\'' if quote == '\'' => out.push_str("&apos;"),
+            '\t' => out.push_str("&#9;"),
+            '\n' => out.push_str("&#10;"),
+            '\r' => out.push_str("&#13;"),
+            _ => out.push(c),
+        }
+    }
+    out.push(quote);
 }
