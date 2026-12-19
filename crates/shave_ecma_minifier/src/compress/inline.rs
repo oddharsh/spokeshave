@@ -31,14 +31,18 @@ use super::*;
 /// The facts one round decides from.
 pub(super) struct Facts {
     pub(super) scopes: Scopes,
+    /// Total non-declaration occurrences per symbol.
+    pub(super) reads: Vec<u32>,
     /// Each symbol's single read, when it has exactly one read and no writes.
     single_read: Vec<Option<shave_ecma_scope::Occurrence>>,
     /// Each identifier node in the tree, by its span's start.
     pub(super) ident_at: FxHashMap<u32, ExprId>,
     /// The symbol a declaration span declares.
     pub(super) declares: FxHashMap<u32, u32>,
-    callees: FxHashSet<ExprId>,
-    pub(super) shorthand_values: FxHashSet<ExprId>,
+    pub(super) callees: Vec<bool>,
+    pub(super) shorthand_values: Vec<bool>,
+    /// Symbols written anywhere in the file (assignment, update, delete, for-in/of).
+    pub(super) symbol_written: Vec<bool>,
     /// Reads, by span start, of a name no running code can change: one
     /// declaration, no writes, and not visible to other files.
     pub(super) steady: FxHashSet<u32>,
@@ -46,7 +50,7 @@ pub(super) struct Facts {
 
 /// What evaluating an expression does before it reaches the target.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Reach {
+pub(super) enum Reach {
     /// The target comes next, and nothing before it matters to the move.
     Found,
     /// No target here, and nothing the move could change or be changed by.
@@ -55,8 +59,7 @@ enum Reach {
 }
 
 impl Compressor<'_> {
-    pub(super) fn inline_single_use(&mut self) -> bool {
-        let facts = self.facts();
+    pub(super) fn inline_single_use(&mut self, facts: &Facts) -> bool {
         let lists = self.live_lists();
         let mut bodies: FxHashSet<u32> = FxHashSet::default();
         bodies.insert(self.ast.body.start);
@@ -66,44 +69,72 @@ impl Compressor<'_> {
             }
         }
         let mut removed: FxHashSet<u32> = FxHashSet::default();
-        let mut moved_function = false;
+        // Scopes of functions moved this round, and target scopes that received
+        // a cross-scope move; another function may also move this round when
+        // its scope subtree and target scope are disjoint from these.
+        let mut moved_fn_scopes: Vec<u32> = Vec::new();
+        let mut moved_into_scopes: Vec<u32> = Vec::new();
         let mut changed = false;
+        let scopes_disjoint = |scopes: &Scopes, inner: u32, from: u32, moved_fns: &[u32], moved_into: &[u32]| -> bool {
+            moved_fns.iter().all(|&s| {
+                !Self::is_descendant(scopes, inner, s)
+                    && !Self::is_descendant(scopes, from, s)
+                    && !Self::is_descendant(scopes, s, inner)
+            }) && moved_into.iter().all(|&s| {
+                !Self::is_descendant(scopes, inner, s)
+                    && !Self::is_descendant(scopes, from, s)
+                    && !Self::is_descendant(scopes, s, inner)
+            })
+        };
         for list in lists {
             let ids = self.ast.stmts_of(list).to_vec();
             // Where each identifier sits in this list, for a body list only.
             let mut order: Option<FxHashMap<ExprId, (usize, usize)>> = None;
+            let mut once_set: Option<FxHashSet<ExprId>> = None;
+            let is_body = bodies.contains(&list.start);
             for (i, &id) in ids.iter().enumerate() {
                 match self.ast.stmt(id) {
-                    Stmt::FnDecl(f) if !moved_function => {
+                    Stmt::FnDecl(f) => {
                         let Some(name) = self.ast.function(f).name else { continue };
+                        let inner = facts.scopes.fn_scope[f.index()];
                         // Read only by itself, so nothing outside can call it.
                         if let Some(&symbol) = facts.declares.get(&name.start)
                             && let Some(read) = facts.single_read[symbol as usize]
-                            && Self::is_descendant(&facts.scopes, read.scope, facts.scopes.fn_scope[f.index()])
+                            && Self::is_descendant(&facts.scopes, read.scope, inner)
                         {
                             self.ast.set_stmt(id, Stmt::Empty);
                             changed = true;
                             continue;
                         }
-                        let found = self.single_call(&facts, name).or_else(|| {
+                        let found = self.single_call(facts, name).or_else(|| {
                             let &symbol = facts.declares.get(&name.start)?;
                             let &target = facts.ident_at.get(&facts.single_read[symbol as usize]?.span.start)?;
-                            let once = bodies.contains(&list.start) && !facts.shorthand_values.contains(&target);
-                            (once && self.runs_once(&ids).contains(&target)).then_some((symbol, target))
+                            if !is_body || facts.shorthand_values[target.index()] {
+                                return None;
+                            }
+                            let once = once_set.get_or_insert_with(|| self.runs_once(&ids));
+                            once.contains(&target).then_some((symbol, target))
                         });
                         let Some((symbol, call)) = found else { continue };
                         let read = facts.single_read[symbol as usize].expect("it has one read");
+                        let home = facts.scopes.symbol_scope[symbol as usize];
+                        if !scopes_disjoint(&facts.scopes, inner, read.scope, &moved_fn_scopes, &moved_into_scopes) {
+                            continue;
+                        }
                         // An earlier move this round may have carried the read elsewhere.
                         if self.ast.expr(call) != Expr::Ident(read.span) {
                             continue;
                         }
-                        if !self.can_move_function(&facts, f, read.scope, facts.scopes.symbol_scope[symbol as usize]) {
+                        if !self.can_move_function(facts, f, read.scope, home) {
                             continue;
                         }
                         self.ast.fns[f.index()].name = None;
                         self.ast.set_expr(call, Expr::Fn(f));
                         self.ast.set_stmt(id, Stmt::Empty);
-                        moved_function = true;
+                        moved_fn_scopes.push(inner);
+                        if read.scope != home {
+                            moved_into_scopes.push(read.scope);
+                        }
                         changed = true;
                     }
                     Stmt::Var(_, decls) => {
@@ -114,26 +145,41 @@ impl Compressor<'_> {
                             let Some(read) = facts.single_read[symbol as usize] else { continue };
                             let Some(&target) = facts.ident_at.get(&read.span.start) else { continue };
                             // An earlier move this round may have carried the read elsewhere.
-                            if self.ast.expr(target) != Expr::Ident(read.span) || facts.shorthand_values.contains(&target) || removed.contains(&name.start) {
+                            if self.ast.expr(target) != Expr::Ident(read.span) || facts.shorthand_values[target.index()] || removed.contains(&name.start) {
                                 continue;
                             }
                             let init_expr = self.ast.expr(init);
-                            let anywhere_later = bodies.contains(&list.start) && {
-                                let order = order.get_or_insert_with(|| self.positions(&ids));
-                                matches!(order.get(&target), Some(&(k, jj)) if k > i || (k == i && jj > j))
-                            };
                             let movable = if let Expr::Fn(f) | Expr::Arrow(f) = init_expr {
+                                let anywhere_later = is_body && {
+                                    let order = order.get_or_insert_with(|| self.positions(&ids));
+                                    matches!(order.get(&target), Some(&(k, jj)) if k > i || (k == i && jj > j))
+                                };
+                                let inner = facts.scopes.fn_scope[f.index()];
+                                let home = facts.scopes.symbol_scope[symbol as usize];
                                 anywhere_later
-                                    && !moved_function
-                                    && (facts.callees.contains(&target) && !(self.ast.function(f).is_arrow && self.uses_this(f))
-                                        || self.runs_once(&ids).contains(&target))
-                                    && self.can_move_function(&facts, f, read.scope, facts.scopes.symbol_scope[symbol as usize])
+                                    && scopes_disjoint(&facts.scopes, inner, read.scope, &moved_fn_scopes, &moved_into_scopes)
+                                    && (facts.callees[target.index()] && !(self.ast.function(f).is_arrow && self.uses_this(f))
+                                        || once_set.get_or_insert_with(|| self.runs_once(&ids)).contains(&target))
+                                    && self.can_move_function(facts, f, read.scope, home)
                                     && {
-                                        moved_function = true;
+                                        moved_fn_scopes.push(inner);
+                                        if read.scope != home {
+                                            moved_into_scopes.push(read.scope);
+                                        }
                                         true
                                     }
-                            } else if anywhere_later && self.is_constant(init) {
-                                true
+                            } else if self.is_constant(init) {
+                                is_body && {
+                                    let order = order.get_or_insert_with(|| self.positions(&ids));
+                                    matches!(order.get(&target), Some(&(k, jj)) if k > i || (k == i && jj > j))
+                                }
+                            } else if self.is_constant_container(init) {
+                                is_body
+                                    && once_set.get_or_insert_with(|| self.runs_once(&ids)).contains(&target)
+                                    && {
+                                        let order = order.get_or_insert_with(|| self.positions(&ids));
+                                        matches!(order.get(&target), Some(&(k, jj)) if k > i || (k == i && jj > j))
+                                    }
                             } else {
                                 let next = match decls.get(j + 1) {
                                     Some(next) => next.init,
@@ -259,10 +305,11 @@ impl Compressor<'_> {
     pub(super) fn facts(&self) -> Facts {
         let scopes = shave_ecma_scope::analyze(self.ast, self.text);
         let count = scopes.symbol_scope.len();
+        let expr_count = self.ast.exprs.len();
         let mut reads = vec![0u32; count];
         let mut decls = vec![0u32; count];
         let mut last_read = vec![None; count];
-        let mut declares = FxHashMap::default();
+        let mut declares = FxHashMap::with_capacity_and_hasher(count, Default::default());
         for o in &scopes.occurrences {
             if o.is_decl {
                 decls[o.symbol as usize] += 1;
@@ -272,11 +319,11 @@ impl Compressor<'_> {
                 last_read[o.symbol as usize] = Some(*o);
             }
         }
-        let mut ident_at = FxHashMap::default();
+        let mut ident_at = FxHashMap::with_capacity_and_hasher(scopes.occurrences.len(), Default::default());
         let mut ambiguous = FxHashSet::default();
         let mut written = FxHashSet::default();
-        let mut callees = FxHashSet::default();
-        let mut shorthand_values = FxHashSet::default();
+        let mut callees = vec![false; expr_count];
+        let mut shorthand_values = vec![false; expr_count];
         for (index, &expr) in self.ast.exprs.iter().enumerate() {
             let id = ExprId(index as u32);
             match expr {
@@ -288,12 +335,15 @@ impl Compressor<'_> {
                 Expr::Assign(_, target, _) => self.pattern_idents(target, &mut written),
                 Expr::Update { arg, .. } | Expr::Unary(UnaryOp::Delete, arg) => self.pattern_idents(arg, &mut written),
                 Expr::Call { callee, .. } | Expr::New { callee, .. } => {
-                    callees.insert(callee);
+                    callees[callee.index()] = true;
+                }
+                Expr::Tagged { tag, .. } => {
+                    callees[tag.index()] = true;
                 }
                 Expr::Object(props) => {
                     for p in self.ast.props_of(props) {
                         if p.kind == PropKind::Shorthand {
-                            shorthand_values.insert(p.value);
+                            shorthand_values[p.value.index()] = true;
                         }
                     }
                 }
@@ -314,15 +364,13 @@ impl Compressor<'_> {
         for o in &scopes.occurrences {
             symbol_written[o.symbol as usize] |= !o.is_decl && written.contains(&o.span.start);
         }
-        let steady = scopes
-            .occurrences
-            .iter()
-            .filter(|o| {
-                let s = o.symbol as usize;
-                !o.is_decl && decls[s] == 1 && !symbol_written[s] && !scopes.symbol_pinned[s]
-            })
-            .map(|o| o.span.start)
-            .collect();
+        let mut steady = FxHashSet::with_capacity_and_hasher(scopes.occurrences.len(), Default::default());
+        for o in &scopes.occurrences {
+            let s = o.symbol as usize;
+            if !o.is_decl && decls[s] == 1 && !symbol_written[s] && !scopes.symbol_pinned[s] {
+                steady.insert(o.span.start);
+            }
+        }
         let single_read = (0..count)
             .map(|s| {
                 let read: shave_ecma_scope::Occurrence = last_read[s]?;
@@ -330,7 +378,7 @@ impl Compressor<'_> {
                 ok.then_some(read)
             })
             .collect();
-        Facts { scopes, single_read, ident_at, declares, callees, shorthand_values, steady }
+        Facts { scopes, reads, single_read, ident_at, declares, callees, shorthand_values, symbol_written, steady }
     }
 
     /// The span starts of the identifiers an assignment target writes.
@@ -359,7 +407,7 @@ impl Compressor<'_> {
         let &symbol = facts.declares.get(&name.start)?;
         let read = facts.single_read[symbol as usize]?;
         let &target = facts.ident_at.get(&read.span.start)?;
-        facts.callees.contains(&target).then_some((symbol, target))
+        facts.callees[target.index()].then_some((symbol, target))
     }
 
     pub(super) fn is_descendant(scopes: &Scopes, mut scope: u32, ancestor: u32) -> bool {
@@ -375,20 +423,12 @@ impl Compressor<'_> {
     /// True when a scope between `from` (the call) and `home` (the declaring
     /// scope, exclusive) declares a name function `f` reads from outside itself.
     fn free_names_shadowed(&self, facts: &Facts, f: FnId, from: u32, home: u32) -> bool {
+        if from == home {
+            return false;
+        }
         let scopes = &facts.scopes;
         let inner = scopes.fn_scope[f.index()];
         assert_ne!(inner, NO_SCOPE, "a function in the tree has a scope");
-        let mut free: FxHashSet<&str> = FxHashSet::default();
-        for o in &scopes.occurrences {
-            if Self::is_descendant(scopes, o.scope, inner) && !Self::is_descendant(scopes, scopes.symbol_scope[o.symbol as usize], inner) {
-                free.insert(o.span.text(self.text));
-            }
-        }
-        for u in &scopes.unresolved {
-            if Self::is_descendant(scopes, u.scope, inner) {
-                free.insert(u.span.text(self.text));
-            }
-        }
         let mut between = FxHashSet::default();
         let mut scope = from;
         while scope != home {
@@ -396,14 +436,57 @@ impl Compressor<'_> {
             between.insert(scope);
             scope = scopes.parent[scope as usize];
         }
-        (0..scopes.symbol_scope.len()).any(|s| between.contains(&scopes.symbol_scope[s]) && free.contains(scopes.symbol_decl[s].text(self.text)))
+        // Fast path: collect only the names declared in scopes strictly between
+        // `from` and `home`. Usually 0–5 names; if 0, no free name can be shadowed!
+        let mut shadowed_names: FxHashSet<&str> = FxHashSet::default();
+        for s in 0..scopes.symbol_scope.len() {
+            if between.contains(&scopes.symbol_scope[s]) {
+                shadowed_names.insert(scopes.symbol_decl[s].text(self.text));
+            }
+        }
+        if shadowed_names.is_empty() {
+            return false;
+        }
+        for o in &scopes.occurrences {
+            if shadowed_names.contains(o.span.text(self.text))
+                && Self::is_descendant(scopes, o.scope, inner)
+                && !Self::is_descendant(scopes, scopes.symbol_scope[o.symbol as usize], inner)
+            {
+                return true;
+            }
+        }
+        for u in &scopes.unresolved {
+            if shadowed_names.contains(u.span.text(self.text)) && Self::is_descendant(scopes, u.scope, inner) {
+                return true;
+            }
+        }
+        false
     }
 
     /// A value with no effects, no free names and no identity.
-    fn is_constant(&self, id: ExprId) -> bool {
+    pub(super) fn is_constant(&self, id: ExprId) -> bool {
         match self.ast.expr(id) {
             Expr::Null | Expr::Num(_) | Expr::BigInt(_) | Expr::Str(_) => true,
             Expr::Unary(UnaryOp::Not | UnaryOp::Minus | UnaryOp::Void, arg) => matches!(self.ast.expr(arg), Expr::Num(_)),
+            _ => false,
+        }
+    }
+
+    /// A pure object or array literal whose elements/values are all constants
+    /// (or nested constant containers): no effects and no free names, so safe
+    /// to move to its single read when that read runs at most once.
+    fn is_constant_container(&self, id: ExprId) -> bool {
+        match self.ast.expr(id) {
+            Expr::Array(items) => self
+                .ast
+                .exprs_of(items)
+                .iter()
+                .all(|&e| self.ast.expr(e) == Expr::Hole || self.is_constant(e) || self.is_constant_container(e)),
+            Expr::Object(props) => self.ast.props_of(props).iter().all(|p| {
+                p.kind == PropKind::Init
+                    && !matches!(p.key, PropKey::Computed(_))
+                    && (self.is_constant(p.value) || self.is_constant_container(p.value))
+            }),
             _ => false,
         }
     }
@@ -421,7 +504,7 @@ impl Compressor<'_> {
     /// Walk `id` in evaluation order up to `target`, not looking inside
     /// functions. A part that can run code, or that reads something code can
     /// change, blocks everything after it.
-    fn reach(&self, id: ExprId, target: ExprId, steady: &FxHashSet<u32>) -> Reach {
+    pub(super) fn reach(&self, id: ExprId, target: ExprId, steady: &FxHashSet<u32>) -> Reach {
         // Evaluates `ids` in order, then something the move can't cross.
         let then_blocks = |ids: &[ExprId]| match self.reach_all(ids, target, steady) {
             Reach::Clear => Reach::Blocked,
@@ -564,7 +647,7 @@ impl Compressor<'_> {
         }
     }
 
-    fn push_children(&self, expr: Expr, stack: &mut Vec<Node>) {
+    pub(super) fn push_children(&self, expr: Expr, stack: &mut Vec<Node>) {
         let mut list = |items: List<ExprId>| stack.extend(self.ast.exprs_of(items).iter().map(|&e| Node::Expr(e)));
         match expr {
             Expr::Template { exprs, .. } | Expr::Array(exprs) | Expr::Seq(exprs) => list(exprs),

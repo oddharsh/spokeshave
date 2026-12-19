@@ -19,17 +19,21 @@ const CONSTANT_BYTES_MAX: usize = 6;
 const INTEGER_MAX: i64 = 1 << 53;
 
 impl Compressor<'_> {
+    /// Quick pre-check before rebuilding `Facts` solely for `copy_constants`.
+    pub(super) fn has_short_number_var(&self) -> bool {
+        self.ast.stmts.iter().any(|&s| {
+            let Stmt::Var(_, decls) = s else { return false };
+            self.ast
+                .declarators_of(decls)
+                .iter()
+                .any(|d| matches!(self.ast.expr(d.target), Expr::Ident(_)) && d.init.is_some_and(|init| self.short_number(init).is_some()))
+        })
+    }
+
     /// True when a constant was copied.
-    pub(super) fn copy_constants(&mut self) -> bool {
-        let facts = self.facts();
-        let mut symbol_at: FxHashMap<u32, u32> = FxHashMap::default();
-        let mut reads: Vec<Vec<u32>> = vec![Vec::new(); facts.scopes.symbol_scope.len()];
-        for o in &facts.scopes.occurrences {
-            symbol_at.insert(o.span.start, o.symbol);
-            if !o.is_decl {
-                reads[o.symbol as usize].push(o.span.start);
-            }
-        }
+    pub(super) fn copy_constants(&mut self, facts: &super::inline::Facts) -> bool {
+        let mut symbol_at: Option<FxHashMap<u32, u32>> = None;
+        let mut reads: Option<Vec<Vec<u32>>> = None;
         let mut removed: FxHashSet<u32> = FxHashSet::default();
         let mut bodies = vec![self.ast.body];
         bodies.extend(self.ast.fns.iter().enumerate().filter_map(|(i, f)| match f.body {
@@ -45,15 +49,31 @@ impl Compressor<'_> {
                     let (Expr::Ident(name), Some(init)) = (self.ast.expr(d.target), d.init) else { continue };
                     let Some(value) = self.short_number(init) else { continue };
                     let Some(&symbol) = facts.declares.get(&name.start) else { continue };
-                    let spans = &reads[symbol as usize];
+                    if facts.reads[symbol as usize] == 0 {
+                        continue;
+                    }
+                    let reads_ref = reads.get_or_insert_with(|| {
+                        let mut sa = FxHashMap::default();
+                        let mut r: Vec<Vec<u32>> = vec![Vec::new(); facts.scopes.symbol_scope.len()];
+                        for o in &facts.scopes.occurrences {
+                            sa.insert(o.span.start, o.symbol);
+                            if !o.is_decl {
+                                r[o.symbol as usize].push(o.span.start);
+                            }
+                        }
+                        symbol_at = Some(sa);
+                        r
+                    });
+                    let spans = &reads_ref[symbol as usize];
                     if spans.is_empty() || !spans.iter().all(|s| facts.steady.contains(s)) {
                         continue;
                     }
                     let Some(targets) = spans.iter().map(|s| facts.ident_at.get(s).copied()).collect::<Option<Vec<ExprId>>>() else { continue };
-                    if targets.iter().any(|t| facts.shorthand_values.contains(t)) {
+                    if targets.iter().any(|t| facts.shorthand_values[t.index()]) {
                         continue;
                     }
-                    let order = order.get_or_insert_with(|| self.order(&ids, &symbol_at));
+                    let sa = symbol_at.as_ref().expect("populated with reads");
+                    let order = order.get_or_insert_with(|| self.order(&ids, sa));
                     let early = self.reachable_before((i, j), order);
                     let runs_later = |t: &ExprId| match order.position.get(t) {
                         Some(&at) => at > (i, j),

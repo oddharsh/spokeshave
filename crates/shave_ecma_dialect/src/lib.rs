@@ -17,6 +17,7 @@ use std::collections::BTreeSet;
 
 use rustc_hash::FxHashMap;
 pub use shave_diagnostics::Diagnostic;
+pub use shave_ecma_ast::Ast;
 use shave_ecma_ast::*;
 use shave_ecma_parser::OUTSIDE;
 
@@ -38,8 +39,14 @@ pub struct FileFacts {
 }
 
 pub fn check(source: &str, kind: SourceKind) -> Result<FileFacts, Vec<Diagnostic>> {
+    parse_and_check(source, kind).map(|(_, facts)| facts)
+}
+
+/// Parse and check a JS source file once, returning both the AST and its facts.
+pub fn parse_and_check(source: &str, kind: SourceKind) -> Result<(Ast, FileFacts), Vec<Diagnostic>> {
     let ast = shave_ecma_parser::parse(source, kind == SourceKind::Module)?;
-    check_ast(&ast, source).map_err(|refusal| vec![refusal])
+    let facts = check_ast(&ast, source).map_err(|refusal| vec![refusal])?;
+    Ok((ast, facts))
 }
 
 /// Check a tree the caller already parsed.
