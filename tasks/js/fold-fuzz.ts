@@ -130,6 +130,9 @@ const loop = (depth: number) => {
     () => `for(var ${i} in{a:1,b:2}){${body}}`,
     () => `var ${i}=0;for(;;){if(${i}++>2)break;${body}}`,
     () => `var ${i}="k"in{k:${f()}};for(;${i};${i}=!1){${body}}`,
+    // A `var` in the body hoists through the `let`'s block, so the mangler
+    // can't give it the `let`'s name.
+    () => `let ${i}=0;for(;${i}<2;${i}++){l.push(()=>${i});${body}}`,
   ])();
 };
 
