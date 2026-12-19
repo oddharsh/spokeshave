@@ -40,6 +40,16 @@ const KEYWORDS: &[&str] = &[
 
 /// `sample` is the file printed without renames; it sets the alphabet.
 pub fn mangle(scopes: &Scopes, source: &str, sample: &str) -> Renames {
+    let mut counts = [0i64; 128];
+    for b in sample.bytes().filter(u8::is_ascii) {
+        counts[b as usize] += 1;
+    }
+    mangle_with_counts(scopes, source, counts)
+}
+
+/// Like [`mangle`], taking pre-computed ASCII byte frequencies of the
+/// unrenamed output so callers don't have to materialize a throwaway buffer.
+pub fn mangle_with_counts(scopes: &Scopes, source: &str, counts: [i64; 128]) -> Renames {
     let symbol_count = scopes.symbol_scope.len();
     let scope_count = scopes.parent.len();
     let words = scope_count.div_ceil(64);
@@ -95,7 +105,7 @@ pub fn mangle(scopes: &Scopes, source: &str, sample: &str) -> Renames {
         }
     }
     let renamed_text = scopes.occurrences.iter().filter(|o| !scopes.symbol_pinned[o.symbol as usize]).map(|o| o.span);
-    let (first, rest) = alphabet(sample, source, renamed_text);
+    let (first, rest) = alphabet(counts, source, renamed_text);
     let mut slot_name = vec![String::new(); slot_live.len()];
     let mut next = 0usize;
     for slot in 0..slot_live.len() {
@@ -123,13 +133,9 @@ pub fn mangle(scopes: &Scopes, source: &str, sample: &str) -> Renames {
     renames
 }
 
-/// Identifier characters by frequency in `sample`, minus the names about to
-/// be replaced: one list for a name's first character, one for the rest.
-fn alphabet(sample: &str, source: &str, renamed: impl Iterator<Item = Span>) -> (Vec<u8>, Vec<u8>) {
-    let mut count = [0i64; 128];
-    for b in sample.bytes().filter(u8::is_ascii) {
-        count[b as usize] += 1;
-    }
+/// Identifier characters by frequency in the unrenamed output, minus the names
+/// about to be replaced: one list for a name's first character, one for the rest.
+fn alphabet(mut count: [i64; 128], source: &str, renamed: impl Iterator<Item = Span>) -> (Vec<u8>, Vec<u8>) {
     for span in renamed {
         for b in span.text(source).bytes().filter(u8::is_ascii) {
             count[b as usize] -= 1;

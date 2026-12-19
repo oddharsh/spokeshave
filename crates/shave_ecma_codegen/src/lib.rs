@@ -26,8 +26,78 @@ mod prec {
     pub const PRIMARY: u8 = 20;
 }
 
+trait Sink {
+    fn push_byte(&mut self, b: u8);
+    fn push_str(&mut self, s: &str);
+    fn last_byte(&self) -> Option<u8>;
+}
+
+impl Sink for String {
+    #[inline]
+    fn push_byte(&mut self, b: u8) {
+        self.push(b as char);
+    }
+    #[inline]
+    fn push_str(&mut self, s: &str) {
+        String::push_str(self, s);
+    }
+    #[inline]
+    fn last_byte(&self) -> Option<u8> {
+        self.as_bytes().last().copied()
+    }
+}
+
+struct CountSink {
+    counts: [i64; 128],
+    last: Option<u8>,
+}
+
+impl Sink for CountSink {
+    #[inline]
+    fn push_byte(&mut self, b: u8) {
+        if b < 128 {
+            self.counts[b as usize] += 1;
+        }
+        self.last = Some(b);
+    }
+    #[inline]
+    fn push_str(&mut self, s: &str) {
+        let bytes = s.as_bytes();
+        if let Some(&last) = bytes.last() {
+            for &b in bytes {
+                if b < 128 {
+                    self.counts[b as usize] += 1;
+                }
+            }
+            self.last = Some(last);
+        }
+    }
+    #[inline]
+    fn last_byte(&self) -> Option<u8> {
+        self.last
+    }
+}
+
 pub fn print(ast: &Ast, source: &str) -> String {
     print_renamed(ast, source, &FxHashMap::default())
+}
+
+/// Count ASCII byte frequencies as [`print`] would emit them, without
+/// allocating an output buffer.
+pub fn ascii_counts(ast: &Ast, source: &str) -> [i64; 128] {
+    let empty = FxHashMap::default();
+    let mut printer = Printer {
+        ast,
+        source,
+        renames: &empty,
+        out: CountSink { counts: [0; 128], last: None },
+        semicolon: false,
+    };
+    printer.stmts(ast.body);
+    if printer.semicolon {
+        printer.out.push_byte(b';');
+    }
+    printer.out.counts
 }
 
 /// Print with each identifier whose byte offset is a key of `renames` spelled
@@ -36,16 +106,16 @@ pub fn print_renamed(ast: &Ast, source: &str, renames: &FxHashMap<u32, String>) 
     let mut printer = Printer { ast, source, renames, out: String::with_capacity(source.len()), semicolon: false };
     printer.stmts(ast.body);
     if printer.semicolon {
-        printer.out.push(';');
+        printer.out.push_byte(b';');
     }
     printer.out
 }
 
-struct Printer<'a> {
+struct Printer<'a, S: Sink> {
     ast: &'a Ast,
     source: &'a str,
     renames: &'a FxHashMap<u32, String>,
-    out: String,
+    out: S,
     /// A statement ended and its `;` isn't written yet: the next `push`
     /// writes it, unless the next text is the `}` closing the list, where
     /// automatic semicolon insertion supplies it.
@@ -76,15 +146,15 @@ const fn expr_prec(expr: Expr) -> u8 {
     }
 }
 
-impl Printer<'_> {
+impl<S: Sink> Printer<'_, S> {
     fn push(&mut self, text: &str) {
         if std::mem::take(&mut self.semicolon) && !text.starts_with('}') {
-            self.out.push(';');
+            self.out.push_byte(b';');
         }
-        if let (Some(&a), Some(&b)) = (self.out.as_bytes().last(), text.as_bytes().first())
+        if let (Some(a), Some(&b)) = (self.out.last_byte(), text.as_bytes().first())
             && fuses(a, b)
         {
-            self.out.push(' ');
+            self.out.push_byte(b' ');
         }
         self.out.push_str(text);
     }
@@ -534,10 +604,10 @@ impl Printer<'_> {
             if let Some(&e) = exprs.get(i) {
                 self.out.push_str("${");
                 self.expr(e, prec::SEQ);
-                self.out.push('}');
+                self.out.push_byte(b'}');
             }
         }
-        self.out.push('`');
+        self.out.push_byte(b'`');
     }
 
     fn expr_inner(&mut self, expr: Expr) {
