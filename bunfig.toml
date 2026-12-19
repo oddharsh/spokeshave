@@ -22,3 +22,22 @@ ignorePatterns = [
   "tasks/js/hard-cases.js",
   "tasks/js/scope-cases.js",
 ]
+
+[lint.rules]
+# `bun lint --type-aware` (Bun 1.5) turns on the typed rules. The promise and
+# exhaustiveness ones stay on. The `any` family is off: yuku and terser hand
+# their ASTs over untyped, so on 2026-12-19 it flagged 1,669 reads of them, and
+# the template and base-to-string rules flagged 10 values already narrowed by a
+# typeof held in a variable.
+"@typescript-eslint/no-unsafe-member-access" = "off"
+"@typescript-eslint/no-unsafe-assignment" = "off"
+"@typescript-eslint/no-unsafe-argument" = "off"
+"@typescript-eslint/no-unsafe-call" = "off"
+"@typescript-eslint/no-unsafe-return" = "off"
+"@typescript-eslint/restrict-template-expressions" = "off"
+"@typescript-eslint/restrict-plus-operands" = "off"
+"@typescript-eslint/no-base-to-string" = "off"
+"@typescript-eslint/require-await" = "off"
+"@typescript-eslint/no-redundant-type-constituents" = "off"
+"@typescript-eslint/no-unnecessary-type-assertion" = "off"
+"typescript/switch-exhaustiveness-check" = "error"

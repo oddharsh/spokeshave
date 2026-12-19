@@ -133,6 +133,66 @@ test("the oracle records how a callback's promise settles", async () => {
   ).toMatchObject({ kind: "same" });
 });
 
+// Pinned from a corpus run on 2026-12-19: 114 rejections nobody handled left
+// the sandbox, and the run exited 1 after every file had its pick.
+test("the oracle records a rejection nobody handles and keeps it in the sandbox", () => {
+  const run = Bun.spawnSync([
+    process.execPath,
+    join(import.meta.dir, "fixtures/oracle-rejections.ts"),
+  ]);
+  expect(run.stderr.toString()).toBe("");
+  expect(run.exitCode).toBe(0);
+  const { verdicts, listeners } = JSON.parse(run.stdout.toString());
+  expect(listeners).toBe(0);
+  expect(verdicts).toEqual([
+    { kind: "same", effects: 8 },
+    {
+      kind: "different",
+      world: "deep",
+      at: 0,
+      source: "unhandled TypeError",
+      candidate: "unhandled RangeError",
+    },
+    {
+      kind: "different",
+      world: "deep",
+      at: 0,
+      source: "unhandled TypeError",
+      candidate: "globals ",
+    },
+    { kind: "same", effects: 4 },
+    {
+      kind: "different",
+      world: "deep",
+      at: 0,
+      source: "unhandled TypeError",
+      candidate: "unhandled RangeError",
+    },
+    {
+      kind: "different",
+      world: "deep",
+      at: 0,
+      source: "unhandled RangeError",
+      candidate: "unhandled TypeError",
+    },
+  ]);
+  const host = Bun.spawnSync([
+    process.execPath,
+    join(import.meta.dir, "fixtures/oracle-host-rejection.ts"),
+  ]);
+  expect(host.stderr.toString()).toContain("error: the host's own rejection");
+  expect(host.stdout.toString()).toBe("");
+  expect(host.exitCode).toBe(1);
+  const handled = Bun.spawnSync([
+    process.execPath,
+    join(import.meta.dir, "fixtures/oracle-host-rejection.ts"),
+    "listener",
+  ]);
+  expect(handled.stderr.toString()).toBe("");
+  expect(handled.stdout.toString()).toBe("the host's timer\n");
+  expect(handled.exitCode).toBe(0);
+});
+
 // Pinned from the first corpus run: Bun's bundler treats a classic script as a
 // module and drops a top-level var that is really a global.
 test("the oracle rejects a dropped global, and minify falls back from it", async () => {

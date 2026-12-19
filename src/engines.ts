@@ -71,7 +71,7 @@ const oxc: Engine = {
   },
 };
 
-// Bun has no single-file minify API (Bun.minify is undefined as of 1.4.4), so
+// Bun has no single-file minify API (Bun.minify is undefined as of 1.5.0), so
 // this goes through the bundler with every import external. The bundler always
 // treats its input as a module, so on a classic script it can drop top-level
 // declarations that are really globals. The oracle compares the globals a run
