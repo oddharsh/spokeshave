@@ -76,3 +76,33 @@ fn inline_callback_errors_fail_the_page() {
         "<p>no blocks"
     );
 }
+
+#[test]
+fn sota_extras_handles_json_style_attr_and_input_text() {
+    let seen = RefCell::new(Vec::new());
+    let hook = |kind: InlineKind, body: &str| {
+        seen.borrow_mut().push((kind, body.to_owned()));
+        Ok(body.replace(' ', ""))
+    };
+    let options = Options {
+        omit_head_body_start_tags: true,
+        sota_extras: true,
+        inline: Some(&hook),
+    };
+    let out = minify(
+        "<!doctype html><html><head><title>t</title></head><body><p style=\"color: red; \">hi</p><input type=\"text\" name=\"q\"><script type=\"application/ld+json\"> { \"a\": 1 } </script></body></html>",
+        &options,
+    )
+    .unwrap();
+    assert_eq!(
+        out,
+        "<!doctype html><html><title>t</title><p style=color:red;>hi</p><input name=q><script type=application/ld+json>{\"a\":1}</script>"
+    );
+    assert_eq!(
+        *seen.borrow(),
+        vec![
+            (InlineKind::StyleAttr, "color: red;".to_owned()),
+            (InlineKind::Json, "{ \"a\": 1 }".to_owned()),
+        ]
+    );
+}
