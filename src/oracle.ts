@@ -312,6 +312,36 @@ const errorName = (e: unknown): string => {
   return typeof e;
 };
 
+// A promise the code under test rejects and never handles is an effect too,
+// and without a handler it leaves the sandbox: Bun prints it and exits 1 once
+// the whole process ends. Each live run registers its context's Promise, so a
+// rejection lands in the trace of the run whose realm made it, even with two
+// compares at once. Any other rejection gets Bun's default treatment back.
+const liveRuns = new Map<PromiseConstructor, Recorder>();
+
+const onUnhandledRejection = (reason: unknown, promise: Promise<unknown>) => {
+  for (const [SandboxPromise, rec] of liveRuns) {
+    if (promise instanceof SandboxPromise) {
+      record(rec, `unhandled ${errorName(reason)}`);
+      return;
+    }
+  }
+  console.error(reason);
+  process.exitCode = 1;
+};
+
+const enterRun = (SandboxPromise: PromiseConstructor, rec: Recorder) => {
+  if (liveRuns.size === 0)
+    process.on("unhandledRejection", onUnhandledRejection);
+  liveRuns.set(SandboxPromise, rec);
+};
+
+const leaveRun = (SandboxPromise: PromiseConstructor) => {
+  liveRuns.delete(SandboxPromise);
+  if (liveRuns.size === 0)
+    process.off("unhandledRejection", onUnhandledRejection);
+};
+
 const run = async (
   input: OracleInput,
   names: Set<string>,
@@ -324,6 +354,11 @@ const run = async (
   const { stub, describe } = makeStubs(rec, world, assigned);
   let hung: string | undefined;
   const context = vm.createContext({});
+  const SandboxPromise: PromiseConstructor = vm.runInContext(
+    "Promise",
+    context,
+  );
+  enterRun(SandboxPromise, rec);
   const builtins = new Set(
     vm.runInContext(
       "Object.getOwnPropertyNames(globalThis)",
@@ -425,6 +460,7 @@ const run = async (
     }
   }
   await drainMicrotasks();
+  leaveRun(SandboxPromise);
 
   const after = vm.runInContext(
     "Object.getOwnPropertyNames(globalThis)",
