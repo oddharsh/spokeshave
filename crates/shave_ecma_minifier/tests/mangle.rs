@@ -44,3 +44,36 @@ fn checked_trees_replay_seeded_names_without_touching_globals() {
     }
     assert!(Checked::parse("eval('x')".to_owned(), SourceKind::Script).is_err());
 }
+
+#[test]
+fn native_allocation_replays_and_rejects_capture() {
+    use shave_ecma_minifier::Checked;
+    let source = "function kept(first,second){return [first,second,external]}";
+    let parse = || Checked::parse(source.to_owned(), SourceKind::Script).unwrap();
+    let mut trace = Vec::new();
+    let code = parse().emit(7, Default::default(), None, Some(&mut trace)).unwrap();
+    let names: Vec<_> = trace.iter().map(|(name, _)| name.clone()).collect();
+    let replay = |names: &[String]| parse().emit(0, Default::default(), Some(names), None);
+    assert_eq!(replay(&names).unwrap(), code);
+    assert_eq!(replay(&["".into(), "q".into(), "r".into()]).unwrap(), "function kept(q,r){return[q,r,external]}");
+    for bad in ["r", "kept", "external", "let", "eval", "0x", "a()", ""] {
+        assert!(replay(&["".into(), bad.into(), "r".into()]).is_err(), "{bad:?}");
+    }
+    assert!(replay(&names[1..]).is_err());
+    assert!(replay(&["x".into(), "q".into(), "r".into()]).is_err());
+}
+
+#[test]
+fn compacts_matching_exits_and_preserves_observable_catches() {
+    use shave_ecma_minifier::{Checked, compress::Choices};
+    let run = |body: &str| {
+        Checked::parse(format!("function f(){{{body}}}"), SourceKind::Script)
+            .unwrap()
+            .emit(0, Choices { compact_guards: true, keep_exits: true, ..Default::default() }, None, None)
+            .unwrap()
+    };
+    assert_eq!(run("if(a())return;if(b())return;c()"), "function f(){if(a()||b())return;c()}");
+    assert!(run("try{a()}catch(unused){b()}").contains("catch{"));
+    assert!(run("try{a()}catch(error){b(error)}").contains("catch("));
+    assert!(run("try{a()}catch({message}){b()}").contains("catch({"));
+}

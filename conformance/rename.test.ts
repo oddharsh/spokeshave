@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { ENGINES } from "../src/engines.ts";
 import {
   alphaEquivalent,
+  assertMatchingBindings,
+  renamedBindings,
   applyRenames,
   renameForBrotli,
   shuffleNames,
@@ -104,4 +106,25 @@ test("shuffleNames permutes names within a length, and never takes a global's na
   ).toBe("function g(a){return a+1}function f(b){return b+2}g(f);");
   const global = "function g(b){return b}function f(a){return a+b}g(f);";
   expect(shuffleNames(global, 2, script)).toBe(global);
+});
+
+test("native replay uses UTF-8 offsets and checks the served binding order", () => {
+  const source = 'log("é");function f(x,y){return x+y}';
+  const renamed = 'log("é");function f(q,r){return q+r}';
+  const offset = Buffer.byteLength('log("é");function f(');
+  expect([...renamedBindings(source, renamed, script)]).toEqual([
+    [offset, "q"],
+    [offset + 2, "r"],
+  ]);
+  expect(() =>
+    assertMatchingBindings(
+      source,
+      "/*! banner */" + source.replace("é", "renamed"),
+      script,
+    ),
+  ).not.toThrow();
+  expect(() => assertMatchingBindings(source, renamed, script)).toThrow();
+  expect(() =>
+    renamedBindings(source, renamed.replace("q+r", "r+q"), script),
+  ).toThrow();
 });

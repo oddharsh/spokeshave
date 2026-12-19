@@ -27,6 +27,7 @@ pub struct Compressor<'a> {
     /// Off at first: the passes between folds look for declarations at the top
     /// of a function, and the wrapping hides them.
     wrap_exits: bool,
+    choices: Choices,
 }
 
 /// Rounds of unused-binding removal before giving up on a fixed point; each
@@ -34,19 +35,35 @@ pub struct Compressor<'a> {
 /// brotli over the 27 tuned scripts, 2026-12-15).
 const MAX_ROUNDS: usize = 64;
 
+/// Offline search choices. The default follows the original compressor.
+#[derive(Clone, Copy, Default)]
+pub struct Choices {
+    pub keep_declaration_order: bool,
+    pub keep_functions: bool,
+    pub keep_exits: bool,
+    pub keep_const: bool,
+    pub compact_guards: bool,
+}
+
 pub fn compress(ast: &mut Ast, text: &mut String) {
-    let mut c = Compressor { ast, text, wrap_exits: false };
+    compress_with(ast, text, Choices::default());
+}
+
+pub fn compress_with(ast: &mut Ast, text: &mut String, choices: Choices) {
+    let mut c = Compressor { ast, text, wrap_exits: false, choices };
     c.literals();
     c.bare_keys();
     c.raw_non_ascii();
-    c.lets();
+    if !choices.keep_const {
+        c.lets();
+    }
     c.drop_new();
     c.nullish();
     c.typeof_undefined();
     c.join_strings();
     c.fold();
     c.rounds();
-    c.wrap_exits = true;
+    c.wrap_exits = !choices.keep_exits;
     c.fold();
     c.rounds();
     c.numbers();
@@ -100,7 +117,12 @@ impl Compressor<'_> {
                 self.ast.fns[index].body = match *self.ast.stmts_of(folded) {
                     // `=>{return x}` to `=>x`; the printer parenthesizes an
                     // object or a sequence.
-                    [only] if self.ast.fns[index].is_arrow && let Stmt::Return(Some(value)) = self.ast.stmt(only) => FnBody::Expr(value),
+                    [only]
+                        if self.ast.fns[index].is_arrow
+                            && let Stmt::Return(Some(value)) = self.ast.stmt(only) =>
+                    {
+                        FnBody::Expr(value)
+                    }
                     _ => FnBody::Block(folded),
                 };
             }
@@ -194,7 +216,11 @@ impl Compressor<'_> {
             return self.add(Expr::Assign(AssignOp::Assign, x, value));
         }
         let (test, yes, no) = match self.ast.expr(test) {
-            _ if let (negated, cost) = self.negated(test) && cost < 0 => (negated, no, yes),
+            _ if let (negated, cost) = self.negated(test)
+                && cost < 0 =>
+            {
+                (negated, no, yes)
+            }
             _ => (test, yes, no),
         };
         self.add(Expr::Cond(test, yes, no))
@@ -203,7 +229,9 @@ impl Compressor<'_> {
     /// Two names or constants spelled the same.
     fn same_leaf(&self, a: ExprId, b: ExprId) -> bool {
         match (self.ast.expr(a), self.ast.expr(b)) {
-            (Expr::Ident(a), Expr::Ident(b)) | (Expr::Num(a), Expr::Num(b)) | (Expr::Str(a), Expr::Str(b)) => a.text(self.text) == b.text(self.text),
+            (Expr::Ident(a), Expr::Ident(b)) | (Expr::Num(a), Expr::Num(b)) | (Expr::Str(a), Expr::Str(b)) => {
+                a.text(self.text) == b.text(self.text)
+            }
             (Expr::Unary(op, a), Expr::Unary(other, b)) => op == other && matches!(self.ast.expr(a), Expr::Num(_)) && self.same_leaf(a, b),
             (Expr::Null, Expr::Null) => true,
             _ => false,
@@ -381,7 +409,7 @@ impl Compressor<'_> {
         {
             out.pop();
         }
-        if body != Body::Block {
+        if body != Body::Block && !self.choices.keep_declaration_order {
             // Declarations hoist, so where they sit doesn't matter; together, the
             // statements they separated merge.
             let (declared, rest): (Vec<StmtId>, Vec<StmtId>) = out[floor..].iter().partition(|&&s| matches!(self.ast.stmt(s), Stmt::FnDecl(_)));
@@ -424,6 +452,14 @@ impl Compressor<'_> {
             (Stmt::Expr(a), Stmt::Throw(b)) => Stmt::Throw(self.seq(a, b)),
             (Stmt::Expr(a), Stmt::If(test, cons, alt)) => Stmt::If(self.seq(a, test), cons, alt),
             (Stmt::Expr(a), Stmt::Switch(disc, cases)) => Stmt::Switch(self.seq(a, disc), cases),
+            // Two adjacent guards jumping to the same destination evaluate left to right.
+            (Stmt::If(a, x, None), Stmt::If(b, y, None))
+                if self.choices.compact_guards
+                    && self.ast.stmt(x) == self.ast.stmt(y)
+                    && matches!(self.ast.stmt(x), Stmt::Return(None) | Stmt::Break | Stmt::Continue) =>
+            {
+                Stmt::If(self.add(Expr::Binary(BinaryOp::Or, a, b)), x, None)
+            }
             // `if (a) return x; return y;`
             (Stmt::If(test, cons, None), Stmt::Return(no)) => {
                 let Stmt::Return(yes) = self.ast.stmt(cons) else { return None };

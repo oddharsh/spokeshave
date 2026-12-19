@@ -47,29 +47,8 @@ pub fn mangle(scopes: &Scopes, source: &str, sample: &str) -> Renames {
 /// one-byte names, after reservation, so slot interference cannot change.
 pub fn mangle_seeded(scopes: &Scopes, source: &str, sample: &str, mut seed: u32) -> Renames {
     let symbol_count = scopes.symbol_scope.len();
-    let scope_count = scopes.parent.len();
-    let words = scope_count.div_ceil(64);
-
-    // 1. Each symbol's live scopes.
-    let mut live: Vec<Vec<u32>> = vec![Vec::new(); symbol_count];
-    let mut seen = vec![u32::MAX; scope_count];
-    for o in &scopes.occurrences {
-        let symbol = o.symbol as usize;
-        let home = scopes.symbol_scope[symbol];
-        let mut scope = o.scope;
-        loop {
-            assert_ne!(scope, NO_SCOPE, "an occurrence sits inside its symbol's scope");
-            if seen[scope as usize] == o.symbol {
-                break;
-            }
-            seen[scope as usize] = o.symbol;
-            live[symbol].push(scope);
-            if scope == home {
-                break;
-            }
-            scope = scopes.parent[scope as usize];
-        }
-    }
+    let words = scopes.parent.len().div_ceil(64);
+    let live = live_scopes(scopes);
 
     // 2. Slots, in scope pre-order (scope ids are pre-order) then declaration order.
     let mut order: Vec<u32> = (0..symbol_count as u32).filter(|&s| !scopes.symbol_pinned[s as usize]).collect();
@@ -93,13 +72,7 @@ pub fn mangle_seeded(scopes: &Scopes, source: &str, sample: &str, mut seed: u32)
     }
 
     // 3. Names for slots, in slot order.
-    let mut reserved: FxHashSet<&str> = KEYWORDS.iter().copied().collect();
-    reserved.extend(scopes.unresolved.iter().map(|u| u.span.text(source)));
-    for symbol in 0..symbol_count {
-        if scopes.symbol_pinned[symbol] {
-            reserved.insert(scopes.symbol_decl[symbol].text(source));
-        }
-    }
+    let reserved = reserved(scopes, source);
     let renamed_text = scopes.occurrences.iter().filter(|o| !scopes.symbol_pinned[o.symbol as usize]).map(|o| o.span);
     let (first, rest) = alphabet(sample, source, renamed_text);
     let mut slot_name = vec![String::new(); slot_live.len()];
@@ -137,6 +110,85 @@ pub fn mangle_seeded(scopes: &Scopes, source: &str, sample: &str, mut seed: u32)
         }
     }
     renames
+}
+
+fn live_scopes(scopes: &Scopes) -> Vec<Vec<u32>> {
+    let symbol_count = scopes.symbol_scope.len();
+    let scope_count = scopes.parent.len();
+
+    // 1. Each symbol's live scopes.
+    let mut live: Vec<Vec<u32>> = vec![Vec::new(); symbol_count];
+    let mut seen = vec![u32::MAX; scope_count];
+    for o in &scopes.occurrences {
+        let symbol = o.symbol as usize;
+        let home = scopes.symbol_scope[symbol];
+        let mut scope = o.scope;
+        loop {
+            assert_ne!(scope, NO_SCOPE, "an occurrence sits inside its symbol's scope");
+            if seen[scope as usize] == o.symbol {
+                break;
+            }
+            seen[scope as usize] = o.symbol;
+            live[symbol].push(scope);
+            if scope == home {
+                break;
+            }
+            scope = scopes.parent[scope as usize];
+        }
+    }
+
+    live
+}
+
+fn reserved<'a>(scopes: &Scopes, source: &'a str) -> FxHashSet<&'a str> {
+    let mut reserved: FxHashSet<&str> = KEYWORDS.iter().copied().collect();
+    reserved.extend(scopes.unresolved.iter().map(|u| u.span.text(source)));
+    for symbol in 0..scopes.symbol_scope.len() {
+        if scopes.symbol_pinned[symbol] {
+            reserved.insert(scopes.symbol_decl[symbol].text(source));
+        }
+    }
+    reserved
+}
+
+/// Validate a stored coloring against today's scopes. A name cannot claim
+/// the same live scope twice, or hide a global or a pinned declaration.
+pub fn replay(scopes: &Scopes, source: &str, names: &[String]) -> Result<Renames, &'static str> {
+    if names.len() != scopes.symbol_scope.len() {
+        return Err("binding count changed");
+    }
+    let reserved = reserved(scopes, source);
+    let live = live_scopes(scopes);
+    let mut used = FxHashMap::default();
+    for (symbol, name) in names.iter().enumerate() {
+        if scopes.symbol_pinned[symbol] {
+            if !name.is_empty() {
+                return Err("cannot rename a pinned binding");
+            }
+            continue;
+        }
+        if name.is_empty()
+            || !name.bytes().enumerate().all(|(i, b)| b.is_ascii_alphabetic() || matches!(b, b'_' | b'$') || i > 0 && b.is_ascii_digit())
+            || reserved.contains(name.as_str())
+        {
+            return Err("invalid or reserved name");
+        }
+        for &scope in &live[symbol] {
+            if let Some(previous) = used.insert((scope, name.as_str()), symbol)
+                && previous != symbol
+            {
+                return Err("overlapping live scopes");
+            }
+        }
+    }
+    let mut renames = Renames::default();
+    for o in &scopes.occurrences {
+        let name = &names[o.symbol as usize];
+        if !name.is_empty() && name != o.span.text(source) {
+            renames.insert(o.span.start, name.clone());
+        }
+    }
+    Ok(renames)
 }
 
 /// Identifier characters by frequency in `sample`, minus the names about to

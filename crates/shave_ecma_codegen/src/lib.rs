@@ -33,7 +33,13 @@ pub fn print(ast: &Ast, source: &str) -> String {
 /// Print with each identifier whose byte offset is a key of `renames` spelled
 /// as its value (shave_ecma_mangler builds the map).
 pub fn print_renamed(ast: &Ast, source: &str, renames: &FxHashMap<u32, String>) -> String {
-    let mut printer = Printer { ast, source, renames, out: String::with_capacity(source.len()), semicolon: false };
+    print_traced(ast, source, renames, None)
+}
+
+/// Optionally record the first output byte of each emitted local identifier.
+/// The offline trainer uses this to connect a printed binding to its original span.
+pub fn print_traced(ast: &Ast, source: &str, renames: &FxHashMap<u32, String>, trace: Option<&mut FxHashMap<u32, u32>>) -> String {
+    let mut printer = Printer { ast, source, renames, trace, out: String::with_capacity(source.len()), semicolon: false };
     printer.stmts(ast.body);
     if printer.semicolon {
         printer.out.push(';');
@@ -45,6 +51,7 @@ struct Printer<'a> {
     ast: &'a Ast,
     source: &'a str,
     renames: &'a FxHashMap<u32, String>,
+    trace: Option<&'a mut FxHashMap<u32, u32>>,
     out: String,
     /// A statement ended and its `;` isn't written yet: the next `push`
     /// writes it, unless the next text is the `}` closing the list, where
@@ -71,7 +78,9 @@ const fn expr_prec(expr: Expr) -> u8 {
         Expr::Update { prefix: false, .. } => prec::POSTFIX,
         Expr::Chain(_) => prec::CHAIN,
         // `new` always prints its argument list, so it binds like a call.
-        Expr::New { .. } | Expr::Call { .. } | Expr::Member { .. } | Expr::Index { .. } | Expr::Tagged { .. } | Expr::ImportCall(_) => prec::CALL,
+        Expr::New { .. } | Expr::Call { .. } | Expr::Member { .. } | Expr::Index { .. } | Expr::Tagged { .. } | Expr::ImportCall(_) => {
+            prec::CALL
+        }
         _ => prec::PRIMARY,
     }
 }
@@ -96,10 +105,10 @@ impl Printer<'_> {
 
     /// An identifier, renamed if the mangler renamed it.
     fn name(&mut self, span: Span) {
-        let renames = self.renames;
-        match renames.get(&span.start) {
-            Some(name) => self.push(name),
-            None => self.span(span),
+        let name = self.renames.get(&span.start).map_or_else(|| span.text(self.source), String::as_str);
+        self.push(name);
+        if let Some(trace) = &mut self.trace {
+            trace.insert(span.start, (self.out.len() - name.len()) as u32);
         }
     }
 

@@ -52,11 +52,45 @@ impl Checked {
     }
 
     pub fn finish(self, _program: &ProgramFacts, seed: u32) -> String {
+        self.emit(seed, Default::default(), None, None).expect("no stored allocation")
+    }
+
+    /// Search records each symbol's printed byte offsets and its assigned name.
+    /// Replay goes straight from checked assignments to the final print.
+    pub fn emit(
+        self,
+        seed: u32,
+        choices: compress::Choices,
+        names: Option<&[String]>,
+        training: Option<&mut Vec<(String, Vec<u32>)>>,
+    ) -> Result<String, Vec<Diagnostic>> {
         let Self { mut ast, mut text, .. } = self;
-        compress::compress(&mut ast, &mut text);
+        compress::compress_with(&mut ast, &mut text, choices);
         let scopes = shave_ecma_scope::analyze(&ast, &text);
-        let sample = shave_ecma_codegen::print(&ast, &text);
-        let renames = shave_ecma_mangler::mangle_seeded(&scopes, &text, &sample, seed);
-        shave_ecma_codegen::print_renamed(&ast, &text, &renames)
+        let renames = if let Some(names) = names {
+            shave_ecma_mangler::replay(&scopes, &text, names)
+                .map_err(|why| vec![Diagnostic::new(format!("invalid JS pick: {why}"), 0, 0)])?
+        } else {
+            let sample = shave_ecma_codegen::print(&ast, &text);
+            shave_ecma_mangler::mangle_seeded(&scopes, &text, &sample, seed)
+        };
+        let Some(rows) = training else { return Ok(shave_ecma_codegen::print_renamed(&ast, &text, &renames)) };
+        rows.clear();
+        let mut trace = rustc_hash::FxHashMap::default();
+        let code = shave_ecma_codegen::print_traced(&ast, &text, &renames, Some(&mut trace));
+        for (index, span) in scopes.symbol_decl.iter().enumerate() {
+            let name = if scopes.symbol_pinned[index] {
+                String::new()
+            } else {
+                renames.get(&span.start).cloned().unwrap_or_else(|| span.text(&text).to_owned())
+            };
+            rows.push((name, Vec::new()));
+        }
+        for o in &scopes.occurrences {
+            if let Some(&offset) = trace.get(&o.span.start) {
+                rows[o.symbol as usize].1.push(offset);
+            }
+        }
+        Ok(code)
     }
 }

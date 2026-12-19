@@ -65,7 +65,7 @@ impl Compressor<'_> {
             }
         }
         let mut removed: FxHashSet<u32> = FxHashSet::default();
-        let mut moved_function = false;
+        let mut moved_function = self.choices.keep_functions;
         let mut changed = false;
         for list in lists {
             let ids = self.ast.stmts_of(list).to_vec();

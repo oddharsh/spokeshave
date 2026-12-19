@@ -68,6 +68,23 @@ impl Compressor<'_> {
                 _ => {}
             }
         }
+        // Destructuring can invoke getters even when no binding is used.
+        // A var of the same name in the handler can initialize the catch
+        // binding. Keep the parameter when another declaration could alias it.
+        if self.choices.compact_guards {
+            for t in &mut self.ast.tries {
+                if let Some(id) = t.param
+                    && let Expr::Ident(s) = self.ast.exprs[id.index()]
+                    && unread(s)
+                    && !scopes.occurrences.iter().any(|o| {
+                        o.is_decl && o.scope != scopes.symbol_scope[o.symbol as usize] && o.span.text(self.text) == s.text(self.text)
+                    })
+                {
+                    t.param = None;
+                    changed = true;
+                }
+            }
+        }
         for index in 0..self.ast.fns.len() {
             let f = FnId(index as u32);
             let function = self.ast.fns[index];

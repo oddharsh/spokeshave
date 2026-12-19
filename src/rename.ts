@@ -292,6 +292,7 @@ function renameEach(
   live: Binding[],
   globals: Set<string>,
   state: { size: number; quality: number },
+  wide: boolean,
 ) {
   const byScope = new Map<any, Binding[]>();
   for (const b of all)
@@ -316,17 +317,18 @@ function renameEach(
     }
   const common = [...new Set(live.map((b) => b.name))]
     .filter((n) => !globals.has(n) && !RESERVED.has(n))
-    .slice(0, 4);
+    .slice(0, wide ? 14 : 4);
   const order = [...live].sort(
     (a, b) =>
       b.occurrences.length - a.occurrences.length ||
       a.occurrences[0]!.start - b.occurrences[0]!.start,
   );
+  const limit = wide ? 12000 : 4000;
   let evaluations = 0;
-  for (let pass = 0; pass < 2 && evaluations < 4000; pass++) {
+  for (let pass = 0; pass < 2 && evaluations < limit; pass++) {
     let improved = false;
     for (const b of order) {
-      if (evaluations >= 4000) break;
+      if (evaluations >= limit) break;
       const score = new Map<string, number>();
       for (const o of b.occurrences)
         for (const [n, c] of context.get(keyOf(o)) ?? [])
@@ -368,14 +370,15 @@ export type RenameResult = {
 export function renameForBrotli(
   code: string,
   options: RenameOptions,
+  wide = false,
 ): RenameResult {
   const { all, live, globals } = analyse(code, options);
   // Large files score with q9 during the search to bound its time; the result
   // is judged at q11 either way.
-  const state = { quality: code.length > 40_000 ? 9 : 11, size: 0 };
+  const state = { quality: !wide && code.length > 40_000 ? 9 : 11, size: 0 };
   state.size = brotli(code, state.quality);
   swapNames(code, all, live, state);
-  renameEach(code, all, live, globals, state);
+  renameEach(code, all, live, globals, state, wide);
   const out = render(code, all);
   const before = brotli(code, 11);
   const after = brotli(out, 11);
@@ -385,4 +388,42 @@ export function renameForBrotli(
     b.name === b.original ? [] : [[i, b.name]],
   );
   return { code: out, map, before, after };
+}
+
+// Map a proven rename back to the byte offsets of the original print.
+// Terser counts UTF-16 code units, while the native printer counts UTF-8.
+export function renamedBindings(
+  code: string,
+  output: string,
+  options: RenameOptions,
+): Map<number, string> {
+  if (!alphaEquivalent(code, output, options))
+    throw new Error("binding replay changed the program");
+  const before = analyse(code, options).live;
+  const after = analyse(output, options).live;
+  const edits = new Map<number, string>();
+  let at = 0,
+    bytes = 0;
+  for (const [i, b] of before.entries()) {
+    const name = after[i]!.name;
+    if (name === b.name) continue;
+    const start = b.occurrences[0]!.start;
+    bytes += Buffer.byteLength(code.slice(at, start));
+    at = start;
+    edits.set(bytes, name);
+  }
+  return edits;
+}
+
+// A source banner and rewritten string literals leave the binding order
+// intact. Refuse to transfer a map from a build with different bindings.
+export function assertMatchingBindings(
+  input: string,
+  served: string,
+  options: RenameOptions,
+) {
+  const signature = (code: string) =>
+    analyse(code, options).live.map((b) => [b.name, b.occurrences.length]);
+  if (JSON.stringify(signature(input)) !== JSON.stringify(signature(served)))
+    throw new Error("expected a site build made with these JS picks");
 }

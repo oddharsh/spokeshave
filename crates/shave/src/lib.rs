@@ -96,12 +96,36 @@ pub struct Timings {
 }
 
 /// Per-file choices found offline. Zero/default reproduces ordinary minification.
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Pick {
     pub seed: u32,
+    pub variant: u8,
+    pub allocation: Option<Allocation>,
     pub sort_by_name: bool,
     pub omit_head_body_start_tags: bool,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Allocation {
+    pub source_hash: u32,
+    pub names: Vec<String>,
+}
+
+impl Pick {
+    pub fn choices(&self) -> Result<shave_ecma_minifier::compress::Choices, Vec<Diagnostic>> {
+        if self.variant >= 32 {
+            return Err(vec![Diagnostic::new("unknown JS variant", 0, 0)]);
+        }
+        Ok(shave_ecma_minifier::compress::Choices {
+            keep_declaration_order: self.variant & 1 != 0,
+            keep_functions: self.variant & 2 != 0,
+            keep_exits: self.variant & 4 != 0,
+            keep_const: self.variant & 8 != 0,
+            compact_guards: self.variant & 16 != 0,
+        })
+    }
 }
 
 enum Prepared {
@@ -145,9 +169,14 @@ fn merge(loaded: &[Loaded]) -> ProgramFacts {
     program
 }
 
-fn minify(kind: Kind, prepared: Prepared, program: &ProgramFacts, pick: Pick) -> Result<String, Vec<Diagnostic>> {
+fn minify(kind: Kind, prepared: Prepared, program: &ProgramFacts, pick: &Pick) -> Result<String, Vec<Diagnostic>> {
     let source = match prepared {
-        Prepared::Js(js) => return Ok(js.finish(program, pick.seed)),
+        Prepared::Js(js) => {
+            if pick.variant == 0 && pick.allocation.is_none() {
+                return Ok(js.finish(program, pick.seed));
+            }
+            return js.emit(pick.seed, pick.choices()?, pick.allocation.as_ref().map(|a| a.names.as_slice()), None);
+        }
         Prepared::Text(text) => text,
     };
     let source = source.as_str();
@@ -200,7 +229,13 @@ pub fn run_with_picks(
                 let t = Instant::now();
                 let bytes_in = source.len();
                 let prepared = if input.kind == Kind::Js {
-                    Checked::parse(source, js_kind(&input)).map(|js| Prepared::Js(Box::new(js)))
+                    if let Some(allocation) = picks.get(&input.rel).and_then(|p| p.allocation.as_ref())
+                        && allocation.source_hash != shave_names::custom_properties::fnv1a(&source)
+                    {
+                        Err(vec![Diagnostic::new("stale JS allocation", 0, 0)])
+                    } else {
+                        Checked::parse(source, js_kind(&input)).map(|js| Prepared::Js(Box::new(js)))
+                    }
                 } else {
                     Ok(Prepared::Text(source))
                 };
@@ -220,11 +255,12 @@ pub fn run_with_picks(
 
     let started = Instant::now();
     let paths = staged.as_ref().map(|_| loaded.iter().map(|f| f.input.staged.clone()).collect::<Vec<_>>());
+    let default_pick = Pick::default();
     let mut outputs: Vec<Output> = loaded
         .into_par_iter()
         .map(|file| {
             let t = Instant::now();
-            let pick = picks.get(&file.input.rel).copied().unwrap_or_default();
+            let pick = picks.get(&file.input.rel).unwrap_or(&default_pick);
             let result = file.prepared.and_then(|parsed| minify(file.input.kind, parsed, &program, pick));
             let minify_us = micros(t);
             let (code, errors) = match result {
@@ -277,5 +313,28 @@ fn rename_across(paths: &[Option<String>], outputs: &mut [Output], staged: Stage
             NamesReport { renamed: renamed.map.len(), dropped: renamed.dropped.len(), ..report }
         }
         Err(errors) => NamesReport { errors: errors.iter().map(ToString::to_string).collect(), ..report },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_stale_and_unknown_picks() {
+        let file = Input {
+            rel: "guard.js".into(),
+            kind: Kind::Js,
+            module: true,
+            source: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"),
+            staged: None,
+        };
+        let hash = shave_names::custom_properties::fnv1a(&std::fs::read_to_string(&file.source).unwrap());
+        let pick = Pick { allocation: Some(Allocation { source_hash: hash ^ 1, names: vec![] }), ..Default::default() };
+        let picks = HashMap::from([(file.rel.clone(), pick)]);
+        let (outputs, ..) = run_with_picks(vec![file], None, &picks);
+        assert!(outputs[0].code.is_none());
+        assert!(outputs[0].errors[0].contains("stale JS allocation"));
+        assert!(Pick { variant: 32, ..Default::default() }.choices().is_err());
     }
 }

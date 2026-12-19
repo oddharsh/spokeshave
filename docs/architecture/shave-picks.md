@@ -65,3 +65,63 @@ user CPU. Replay won 14 wall pairs and all 20 CPU pairs. Wall time covers
 reading through minification and excludes writing results. CPU includes
 writing. Neither includes the offline search. CSS timing was mixed and
 should be treated as a tie. Remeasure on an idle host before setting budgets.
+
+## Deeper JavaScript search
+
+Use the same built site, adjusted corpus and absolute SITE path as above.
+The site supplies the reference CSS reservations. Its planner sees prefix
+decrements such as `--a` as custom properties, so changing one can shift
+unrelated CSS names. Training checks those tokens against the site's JS
+portfolio and tries another seed when necessary.
+
+```sh
+bun tasks/pick.ts "$out/corpus.json" "$out/deep.json" --deep-js
+target/release/examples/site "$out/deep.json" "$out/deep"
+```
+
+The trainer keeps the best compatible seed in contention. It scores 32
+combinations of declaration order, function inlining, exit wrapping,
+const retention and guard compaction. It tunes local names on a shortlist
+and tries two wider rounds on the leader. Each replacement must pass the
+VM comparison and replay byte for byte. The ordinary Rust driver compresses
+once and checks the saved allocation against live scopes, pinned names and
+globals. An FNV-1a source fingerprint catches stale inputs. It provides no
+authentication. Regenerate picks when the source, toolchain or site changes.
+
+For a second pass, build a temporary copy of the site with the first
+replay's scripts in place of the JS portfolio output before banners, import
+hashes and CSS rewrites. Pass that build's public directory to the trainer.
+It checks the binding order and tries renames scored on those built bytes.
+Rebuild and measure again because import hashes can change.
+
+```sh
+bun tasks/pick.ts "$out/corpus.json" "$out/refined.json" --deep-js "$prior_public"
+target/release/examples/site "$out/refined.json" "$out/refined"
+```
+
+This integration is experimental. The site still needs a build adapter
+and the two source edits above. Updating the site's spokeshave dependency
+also changes the digest of src/rename.ts, so refresh the site's stored
+rename maps when adopting it.
+
+### Results on the same 32 scripts
+
+| Stage                       | Site q11 | Refined shave q11 | Saved |
+| --------------------------- | -------: | ----------------: | ----: |
+| Before site binding renames |   100589 |             99828 |   761 |
+| After site binding renames  |    99902 |             99828 |    74 |
+| Built .js.br files          |   101656 |            101550 |   106 |
+
+The first two rows use the same shave output. The last counts each built
+script once without traffic weighting or dictionary compression. 21 shrank,
+one tied and ten grew. The biggest changes were lens.js (53 B smaller)
+and nav-pipes.js (64 B larger). All 32 passed the VM comparison against
+original inputs. Eight browser visits matched across 146 readings with
+class names enabled. Both builds returned 503 for the Lens browser backend,
+so its successful response path remains untested.
+
+The refinement search took 62 seconds offline. Over 40 alternating pairs
+after two warmups on the 363 inputs, median driver wall times were 34.19 ms
+for seed replay and 33.90 ms for refined replay. Treat wall time as a tie.
+Median paired user CPU fell 4.7% and improved in 38 pairs. These timings
+exclude search and the surrounding site build.
