@@ -29,12 +29,34 @@ pub struct Options<'a> {
 }
 
 pub fn minify(source: &str, options: &Options<'_>) -> Result<String, Vec<Diagnostic>> {
-    let mut ast = shave_ecma_parser::parse(source, options.kind == SourceKind::Module)?;
-    shave_ecma_dialect::check_ast(&ast, source).map_err(|refusal| vec![refusal])?;
-    let mut text = source.to_owned();
-    compress::compress(&mut ast, &mut text);
-    let scopes = shave_ecma_scope::analyze(&ast, &text);
-    let sample = shave_ecma_codegen::print(&ast, &text);
-    let renames = shave_ecma_mangler::mangle(&scopes, &text, &sample);
-    Ok(shave_ecma_codegen::print_renamed(&ast, &text, &renames))
+    Ok(Checked::parse(source.to_owned(), options.kind)?.finish(options.program))
+}
+
+/// A dialect-checked tree owns its source so spans can never be applied to
+/// another file. The site driver retains this across its global facts merge.
+pub struct Checked {
+    ast: shave_ecma_ast::Ast,
+    text: String,
+    facts: shave_ecma_dialect::FileFacts,
+}
+
+impl Checked {
+    pub fn parse(text: String, kind: SourceKind) -> Result<Self, Vec<Diagnostic>> {
+        let ast = shave_ecma_parser::parse(&text, kind == SourceKind::Module)?;
+        let facts = shave_ecma_dialect::check_ast(&ast, &text).map_err(|refusal| vec![refusal])?;
+        Ok(Self { ast, text, facts })
+    }
+
+    pub fn facts(&self) -> &shave_ecma_dialect::FileFacts {
+        &self.facts
+    }
+
+    pub fn finish(self, _program: &ProgramFacts) -> String {
+        let Self { mut ast, mut text, .. } = self;
+        compress::compress(&mut ast, &mut text);
+        let scopes = shave_ecma_scope::analyze(&ast, &text);
+        let sample = shave_ecma_codegen::print(&ast, &text);
+        let renames = shave_ecma_mangler::mangle(&scopes, &text, &sample);
+        shave_ecma_codegen::print_renamed(&ast, &text, &renames)
+    }
 }

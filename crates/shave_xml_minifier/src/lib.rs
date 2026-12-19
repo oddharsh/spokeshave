@@ -9,6 +9,8 @@
 
 mod path;
 
+use std::borrow::Cow;
+
 pub use shave_diagnostics::Diagnostic;
 
 #[derive(Clone, Debug, Default)]
@@ -48,7 +50,7 @@ struct Element<'a> {
 struct Attribute<'a> {
     name: &'a str,
     /// Decoded and normalized: literal tabs and newlines are already spaces.
-    value: String,
+    value: Cow<'a, str>,
     /// Byte range of the value between its quotes, for diagnostics.
     start: usize,
     end: usize,
@@ -226,8 +228,13 @@ impl<'a> Parser<'a> {
         if let Some(i) = raw.find('<') {
             return Err(self.error("`<` in an attribute value", start + i));
         }
-        let mut value = String::with_capacity(raw.len());
-        self.decode(raw, start, &mut value, true)?;
+        let value = if raw.contains(['&', '\r', '\n', '\t']) {
+            let mut value = String::with_capacity(raw.len());
+            self.decode(raw, start, &mut value, true)?;
+            Cow::Owned(value)
+        } else {
+            Cow::Borrowed(raw)
+        };
         self.pos = end + 1;
         Ok(Attribute { name, value, start, end })
     }
@@ -376,6 +383,14 @@ impl Printer {
     }
 
     fn attribute_value(&mut self, value: &str) {
+        // Plain attributes have already passed XML validation and contain
+        // neither entity references nor whitespace requiring normalization.
+        if !value.contains(['"', '&', '<', '\r', '\n', '\t']) {
+            self.out.push('"');
+            self.out.push_str(value);
+            self.out.push('"');
+            return;
+        }
         let doubles = value.bytes().filter(|&b| b == b'"').count();
         let singles = value.bytes().filter(|&b| b == b'\'').count();
         let quote = if doubles > singles { '\'' } else { '"' };

@@ -17,15 +17,14 @@ use super::inline::Node;
 use super::*;
 
 impl Compressor<'_> {
-    pub(super) fn flatten_iifes(&mut self) -> bool {
-        let scopes = shave_ecma_scope::analyze(self.ast, self.text);
+    pub(super) fn flatten_iifes(&mut self, scopes: &shave_ecma_scope::Scopes) -> bool {
         // Functions whose scope this round already changed: their scope facts
         // are stale, so they don't move again until the next round.
         let mut touched: FxHashSet<usize> = FxHashSet::default();
         let mut changed = false;
         if self.ast.is_module {
             assert_eq!(scopes.parent[0], NO_SCOPE, "scope 0 is the program");
-            if let Some(list) = self.flatten_in(self.ast.body, 0, &scopes, &mut touched) {
+            if let Some(list) = self.flatten_in(self.ast.body, 0, scopes, &mut touched) {
                 self.ast.body = list;
                 changed = true;
             }
@@ -36,7 +35,7 @@ impl Compressor<'_> {
                 continue;
             }
             let FnBody::Block(body) = self.ast.fns[index].body else { continue };
-            if let Some(list) = self.flatten_in(body, home, &scopes, &mut touched) {
+            if let Some(list) = self.flatten_in(body, home, scopes, &mut touched) {
                 self.ast.fns[index].body = FnBody::Block(list);
                 touched.insert(index);
                 changed = true;

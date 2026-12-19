@@ -257,7 +257,8 @@ pub(crate) struct Printer<'m, 'a> {
 
 impl Printer<'_, '_> {
     pub fn rules(&self, rules: &[Rule], out: &mut String) -> Result<(), Diagnostic> {
-        let mut pending: Vec<StyleRule> = Vec::new();
+        // Only adjacent rules can merge. Emit a rule as soon as its successor differs.
+        let mut pending: Option<StyleRule> = None;
         for rule in rules {
             let Rule::Style {
                 prelude,
@@ -278,7 +279,7 @@ impl Printer<'_, '_> {
                 block: String::new(),
                 mergeable: mergeable(prelude),
             };
-            match pending.last_mut() {
+            match pending.as_mut() {
                 // same selector, adjacent: one block, declarations in order
                 Some(last) if last.selector == next.selector => {
                     last.block.pop();
@@ -292,13 +293,16 @@ impl Printer<'_, '_> {
             }
             let mut next = next;
             print_block(declarations, |_| Context::Property, &mut next.block);
-            match pending.last_mut() {
+            match pending.as_mut() {
                 // same block, adjacent: one selector list
                 Some(last) if last.block == next.block && last.mergeable && next.mergeable => {
                     last.selector.push(',');
                     last.selector.push_str(&next.selector);
                 }
-                _ => pending.push(next),
+                _ => {
+                    flush(&mut pending, out);
+                    pending = Some(next);
+                }
             }
         }
         flush(&mut pending, out);
@@ -371,8 +375,8 @@ impl Printer<'_, '_> {
     }
 }
 
-fn flush(pending: &mut Vec<StyleRule>, out: &mut String) {
-    for p in pending.drain(..) {
+fn flush(pending: &mut Option<StyleRule>, out: &mut String) {
+    if let Some(p) = pending.take() {
         out.push_str(&p.selector);
         out.push_str(&p.block);
     }

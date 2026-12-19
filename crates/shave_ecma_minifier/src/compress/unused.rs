@@ -11,8 +11,7 @@ use super::*;
 
 impl Compressor<'_> {
     /// One round; true when something was dropped.
-    pub(super) fn drop_unused(&mut self) -> bool {
-        let scopes = shave_ecma_scope::analyze(self.ast, self.text);
+    pub(super) fn drop_unused(&mut self, scopes: &shave_ecma_scope::Scopes) -> bool {
         let mut reads = vec![0u32; scopes.symbol_scope.len()];
         let mut declared_at = FxHashMap::default();
         for o in &scopes.occurrences {

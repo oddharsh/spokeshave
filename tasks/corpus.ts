@@ -2,19 +2,21 @@
 //
 //   SITE=~/noodling/site bun tasks/corpus.ts > /tmp/corpus.json
 //
-// Inputs are what the site's own minifiers read: the readable .src twins for
-// JS, CSS and HTML, and the staged files for JSON, SVG and XML (the build
-// writes those once and never minifies them further). Files with identical
+// Inputs are what the site's own minifiers read: staged JS and HTML, registered
+// stylesheets, and staged JSON, SVG and XML. Files with identical
 // bytes (the hashed copies under /a/) are listed once.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Glob } from "bun";
 
 const SITE = process.env.SITE;
 if (!SITE)
   throw new Error("set SITE to the site checkout that holds .build/public");
 const PUBLIC = `${SITE}/.build/public`;
-const { minifiedScripts } = await import(`${SITE}/tools/lib/client-assets.ts`);
+const { minifiedScripts, minifiedStyles, minifyInput } = await import(
+  `${SITE}/tools/lib/client-assets.ts`
+);
 
 type Entry = {
   rel: string;
@@ -38,22 +40,15 @@ for (const row of minifiedScripts())
     rel: row.file,
     kind: "js",
     module: row.module,
-    source: `${PUBLIC}${row.twin}`,
+    source: `${SITE}/${minifyInput(row.file)}`,
   });
 const scan = (pattern: string) =>
   [...new Glob(pattern).scanSync({ cwd: PUBLIC, dot: true })].sort();
-for (const twin of scan("**/*.src.css"))
-  add({
-    rel: twin.replace(".src.css", ".css"),
-    kind: "css",
-    source: `${PUBLIC}/${twin}`,
-  });
-for (const twin of scan("**/*.src.html"))
-  add({
-    rel: twin.replace(".src.html", ".html"),
-    kind: "html",
-    source: `${PUBLIC}/${twin}`,
-  });
+for (const rel of minifiedStyles())
+  add({ rel, kind: "css", source: `${SITE}/src/styles/${rel}` });
+const inputs = `${SITE}/${minifyInput("")}`;
+for (const rel of [...new Glob("**/*.html").scanSync({ cwd: inputs })].sort())
+  add({ rel, kind: "html", source: join(inputs, rel) });
 for (const kind of ["json", "svg", "xml"] as const)
   for (const rel of scan(`**/*.${kind}`))
     add({ rel, kind, source: `${PUBLIC}/${rel}` });

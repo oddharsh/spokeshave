@@ -6,6 +6,8 @@
 //! is unchanged. It refuses duplicate keys, lone surrogates, and anything
 //! RFC 8259 rejects. See README.md for the rules and their reasons.
 
+use std::borrow::Cow;
+
 use rustc_hash::FxHashSet;
 pub use shave_diagnostics::Diagnostic;
 
@@ -33,7 +35,7 @@ struct Parser<'a> {
     out: String,
 }
 
-impl Parser<'_> {
+impl<'a> Parser<'a> {
     fn error(&self, message: &str, start: usize) -> Diagnostic {
         let end = (start + 1).min(self.bytes.len()).max(start);
         Diagnostic::new(message, start as u32, end as u32)
@@ -98,7 +100,11 @@ impl Parser<'_> {
             }
             let key = self.string()?;
             if !keys.insert(key) {
-                return Err(Diagnostic::new("duplicate key (JSON.parse keeps the last, other readers the first)", key_start as u32, self.pos as u32));
+                return Err(Diagnostic::new(
+                    "duplicate key (JSON.parse keeps the last, other readers the first)",
+                    key_start as u32,
+                    self.pos as u32,
+                ));
             }
             self.skip_whitespace();
             self.expect(b':')?;
@@ -155,11 +161,13 @@ impl Parser<'_> {
 
     /// Writes the string's shortest spelling and returns its decoded value,
     /// which the duplicate-key check compares.
-    fn string(&mut self) -> Result<String, Diagnostic> {
+    fn string(&mut self) -> Result<Cow<'a, str>, Diagnostic> {
         let open = self.pos;
         self.pos += 1;
         self.out.push('"');
-        let mut decoded = String::new();
+        // A literal can use the input slice as its key. Only escapes require
+        // separate storage for the decoded spelling.
+        let mut decoded = None::<String>;
         loop {
             let run_start = self.pos;
             let run_len = memchr::memchr2(b'"', b'\\', &self.bytes[self.pos..]).ok_or_else(|| self.error("unterminated string", open))?;
@@ -168,14 +176,19 @@ impl Parser<'_> {
                 return Err(self.error("raw control character in a string", run_start + control));
             }
             self.out.push_str(run);
-            decoded.push_str(run);
+            if let Some(buffer) = &mut decoded {
+                buffer.push_str(run);
+            }
             self.pos += run_len;
             if self.bytes[self.pos] == b'"' {
                 self.pos += 1;
                 self.out.push('"');
-                return Ok(decoded);
+                return Ok(match decoded {
+                    Some(s) => Cow::Owned(s),
+                    None => Cow::Borrowed(run),
+                });
             }
-            self.escape(&mut decoded)?;
+            self.escape(decoded.get_or_insert_with(|| run.to_owned()))?;
         }
     }
 

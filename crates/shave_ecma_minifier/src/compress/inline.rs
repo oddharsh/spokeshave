@@ -55,8 +55,7 @@ enum Reach {
 }
 
 impl Compressor<'_> {
-    pub(super) fn inline_single_use(&mut self) -> bool {
-        let facts = self.facts();
+    pub(super) fn inline_single_use(&mut self, facts: &super::inline::Facts) -> bool {
         let lists = self.live_lists();
         let mut bodies: FxHashSet<u32> = FxHashSet::default();
         bodies.insert(self.ast.body.start);
@@ -85,7 +84,7 @@ impl Compressor<'_> {
                             changed = true;
                             continue;
                         }
-                        let found = self.single_call(&facts, name).or_else(|| {
+                        let found = self.single_call(facts, name).or_else(|| {
                             let &symbol = facts.declares.get(&name.start)?;
                             let &target = facts.ident_at.get(&facts.single_read[symbol as usize]?.span.start)?;
                             let once = bodies.contains(&list.start) && !facts.shorthand_values.contains(&target);
@@ -97,7 +96,7 @@ impl Compressor<'_> {
                         if self.ast.expr(call) != Expr::Ident(read.span) {
                             continue;
                         }
-                        if !self.can_move_function(&facts, f, read.scope, facts.scopes.symbol_scope[symbol as usize]) {
+                        if !self.can_move_function(facts, f, read.scope, facts.scopes.symbol_scope[symbol as usize]) {
                             continue;
                         }
                         self.ast.fns[f.index()].name = None;
@@ -127,7 +126,7 @@ impl Compressor<'_> {
                                     && !moved_function
                                     && (facts.callees.contains(&target) && !(self.ast.function(f).is_arrow && self.uses_this(f))
                                         || self.runs_once(&ids).contains(&target))
-                                    && self.can_move_function(&facts, f, read.scope, facts.scopes.symbol_scope[symbol as usize])
+                                    && self.can_move_function(facts, f, read.scope, facts.scopes.symbol_scope[symbol as usize])
                                     && {
                                         moved_function = true;
                                         true
@@ -256,8 +255,7 @@ impl Compressor<'_> {
         !Self::is_descendant(&facts.scopes, from, facts.scopes.fn_scope[f.index()]) && !self.free_names_shadowed(facts, f, from, home)
     }
 
-    pub(super) fn facts(&self) -> Facts {
-        let scopes = shave_ecma_scope::analyze(self.ast, self.text);
+    pub(super) fn facts(&self, scopes: Scopes) -> Facts {
         let count = scopes.symbol_scope.len();
         let mut reads = vec![0u32; count];
         let mut decls = vec![0u32; count];

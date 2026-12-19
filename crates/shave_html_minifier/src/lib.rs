@@ -32,11 +32,11 @@ pub type InlineMinify<'a> = &'a dyn Fn(InlineKind, &str) -> Result<String, Vec<D
 pub struct Options<'a> {
     /// Called on every JavaScript `<script>` and every `<style>` body. `None`
     /// keeps the body's bytes less outer whitespace, as the TS does.
+    pub inline: Option<InlineMinify<'a>>,
     /// Bespoke, off by default so the output stays byte-identical to the TS:
     /// drop an attribute-free `<head>` or `<body>` start tag where the parser
     /// infers it. Checked by the DOM mode of tasks/oracle/html.ts.
     pub omit_head_body_start_tags: bool,
-    pub inline: Option<InlineMinify<'a>>,
 }
 
 impl fmt::Debug for Options<'_> {
@@ -207,8 +207,8 @@ fn omit_before(tag: &str, next: &str) -> bool {
         "p" => is_p_closer(next),
         "option" => next == "option" || next == "optgroup",
         "optgroup" => next == "optgroup",
-        "tr" => next == "tr",
-        "td" | "th" => next == "td" || next == "th",
+        "tr" => matches!(next, "tr" | "thead" | "tbody" | "tfoot"),
+        "td" | "th" => matches!(next, "td" | "th" | "tr" | "thead" | "tbody" | "tfoot"),
         "thead" | "tbody" => next == "tbody" || next == "tfoot",
         "head" => next == "body",
         _ => false,
@@ -217,7 +217,17 @@ fn omit_before(tag: &str, next: &str) -> bool {
 fn omit_at_end(tag: &str) -> bool {
     matches!(
         tag,
-        "li" | "dt" | "dd" | "option" | "optgroup" | "tr" | "td" | "th" | "tbody" | "body" | "html"
+        "li" | "dt"
+            | "dd"
+            | "option"
+            | "optgroup"
+            | "tr"
+            | "td"
+            | "th"
+            | "tbody"
+            | "tfoot"
+            | "body"
+            | "html"
     )
 }
 fn p_keeps_end_in(tag: &str) -> bool {
@@ -307,6 +317,28 @@ fn entity(name: &str) -> Option<char> {
         "boxbox" => '\u{29c9}',
         "blacktriangle" => '\u{25b4}',
         "approx" => '\u{2248}',
+        "dagger" => '†',
+        "Dagger" => '‡',
+        "check" => '✓',
+        "reg" => '®',
+        "trade" => '™',
+        "laquo" => '«',
+        "raquo" => '»',
+        "eacute" => 'é',
+        "agrave" => 'à',
+        "ccedil" => 'ç',
+        "uuml" => 'ü',
+        "ouml" => 'ö',
+        "auml" => 'ä',
+        "szlig" => 'ß',
+        "ntilde" => 'ñ',
+        "frac12" => '½',
+        "sup3" => '³',
+        "infin" => '∞',
+        "ne" => '≠',
+        "asymp" => '≈',
+        "bull" => '•',
+        "colon" => ':',
         _ => return None,
     })
 }
@@ -881,6 +913,7 @@ fn attributes(
         }
         if name == "class"
             && let Some(v) = &value
+            && v.contains(is_ws)
         {
             value = Some(Cow::Owned(collapse_unicode(js_trim(v))));
         }
@@ -1154,22 +1187,28 @@ impl<'a> State<'a> {
                     // in SVG and MathML a "/>" closes the element, so it stays; in HTML it means nothing
                     let foreign =
                         start.self_close && self.stack.iter().any(|s| s == "svg" || s == "math");
-                    let mut s = String::with_capacity(start.after - at);
-                    s.push('<');
-                    s.push_str(&tag);
-                    attributes(&start, &tag, at, &mut s).map_err(|d| vec![d])?;
                     let void = is_void(&tag);
-                    if foreign {
-                        // `<a x=y/>` would read the "/" into the value (the tag name holds no "=")
-                        if s.rfind('=').is_some_and(|eq| {
-                            !s[eq..].contains(|c: char| c == '"' || c == '\'' || is_ws(c))
-                        }) {
-                            s.push(' ');
-                        }
-                        s.push_str("/>");
+                    let s = if matches!(tag, Cow::Borrowed(_)) && byte_at(src, e) == Some(b'>') {
+                        Cow::Borrowed(&src[at..start.after])
                     } else {
-                        s.push('>');
-                    }
+                        let mut s = String::with_capacity(start.after - at);
+                        s.push('<');
+                        s.push_str(&tag);
+                        attributes(&start, &tag, at, &mut s).map_err(|d| vec![d])?;
+
+                        if foreign {
+                            // `<a x=y/>` would read the "/" into the value (the tag name holds no "=")
+                            if s.rfind('=').is_some_and(|eq| {
+                                !s[eq..].contains(|c: char| c == '"' || c == '\'' || is_ws(c))
+                            }) {
+                                s.push(' ');
+                            }
+                            s.push_str("/>");
+                        } else {
+                            s.push('>');
+                        }
+                        Cow::Owned(s)
+                    };
                     let parent = self.stack.last().cloned();
                     let kind = if void || foreign {
                         Kind::Other
@@ -1177,7 +1216,7 @@ impl<'a> State<'a> {
                         Kind::Open
                     };
                     self.out.push(Tok {
-                        s: Cow::Owned(s),
+                        s,
                         kind,
                         tag: Some(tag.clone()),
                         parent,
@@ -1287,13 +1326,23 @@ impl<'a> State<'a> {
             }
             let prev = k.checked_sub(1).map(|p| &self.out[p]);
             let next = self.out.get(k + 1);
-            if block
-                && prev.is_none_or(|p| p.kind == Kind::Open && p.tag.as_deref() == parent)
-                && s.starts_with(' ')
+            let sibling = |tag: &str| tag != "dialog" && is_p_closer(tag);
+            if s.starts_with(' ')
+                && match prev {
+                    None => block,
+                    Some(p) if p.kind == Kind::Open => block && p.tag.as_deref() == parent,
+                    Some(p) => p.kind == Kind::Close && p.tag.as_deref().is_some_and(sibling),
+                }
             {
                 s = &s[1..];
             }
-            if block && next.is_none_or(|n| n.kind == Kind::Close) && s.ends_with(' ') {
+            if s.ends_with(' ')
+                && match next {
+                    None => block,
+                    Some(n) if n.kind == Kind::Close => block,
+                    Some(n) => n.kind == Kind::Open && n.tag.as_deref().is_some_and(sibling),
+                }
+            {
                 s = &s[..s.len() - 1];
             }
             w.put(s);

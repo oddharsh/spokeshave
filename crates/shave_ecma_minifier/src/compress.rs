@@ -62,10 +62,23 @@ enum Body {
 impl Compressor<'_> {
     fn rounds(&mut self) {
         for _ in 0..MAX_ROUNDS {
-            let dropped = self.drop_unused();
-            let inlined = self.inline_single_use();
-            let flattened = self.flatten_iifes();
-            let copied = self.copy_constants();
+            // Reuse analysis only across passes that left the tree untouched.
+            // A move can change resolution even if no declaration disappeared.
+            let mut scopes = shave_ecma_scope::analyze(self.ast, self.text);
+            let dropped = self.drop_unused(&scopes);
+            if dropped {
+                scopes = shave_ecma_scope::analyze(self.ast, self.text);
+            }
+            let mut facts = self.facts(scopes);
+            let inlined = self.inline_single_use(&facts);
+            if inlined {
+                facts = self.facts(shave_ecma_scope::analyze(self.ast, self.text));
+            }
+            let flattened = self.flatten_iifes(&facts.scopes);
+            if flattened {
+                facts = self.facts(shave_ecma_scope::analyze(self.ast, self.text));
+            }
+            let copied = self.copy_constants(&facts);
             self.arithmetic();
             if !(self.join_strings() || flattened || copied || inlined || dropped) {
                 break;

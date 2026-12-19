@@ -2,8 +2,7 @@
 
 The HTML minifier for aadhar.sh's own pages. It's a port of the site's
 `tools/lib/html-minify.ts`, and with default `Options` its output is
-byte-identical to that file's `minifyHtml` on all 74 corpus pages (checked
-2026-12-07). The TS header gives the reason behind each rule; this file lists
+byte-identical to that file's `minifyHtml` on all 77 corpus pages (site `93f9ec808`). The TS header gives the reason behind each rule; this file lists
 them and says where the port differs.
 
 ```rust
@@ -14,8 +13,8 @@ pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>
 
 - Comments go, except SSI comments (`<!--#...-->`). `<!DOCTYPE` lowercases.
 - Whitespace collapses (`[ \t\n\r\f]+` to one space) outside `<pre>`, `<textarea>`
-  and `<code>`. It's trimmed at the edges of layout and content elements, and a
-  whitespace-only run between a layout element's children (div, ul, table, nav,
+  and `<code>`. It's trimmed at the edges of layout and content elements, and beside block siblings
+  except dialog. A whitespace-only run between a layout element's children (div, ul, table, nav,
   svg ...) goes entirely.
 - Attributes lowercase, sort (quoted values first, then by name), and lose
   quotes they don't need. Empty `class`, `id`, `style`, `title`, `name`, `value`,
@@ -29,7 +28,7 @@ method=get`, `a target=_self`, `area shape=rect`).
 - End tags the spec lets a parser infer are omitted (`</p>` before a block,
   `</li>`, `</td>`, `</tr>`, `</option>`, `</body>`, `</html>` ...). `/>` stays only
   inside `<svg>` or `<math>`.
-- Numeric references and the 36 named ones in the table decode, except `<`, and
+- Numeric references and the named ones in the table decode, except `<`, and
   `&` where a bare one would start another reference.
 - `<script>` (JavaScript types only) and `<style>` bodies keep their bytes less
   outer whitespace. `<title>` and `<textarea>` decode references.

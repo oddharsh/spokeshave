@@ -15,7 +15,7 @@ impl Compressor<'_> {
     /// A pinned name (a script's top level, an export) can be written from
     /// code this compressor never sees.
     pub(super) fn lets(&mut self) {
-        let facts = self.facts();
+        let facts = self.facts(shave_ecma_scope::analyze(self.ast, self.text));
         let mut used: FxHashMap<u32, bool> = FxHashMap::default();
         for o in &facts.scopes.occurrences {
             if !o.is_decl {

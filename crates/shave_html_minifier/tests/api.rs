@@ -76,3 +76,21 @@ fn inline_callback_errors_fail_the_page() {
         "<p>no blocks"
     );
 }
+
+#[test]
+fn trims_next_to_blocks_but_keeps_word_separators() {
+    let input = "<span>a <div>b</div> c <dialog>d</dialog> e <button>f</button> g</span>";
+    assert_eq!(
+        minify(input, &Options::default()).unwrap(),
+        "<span>a<div>b</div>c <dialog>d</dialog> e <button>f</button> g</span>"
+    );
+}
+
+#[test]
+fn implied_table_closures_and_site_entities() {
+    let input = "<table><tbody><tr><td>&dagger;<tr><th>&Dagger;<tfoot><tr><td>&check;</td></tr></tfoot></table>";
+    assert_eq!(
+        minify(input, &Options::default()).unwrap(),
+        "<table><tbody><tr><td>†<tr><th>‡<tfoot><tr><td>✓</table>"
+    );
+}

@@ -47,6 +47,12 @@ pub(crate) fn number(text: &str) -> Cow<'_, str> {
     if integer.is_empty() && fraction.is_empty() {
         return Cow::Borrowed("0");
     }
+    // Every edit above only removes characters.
+    if integer.len() + fraction.len() + usize::from(!fraction.is_empty()) + usize::from(negative)
+        == text.len()
+    {
+        return Cow::Borrowed(text);
+    }
     let mut out = String::with_capacity(text.len());
     if negative {
         out.push('-');
@@ -56,11 +62,7 @@ pub(crate) fn number(text: &str) -> Cow<'_, str> {
         out.push('.');
         out.push_str(fraction);
     }
-    if out == text {
-        Cow::Borrowed(text)
-    } else {
-        Cow::Owned(out)
-    }
+    Cow::Owned(out)
 }
 
 fn quote(text: &str) -> String {
@@ -177,13 +179,14 @@ pub(crate) fn hex(rgba: [u8; 4]) -> String {
     } else {
         &rgba[..]
     };
-    let mut out = String::from("#");
+    const HEX: &[u8] = b"0123456789abcdef";
+    let mut out = String::with_capacity(9);
+    out.push('#');
     for c in channels {
-        if short {
-            out.push_str(&format!("{:x}", c & 15));
-        } else {
-            out.push_str(&format!("{c:02x}"));
+        if !short {
+            out.push(HEX[(c >> 4) as usize] as char);
         }
+        out.push(HEX[(c & 15) as usize] as char);
     }
     out
 }

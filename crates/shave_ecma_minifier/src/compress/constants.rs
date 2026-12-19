@@ -20,8 +20,7 @@ const INTEGER_MAX: i64 = 1 << 53;
 
 impl Compressor<'_> {
     /// True when a constant was copied.
-    pub(super) fn copy_constants(&mut self) -> bool {
-        let facts = self.facts();
+    pub(super) fn copy_constants(&mut self, facts: &super::inline::Facts) -> bool {
         let mut symbol_at: FxHashMap<u32, u32> = FxHashMap::default();
         let mut reads: Vec<Vec<u32>> = vec![Vec::new(); facts.scopes.symbol_scope.len()];
         for o in &facts.scopes.occurrences {
