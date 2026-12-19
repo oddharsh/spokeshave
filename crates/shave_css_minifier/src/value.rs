@@ -437,43 +437,6 @@ fn shorten_ms(text: &str) -> Option<String> {
     (out.len() < text.len() + 2).then_some(out)
 }
 
-/// Exact `oklch(100% 0 0)` -> `#fff` and `oklch(0% 0 0)` -> `#000` (beyond Lightning).
-fn parse_oklch_bw(args: &[Token]) -> Option<&'static str> {
-    let mut vals: [&Token; 4] = [args.first()?; 4];
-    let mut count = 0usize;
-    for t in args {
-        if t.kind == Kind::Whitespace {
-            continue;
-        }
-        if count == 4 {
-            return None;
-        }
-        vals[count] = t;
-        count += 1;
-    }
-    if count != 3 {
-        return None;
-    }
-    let l = vals[0];
-    let c = vals[1];
-    let h = vals[2];
-    if c.kind == Kind::Number
-        && number(c.text) == "0"
-        && h.kind == Kind::Number
-        && number(h.text) == "0"
-    {
-        if (l.kind == Kind::Percentage && number(l.text) == "100")
-            || (l.kind == Kind::Number && number(l.text) == "1")
-        {
-            return Some("#fff");
-        }
-        if (l.kind == Kind::Percentage || l.kind == Kind::Number) && number(l.text) == "0" {
-            return Some("#000");
-        }
-    }
-    None
-}
-
 pub(crate) fn matching_close(tokens: &[Token], open: usize) -> usize {
     let mut depth = 0;
     for (j, t) in tokens.iter().enumerate().skip(open) {
@@ -608,20 +571,16 @@ pub(crate) fn value<'a>(
                         continue;
                     }
                 }
-                if beyond_lightning && property && t.kind == Kind::Function && t.text == "oklch" {
-                    let close = matching_close(tokens, i - 1);
-                    if let Some(short) = parse_oklch_bw(&tokens[i..close]) {
-                        pieces.push(Piece::new(Kind::Hash, short));
-                        i = close + 1;
-                        continue;
-                    }
-                }
                 depth += 1;
                 pieces.push(piece(t));
                 // `180deg` and `to bottom` are the default direction in linear-gradient.
-                if (typed || beyond_lightning)
-                    && t.kind == Kind::Function
+                // A `var()` inside the gradient can expand to a direction, so dropping
+                // `180deg` there could make an invalid value valid.
+                if t.kind == Kind::Function
                     && matches!(t.text, "linear-gradient" | "repeating-linear-gradient")
+                    && (typed
+                        || (beyond_lightning
+                            && is_typed(&tokens[i..matching_close(tokens, i - 1)])))
                 {
                     let first = significant(tokens, i);
                     let direction_end = first.and_then(|f| {
@@ -727,7 +686,12 @@ fn trim_gradient_stops(pieces: &mut Vec<Piece<'_>>) {
                 }
                 close += 1;
             }
-            if depth != 0 {
+            // A `var()` can expand to several stops (`--c: red, green`), so a
+            // `0%` beside it may not belong to the first stop.
+            let substituted = pieces[i + 1..close]
+                .iter()
+                .any(|p| p.kind == Kind::Function && matches!(p.text.as_ref(), "var" | "env"));
+            if depth != 0 || substituted {
                 i += 1;
                 continue;
             }

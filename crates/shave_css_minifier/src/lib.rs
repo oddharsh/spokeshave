@@ -16,7 +16,10 @@ use crate::minify::{CustomMedia, Printer};
 use crate::parser::{Kind, tokenizer::tokenize};
 
 /// The site's `@custom-media` definitions, copied from the site's
-/// `src/styles/custom-media.css` (2026-12-07).
+/// `src/styles/custom-media.css` (2026-12-07). The site's build appends that
+/// file to every stylesheet and lets Lightning CSS expand the names, so the
+/// oracle's reference expands them from the live file: a drift here fails
+/// the oracle, and an undefined name fails `minify`.
 pub const SITE_CUSTOM_MEDIA: &str = "\
 @custom-media --p3 (color-gamut: p3);
 @custom-media --reduced-motion (prefers-reduced-motion: reduce);
@@ -30,9 +33,10 @@ pub const SITE_CUSTOM_MEDIA: &str = "\
 pub struct Options {
     /// `@custom-media` statements to expand `@media (--name)` with.
     pub custom_media: Cow<'static, str>,
-    /// Enable spec-exact transforms that Lightning CSS cannot normalize through
-    /// (`linear-gradient(180deg, ...)` and `0%`/`100%` stop pruning inside
-    /// `var()`-bearing gradients, `oklch(100% 0 0)` -> `#fff`, `oklch(0% 0 0)` -> `#000`).
+    /// Rewrites Lightning CSS doesn't make: dropping a first `0%` and last
+    /// `100%` stop from `linear-gradient()`, and `180deg` from a gradient in a
+    /// declaration that holds `var()`. Neither fires on a gradient that holds
+    /// `var()` itself, since the var can expand to several stops or a direction.
     pub beyond_lightning: bool,
 }
 
