@@ -66,6 +66,13 @@ impl fmt::Debug for Options<'_> {
 }
 
 pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>> {
+    if u32::try_from(source.len()).is_err() {
+        return Err(vec![Diagnostic::new(
+            format!("input is {} B, over the {} B limit: token offsets are u32; split the page", source.len(), u32::MAX),
+            0,
+            0,
+        )]);
+    }
     let mut state = State {
         src: source,
         arena: String::with_capacity(source.len() / 3),
@@ -79,6 +86,13 @@ pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>
     };
     state.tokenize(options)?;
     Ok(state.render(options.omit_head_body_start_tags))
+}
+
+/// A token offset. `minify` refuses a source over `u32::MAX` bytes; the arena
+/// passing it means a hook's output blew up, which is a bug to crash on.
+#[inline]
+fn offset(at: usize) -> u32 {
+    u32::try_from(at).expect("token offset fits u32")
 }
 
 // ── tag tables (copies of the TS sets) ──────────────────────────────────────
@@ -1144,22 +1158,22 @@ struct State<'a> {
 impl<'a> State<'a> {
     #[inline]
     fn arena_push(&mut self, text: &str) -> Slice {
-        let start = self.arena.len() as u32;
+        let start = offset(self.arena.len());
         self.arena.push_str(text);
-        Slice::Arena(start, self.arena.len() as u32)
+        Slice::Arena(start, offset(self.arena.len()))
     }
 
     #[inline]
     fn intern_tag(&mut self, raw_start: usize, raw_end: usize) -> Slice {
         let raw = &self.src[raw_start..raw_end];
         if raw.bytes().any(|b| b.is_ascii_uppercase()) {
-            let start = self.arena.len() as u32;
+            let start = offset(self.arena.len());
             for b in raw.bytes() {
                 self.arena.push(b.to_ascii_lowercase() as char);
             }
-            Slice::Arena(start, self.arena.len() as u32)
+            Slice::Arena(start, offset(self.arena.len()))
         } else {
-            Slice::Src(raw_start as u32, raw_end as u32)
+            Slice::Src(offset(raw_start), offset(raw_end))
         }
     }
 
@@ -1227,7 +1241,7 @@ impl<'a> State<'a> {
         }
         let (s, kind) = if self.sensitive > 0 {
             let s = match references(t, start)? {
-                Cow::Borrowed(_) => Slice::Src(start as u32, end as u32),
+                Cow::Borrowed(_) => Slice::Src(offset(start), offset(end)),
                 Cow::Owned(o) => self.arena_push(&o),
             };
             (s, Kind::Raw)
@@ -1237,7 +1251,7 @@ impl<'a> State<'a> {
             } else {
                 match collapse(t) {
                     Cow::Borrowed(_) => match references(t, start)? {
-                        Cow::Borrowed(_) => Slice::Src(start as u32, end as u32),
+                        Cow::Borrowed(_) => Slice::Src(offset(start), offset(end)),
                         Cow::Owned(o) => self.arena_push(&o),
                     },
                     Cow::Owned(c) => match references(&c, start)? {
@@ -1287,7 +1301,7 @@ impl<'a> State<'a> {
                     if t.starts_with("<!--") {
                         if t.starts_with("<!--#") {
                             self.out.push(Tok {
-                                s: Slice::Src(start as u32, end as u32),
+                                s: Slice::Src(offset(start), offset(end)),
                                 kind: Kind::Other,
                                 tag: Slice::Empty,
                                 parent: Slice::Empty,
@@ -1299,12 +1313,12 @@ impl<'a> State<'a> {
                         continue;
                     }
                     let s = if t.len() >= 9 && t.as_bytes()[..9].eq_ignore_ascii_case(b"<!doctype") && &t[..9] != "<!doctype" {
-                        let a = self.arena.len() as u32;
+                        let a = offset(self.arena.len());
                         self.arena.push_str("<!doctype");
                         self.arena.push_str(&t[9..]);
-                        Slice::Arena(a, self.arena.len() as u32)
+                        Slice::Arena(a, offset(self.arena.len()))
                     } else {
-                        Slice::Src(start as u32, end as u32)
+                        Slice::Src(offset(start), offset(end))
                     };
                     self.out.push(Tok {
                         s,
@@ -1385,9 +1399,9 @@ impl<'a> State<'a> {
 
                     // Fast zero-copy path for simple attribute-free tags like `<p>`, `<div>`, `<td>`!
                     let s = if self.attrs_buf.is_empty() && !self_close && after == e + 1 && matches!(tag, Slice::Src(..)) {
-                        Slice::Src(at as u32, after as u32)
+                        Slice::Src(offset(at), offset(after))
                     } else {
-                        let arena_start = self.arena.len() as u32;
+                        let arena_start = offset(self.arena.len());
                         self.arena.push('<');
                         // Copy tag name into arena (avoid borrow conflict by copying via small stack or slice).
                         match tag {
@@ -1426,7 +1440,7 @@ impl<'a> State<'a> {
                         } else {
                             self.arena.push('>');
                         }
-                        Slice::Arena(arena_start, self.arena.len() as u32)
+                        Slice::Arena(arena_start, offset(self.arena.len()))
                     };
 
                     let (parent, parent_layout, parent_block) = self.stack.last().copied().unwrap_or((Slice::Empty, true, true));
@@ -1470,7 +1484,7 @@ impl<'a> State<'a> {
                             (Some(_), None) => {
                                 let trimmed = js_trim(whole);
                                 let off = trimmed.as_ptr() as usize - src.as_ptr() as usize;
-                                Slice::Src(off as u32, (off + trimmed.len()) as u32)
+                                Slice::Src(offset(off), offset(off + trimmed.len()))
                             }
                             (None, _) => {
                                 if tag_owned_check == "title" || tag_owned_check == "textarea" {
@@ -1478,7 +1492,7 @@ impl<'a> State<'a> {
                                     let unescaped = rcdata_unescape(&decoded, tag_owned_check);
                                     self.arena_push(&unescaped)
                                 } else {
-                                    Slice::Src(i as u32, whole_end as u32)
+                                    Slice::Src(offset(i), offset(whole_end))
                                 }
                             }
                         };
