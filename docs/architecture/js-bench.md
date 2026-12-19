@@ -826,6 +826,37 @@ class and custom-property renames run after it, and this didn't measure
 whether the saving survives them. These are 39 study files, where `score.ts`
 sums the 37 every engine took.
 
+### Called functions turned into sequences, 2026-12-19
+
+The 5 tuned files with the largest gaps to the best rival (`nav-pipes.js`,
+`lens.js`, `nav-run.js`, `tooltip.js`, `nav.js`, 273 of the 377 B tuned gap)
+share one shape: shave leaves more functions called on the spot with arguments.
+It leaves 36 across the 5 files, swc 16, and oxc then terser 23. Two other
+differences turned out to be single-file: joined string literals only in
+`tooltip.js` (8 left), and calls with number arguments only in `nav-pipes.js`
+(3 left).
+
+The step rewrote `f(function(a,b){var c=g(a);return c+b}(x,y))` to
+`f((a=x,b=y,c=g(a),c+b))` and declared `a`, `b` and `c` in the enclosing
+function. It applied only to a body of `var`s and expressions ending in one
+`return`, with plain parameters, no nested function, no `this` outside an
+arrow, every name assigned before it's read, and no name shared with the
+enclosing function. Against `main` (brotli, mean over 16 starts):
+
+| Step                           | Raw (B)       |       Tuned |       Study |    Held out | Kept |
+| ------------------------------ | ------------- | ----------: | ----------: | ----------: | ---- |
+| calls with a body to sequences | -108/-159/-91 | +39.6 ± 9.9 | +12.4 ± 5.5 | +68.8 ± 7.6 | no   |
+
+It saves raw bytes and costs brotli bytes on every set. A guess I haven't
+measured: each hoisted name is live across the whole enclosing function, so the
+mangler can't reuse the short names the called function's scope used to free,
+and `a=x,` repeats less than the `function(a,b){` brotli already matches.
+
+The fold fuzzer found 0 differences in 30,000 programs with the step correct.
+Removing each guard was caught: read order 5, the per-round `touched` set 1
+(seed 73), a `var` with no value 1,323, the name clash 37, and nested closures
+1,345, each of 10,000. The step and its fuzz shapes were reverted with it.
+
 ### Bare keys and raw non-ASCII, 2026-12-19
 
 A token diff of swc against shave on `lens.js` turned up 2 rewrites every rival
