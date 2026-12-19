@@ -30,6 +30,8 @@ pub type InlineMinify<'a> = &'a dyn Fn(InlineKind, &str) -> Result<String, Vec<D
 
 #[derive(Clone, Default)]
 pub struct Options<'a> {
+    /// Sort solely by attribute name, keeping common prefixes stable when values change quoting.
+    pub sort_by_name: bool,
     /// Called on every JavaScript `<script>` and every `<style>` body. `None`
     /// keeps the body's bytes less outer whitespace, as the TS does.
     pub inline: Option<InlineMinify<'a>>,
@@ -43,6 +45,7 @@ impl fmt::Debug for Options<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Options")
             .field("omit_head_body_start_tags", &self.omit_head_body_start_tags)
+            .field("sort_by_name", &self.sort_by_name)
             .field("inline", &self.inline.map(|_| "<callback>"))
             .finish()
     }
@@ -874,6 +877,7 @@ fn attributes(
     tag: &str,
     at: usize,
     html: &mut String,
+    sort_by_name: bool,
 ) -> Result<(), Diagnostic> {
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum Quote {
@@ -956,6 +960,9 @@ fn attributes(
     }
     // quoted values first, then the rest, each group by name (minify-html's order); stable, like Array.sort
     kept.sort_by(|a, b| {
+        if sort_by_name {
+            return a.name.cmp(&b.name);
+        }
         (b.quote != Quote::None)
             .cmp(&(a.quote != Quote::None))
             .then_with(|| a.name.cmp(&b.name))
@@ -1194,7 +1201,8 @@ impl<'a> State<'a> {
                         let mut s = String::with_capacity(start.after - at);
                         s.push('<');
                         s.push_str(&tag);
-                        attributes(&start, &tag, at, &mut s).map_err(|d| vec![d])?;
+                        attributes(&start, &tag, at, &mut s, options.sort_by_name)
+                            .map_err(|d| vec![d])?;
 
                         if foreign {
                             // `<a x=y/>` would read the "/" into the value (the tag name holds no "=")

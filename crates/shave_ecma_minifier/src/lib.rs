@@ -29,7 +29,7 @@ pub struct Options<'a> {
 }
 
 pub fn minify(source: &str, options: &Options<'_>) -> Result<String, Vec<Diagnostic>> {
-    Ok(Checked::parse(source.to_owned(), options.kind)?.finish(options.program))
+    Ok(Checked::parse(source.to_owned(), options.kind)?.finish(options.program, 0))
 }
 
 /// A dialect-checked tree owns its source so spans can never be applied to
@@ -51,12 +51,12 @@ impl Checked {
         &self.facts
     }
 
-    pub fn finish(self, _program: &ProgramFacts) -> String {
+    pub fn finish(self, _program: &ProgramFacts, seed: u32) -> String {
         let Self { mut ast, mut text, .. } = self;
         compress::compress(&mut ast, &mut text);
         let scopes = shave_ecma_scope::analyze(&ast, &text);
         let sample = shave_ecma_codegen::print(&ast, &text);
-        let renames = shave_ecma_mangler::mangle(&scopes, &text, &sample);
+        let renames = shave_ecma_mangler::mangle_seeded(&scopes, &text, &sample, seed);
         shave_ecma_codegen::print_renamed(&ast, &text, &renames)
     }
 }

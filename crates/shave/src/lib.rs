@@ -95,6 +95,15 @@ pub struct Timings {
     pub threads: usize,
 }
 
+/// Per-file choices found offline. Zero/default reproduces ordinary minification.
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Pick {
+    pub seed: u32,
+    pub sort_by_name: bool,
+    pub omit_head_body_start_tags: bool,
+}
+
 enum Prepared {
     Js(Box<Checked>),
     Text(String),
@@ -136,16 +145,23 @@ fn merge(loaded: &[Loaded]) -> ProgramFacts {
     program
 }
 
-fn minify(kind: Kind, prepared: Prepared, program: &ProgramFacts) -> Result<String, Vec<Diagnostic>> {
+fn minify(kind: Kind, prepared: Prepared, program: &ProgramFacts, pick: Pick) -> Result<String, Vec<Diagnostic>> {
     let source = match prepared {
-        Prepared::Js(js) => return Ok(js.finish(program)),
+        Prepared::Js(js) => return Ok(js.finish(program, pick.seed)),
         Prepared::Text(text) => text,
     };
     let source = source.as_str();
     match kind {
         Kind::Js => unreachable!("scripts were parsed at analysis"),
         Kind::Css => shave_css_minifier::minify(source, &Default::default()),
-        Kind::Html => shave_html_minifier::minify(source, &Default::default()),
+        Kind::Html => shave_html_minifier::minify(
+            source,
+            &shave_html_minifier::Options {
+                sort_by_name: pick.sort_by_name,
+                omit_head_body_start_tags: pick.omit_head_body_start_tags,
+                inline: None,
+            },
+        ),
         Kind::Json => shave_json_minifier::minify(source, &Default::default()),
         Kind::Svg | Kind::Xml => shave_xml_minifier::minify(source, &Default::default()),
     }
@@ -156,6 +172,14 @@ fn micros(since: Instant) -> u64 {
 }
 
 pub fn run(inputs: Vec<Input>, staged: Option<Staged>) -> (Vec<Output>, ProgramFacts, NamesReport, Timings) {
+    run_with_picks(inputs, staged, &HashMap::new())
+}
+
+pub fn run_with_picks(
+    inputs: Vec<Input>,
+    staged: Option<Staged>,
+    picks: &HashMap<String, Pick>,
+) -> (Vec<Output>, ProgramFacts, NamesReport, Timings) {
     let mut timings = Timings { threads: rayon::current_num_threads(), ..Timings::default() };
 
     let started = Instant::now();
@@ -200,7 +224,8 @@ pub fn run(inputs: Vec<Input>, staged: Option<Staged>) -> (Vec<Output>, ProgramF
         .into_par_iter()
         .map(|file| {
             let t = Instant::now();
-            let result = file.prepared.and_then(|parsed| minify(file.input.kind, parsed, &program));
+            let pick = picks.get(&file.input.rel).copied().unwrap_or_default();
+            let result = file.prepared.and_then(|parsed| minify(file.input.kind, parsed, &program, pick));
             let minify_us = micros(t);
             let (code, errors) = match result {
                 Ok(code) => (Some(code), Vec::new()),

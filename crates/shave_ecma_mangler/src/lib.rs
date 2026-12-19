@@ -40,6 +40,12 @@ const KEYWORDS: &[&str] = &[
 
 /// `sample` is the file printed without renames; it sets the alphabet.
 pub fn mangle(scopes: &Scopes, source: &str, sample: &str) -> Renames {
+    mangle_seeded(scopes, source, sample, 0)
+}
+
+/// Seed zero keeps the frequency order. Other seeds permute only allocated
+/// one-byte names, after reservation, so slot interference cannot change.
+pub fn mangle_seeded(scopes: &Scopes, source: &str, sample: &str, mut seed: u32) -> Renames {
     let symbol_count = scopes.symbol_scope.len();
     let scope_count = scopes.parent.len();
     let words = scope_count.div_ceil(64);
@@ -107,6 +113,16 @@ pub fn mangle(scopes: &Scopes, source: &str, sample: &str) -> Renames {
             }
         };
         slot_name[slot] = name;
+    }
+
+    if seed != 0 {
+        let count = slot_name.iter().take_while(|name| name.len() == 1).count();
+        for i in (1..count).rev() {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            slot_name.swap(i, seed as usize % (i + 1));
+        }
     }
 
     let mut renames = Renames::default();

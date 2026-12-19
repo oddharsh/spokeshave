@@ -17,6 +17,13 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &PathBuf) -> Result<T, String
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+#[derive(serde::Deserialize)]
+struct Entry {
+    #[serde(flatten)]
+    input: shave::Input,
+    pick: Option<shave::Pick>,
+}
+
 fn main() -> ExitCode {
     let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
     let (manifest, out_dir, staged) = match args.as_slice() {
@@ -27,13 +34,23 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let mut inputs: Vec<shave::Input> = match read_json(manifest) {
+    let entries: Vec<Entry> = match read_json(manifest) {
         Ok(inputs) => inputs,
         Err(error) => {
             eprintln!("{error}");
             return ExitCode::FAILURE;
         }
     };
+    let mut picks = std::collections::HashMap::new();
+    let mut inputs: Vec<_> = entries
+        .into_iter()
+        .map(|entry| {
+            if let Some(pick) = entry.pick {
+                picks.insert(entry.input.rel.clone(), pick);
+            }
+            entry.input
+        })
+        .collect();
     let staged = match staged {
         None => None,
         Some((staged, shell)) => {
@@ -69,7 +86,7 @@ fn main() -> ExitCode {
     };
 
     let started = Instant::now();
-    let (outputs, program, names, timings) = shave::run(inputs, staged);
+    let (outputs, program, names, timings) = shave::run_with_picks(inputs, staged, &picks);
     let wall_us = started.elapsed().as_micros();
 
     let mut failed = 0;

@@ -1,7 +1,7 @@
 //! Minify a corpus manifest's HTML inputs with chosen options, for the oracle.
 //!
 //! ```sh
-//! cargo run --release -p shave_html_minifier --example corpus -- <manifest.json> <out-dir> [--omit-head-body]
+//! cargo run --release -p shave_html_minifier --example corpus -- <manifest.json> <out-dir> [--omit-head-body] [--sort-by-name]
 //! bun tasks/oracle.ts <manifest.json> <out-dir> html    # HTML_ORACLE=dom for a bespoke run
 //! ```
 //!
@@ -12,9 +12,10 @@ use std::path::Path;
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (Some(manifest), Some(out_dir)) = (args.first(), args.get(1)) else {
-        panic!("usage: corpus <manifest.json> <out-dir> [--omit-head-body]");
+        panic!("usage: corpus <manifest.json> <out-dir> [--omit-head-body] [--sort-by-name]");
     };
     let options = shave_html_minifier::Options {
+        sort_by_name: args.iter().any(|a| a == "--sort-by-name"),
         omit_head_body_start_tags: args.iter().any(|a| a == "--omit-head-body"),
         ..Default::default()
     };

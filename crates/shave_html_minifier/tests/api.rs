@@ -78,6 +78,23 @@ fn inline_callback_errors_fail_the_page() {
 }
 
 #[test]
+fn name_order_keeps_shared_attribute_prefixes() {
+    let opts = Options {
+        sort_by_name: true,
+        ..Default::default()
+    };
+    let input = r#"<a title="two words" href="/x" class="a">x</a>"#;
+    assert_eq!(
+        minify(input, &opts).unwrap(),
+        r#"<a class=a href=/x title="two words">x</a>"#
+    );
+    assert_eq!(
+        minify(input, &Options::default()).unwrap(),
+        r#"<a title="two words" class=a href=/x>x</a>"#
+    );
+}
+
+#[test]
 fn trims_next_to_blocks_but_keeps_word_separators() {
     let input = "<span>a <div>b</div> c <dialog>d</dialog> e <button>f</button> g</span>";
     assert_eq!(

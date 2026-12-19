@@ -1,4 +1,4 @@
-use shave_ecma_minifier::{minify, Options, ProgramFacts, SourceKind};
+use shave_ecma_minifier::{Options, ProgramFacts, SourceKind, minify};
 
 fn script(source: &str) -> String {
     let program = ProgramFacts::default();
@@ -23,4 +23,24 @@ fn var_still_shares_a_name_across_sibling_scopes() {
         script("function p(c){{let a=c(1);c(a);c(a)}{var b=c(2);c(b);c(b)}}f=p;"),
         "f=p;function p(n){{let t=n(1);n(t),n(t)}var t=n(2);n(t),n(t)}",
     );
+}
+
+#[test]
+fn checked_trees_replay_seeded_names_without_touching_globals() {
+    use shave_ecma_minifier::Checked;
+    let source = "function f(first,second,third){window.result=[first,second,third,external]}";
+    let run = |seed| {
+        let checked = Checked::parse(source.to_owned(), SourceKind::Script).unwrap();
+        assert!(checked.facts().global_writes.contains("result"));
+        checked.finish(&ProgramFacts::default(), seed)
+    };
+    assert_eq!(run(0), script(source));
+    let variants = (0..16).map(run).collect::<std::collections::HashSet<_>>();
+    assert!(variants.len() > 1);
+    for code in variants {
+        assert!(code.starts_with("function f("));
+        let params = code.split_once('(').unwrap().1.split_once(')').unwrap().0;
+        assert!(code.contains(&format!("window.result=[{params},external]")));
+    }
+    assert!(Checked::parse("eval('x')".to_owned(), SourceKind::Script).is_err());
 }

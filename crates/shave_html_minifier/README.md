@@ -35,6 +35,10 @@ method=get`, `a target=_self`, `area shape=rect`).
 
 ## Options
 
+- `sort_by_name` keeps attribute order stable across changes in quoting.
+  The [offline picker](../../docs/architecture/shave-picks.md) measures this
+  together with start-tag omission.
+
 - `inline`: a callback `&dyn Fn(InlineKind, &str) -> Result<String, Vec<Diagnostic>>`
   that gets every trimmed JavaScript `<script>` and `<style>` body. `None` (the
   default) passes them through, as the TS does. This is the seam for wiring in
