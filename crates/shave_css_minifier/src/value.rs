@@ -41,7 +41,9 @@ impl<'a> Piece<'a> {
 
     #[inline]
     fn is_zero(&self) -> bool {
-        matches!(self.kind, Kind::Number | Kind::Dimension) && self.text == "0" && self.unit.is_empty()
+        matches!(self.kind, Kind::Number | Kind::Dimension)
+            && self.text == "0"
+            && self.unit.is_empty()
     }
 }
 
@@ -66,7 +68,13 @@ pub(crate) fn number(text: &str) -> Cow<'_, str> {
     }
     // Fast borrow check when already minimal!
     if !bytes.starts_with(b"+") {
-        let expected_len = usize::from(negative) + integer.len() + if fraction.is_empty() { 0 } else { 1 + fraction.len() };
+        let expected_len = usize::from(negative)
+            + integer.len()
+            + if fraction.is_empty() {
+                0
+            } else {
+                1 + fraction.len()
+            };
         if expected_len == text.len() {
             return Cow::Borrowed(text);
         }
@@ -147,7 +155,11 @@ fn write_piece(p: &Piece<'_>, out: &mut String) {
             out.push_str(&p.text);
         }
         Kind::String => {
-            let q = if p.text.contains('"') && !p.text.contains('\'') { '\'' } else { '"' };
+            let q = if p.text.contains('"') && !p.text.contains('\'') {
+                '\''
+            } else {
+                '"'
+            };
             out.push(q);
             out.push_str(&p.text);
             out.push(q);
@@ -179,7 +191,12 @@ pub(crate) fn join(pieces: &[Piece], out: &mut String, tight: impl Fn(&Piece) ->
             let next = pieces[i + 1..].iter().find(|n| n.kind != Kind::Whitespace);
             if let (Some(a), Some(b)) = (previous, next) {
                 let opens = matches!(a.kind, Kind::Function | Kind::LeftParen);
-                if !opens && b.kind != Kind::RightParen && !tight(a) && !tight(b) && !out.ends_with(' ') {
+                if !opens
+                    && b.kind != Kind::RightParen
+                    && !tight(a)
+                    && !tight(b)
+                    && !out.ends_with(' ')
+                {
                     out.push(' ');
                 }
             }
@@ -279,7 +296,11 @@ const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 #[inline]
 pub(crate) fn hex(rgba: [u8; 4]) -> String {
     let short = rgba.iter().all(|c| c >> 4 == c & 15);
-    let channels = if rgba[3] == 255 { &rgba[..3] } else { &rgba[..] };
+    let channels = if rgba[3] == 255 {
+        &rgba[..3]
+    } else {
+        &rgba[..]
+    };
     let mut buf = [0u8; 9];
     buf[0] = b'#';
     let mut len = 1;
@@ -293,7 +314,9 @@ pub(crate) fn hex(rgba: [u8; 4]) -> String {
             len += 2;
         }
     }
-    std::str::from_utf8(&buf[..len]).expect("ASCII hex").to_owned()
+    std::str::from_utf8(&buf[..len])
+        .expect("ASCII hex")
+        .to_owned()
 }
 
 #[inline]
@@ -434,8 +457,14 @@ fn parse_oklch_bw(args: &[Token]) -> Option<&'static str> {
     let l = vals[0];
     let c = vals[1];
     let h = vals[2];
-    if c.kind == Kind::Number && number(c.text) == "0" && h.kind == Kind::Number && number(h.text) == "0" {
-        if (l.kind == Kind::Percentage && number(l.text) == "100") || (l.kind == Kind::Number && number(l.text) == "1") {
+    if c.kind == Kind::Number
+        && number(c.text) == "0"
+        && h.kind == Kind::Number
+        && number(h.text) == "0"
+    {
+        if (l.kind == Kind::Percentage && number(l.text) == "100")
+            || (l.kind == Kind::Number && number(l.text) == "1")
+        {
             return Some("#fff");
         }
         if (l.kind == Kind::Percentage || l.kind == Kind::Number) && number(l.text) == "0" {
@@ -464,19 +493,27 @@ pub(crate) fn matching_close(tokens: &[Token], open: usize) -> usize {
 
 #[inline]
 fn significant(tokens: &[Token], from: usize) -> Option<usize> {
-    tokens[from..].iter().position(|t| t.kind != Kind::Whitespace).map(|p| from + p)
+    tokens[from..]
+        .iter()
+        .position(|t| t.kind != Kind::Whitespace)
+        .map(|p| from + p)
 }
 
 #[inline]
 fn significant_before(tokens: &[Token], before: usize) -> Option<usize> {
-    tokens[..before].iter().rposition(|t| t.kind != Kind::Whitespace)
+    tokens[..before]
+        .iter()
+        .rposition(|t| t.kind != Kind::Whitespace)
 }
 
 /// Token indices to leave out: a `calc(` that is a whole argument of
 /// `min()`, `max()` or `clamp()`, and its `)`.
 fn redundant_calcs(tokens: &[Token]) -> Vec<usize> {
     // Fast skip: 95%+ of declarations contain no `calc(`.
-    if !tokens.iter().any(|t| t.kind == Kind::Function && t.text == "calc") {
+    if !tokens
+        .iter()
+        .any(|t| t.kind == Kind::Function && t.text == "calc")
+    {
         return Vec::new();
     }
     let mut skip = Vec::new();
@@ -484,12 +521,16 @@ fn redundant_calcs(tokens: &[Token]) -> Vec<usize> {
     for (i, t) in tokens.iter().enumerate() {
         match t.kind {
             Kind::Function => {
-                let parent_is_math = stack.last().is_some_and(|p| matches!(*p, "min" | "max" | "clamp"));
+                let parent_is_math = stack
+                    .last()
+                    .is_some_and(|p| matches!(*p, "min" | "max" | "clamp"));
                 if t.text == "calc" && parent_is_math {
                     let close = matching_close(tokens, i);
                     let before = significant_before(tokens, i).map(|b| tokens[b].kind);
                     let after = significant(tokens, close + 1).map(|a| tokens[a].kind);
-                    if matches!(before, Some(Kind::Function | Kind::Comma)) && matches!(after, Some(Kind::Comma | Kind::RightParen)) {
+                    if matches!(before, Some(Kind::Function | Kind::Comma))
+                        && matches!(after, Some(Kind::Comma | Kind::RightParen))
+                    {
                         skip.push(i);
                         skip.push(close);
                     }
@@ -516,7 +557,9 @@ pub(crate) enum Context {
 
 #[inline]
 pub(crate) fn is_typed(tokens: &[Token]) -> bool {
-    !tokens.iter().any(|t| t.kind == Kind::Function && matches!(t.text, "var" | "env"))
+    !tokens
+        .iter()
+        .any(|t| t.kind == Kind::Function && matches!(t.text, "var" | "env"))
 }
 
 /// Minify a custom property's value: one space at most, none beside a
@@ -527,12 +570,24 @@ pub(crate) fn custom<'a>(tokens: &[Token<'a>], scratch: &mut Vec<Piece<'a>>, out
     join(scratch, out, separator);
 }
 
-pub(crate) fn value<'a>(name: &str, tokens: &[Token<'a>], context: Context, beyond_lightning: bool, pieces: &mut Vec<Piece<'a>>, out: &mut String) {
+pub(crate) fn value<'a>(
+    name: &str,
+    tokens: &[Token<'a>],
+    context: Context,
+    beyond_lightning: bool,
+    pieces: &mut Vec<Piece<'a>>,
+    out: &mut String,
+) {
     let typed = is_typed(tokens);
     let property = context == Context::Property;
     let colors = typed && property && takes_color(name);
-    let strip_zero_units = typed && (context == Context::LengthDescriptor || (property && name != "flex"));
-    let skip = if typed { redundant_calcs(tokens) } else { Vec::new() };
+    let strip_zero_units =
+        typed && (context == Context::LengthDescriptor || (property && name != "flex"));
+    let skip = if typed {
+        redundant_calcs(tokens)
+    } else {
+        Vec::new()
+    };
 
     pieces.clear();
     let mut depth = 0u32;
@@ -564,7 +619,10 @@ pub(crate) fn value<'a>(name: &str, tokens: &[Token<'a>], context: Context, beyo
                 depth += 1;
                 pieces.push(piece(t));
                 // `180deg` and `to bottom` are the default direction in linear-gradient.
-                if (typed || beyond_lightning) && t.kind == Kind::Function && matches!(t.text, "linear-gradient" | "repeating-linear-gradient") {
+                if (typed || beyond_lightning)
+                    && t.kind == Kind::Function
+                    && matches!(t.text, "linear-gradient" | "repeating-linear-gradient")
+                {
                     let first = significant(tokens, i);
                     let direction_end = first.and_then(|f| {
                         let d = &tokens[f];
@@ -576,7 +634,10 @@ pub(crate) fn value<'a>(name: &str, tokens: &[Token<'a>], context: Context, beyo
                             None
                         }
                     });
-                    if let Some(comma) = direction_end.and_then(|e| significant(tokens, e + 1)).filter(|&c| tokens[c].kind == Kind::Comma) {
+                    if let Some(comma) = direction_end
+                        .and_then(|e| significant(tokens, e + 1))
+                        .filter(|&c| tokens[c].kind == Kind::Comma)
+                    {
                         i = comma + 1;
                     }
                 }
@@ -585,7 +646,12 @@ pub(crate) fn value<'a>(name: &str, tokens: &[Token<'a>], context: Context, beyo
                 depth -= 1;
                 pieces.push(piece(t));
             }
-            Kind::Dimension if depth == 0 && strip_zero_units && is_length_unit(t.unit) && number(t.text) == "0" => {
+            Kind::Dimension
+                if depth == 0
+                    && strip_zero_units
+                    && is_length_unit(t.unit)
+                    && number(t.text) == "0" =>
+            {
                 pieces.push(Piece::new(Kind::Number, "0"));
             }
             Kind::Dimension if typed && property && t.unit.eq_ignore_ascii_case("ms") => {
@@ -599,10 +665,20 @@ pub(crate) fn value<'a>(name: &str, tokens: &[Token<'a>], context: Context, beyo
                 Some(c) => pieces.push(Piece::new(Kind::Hash, hex(c))),
                 None => pieces.push(piece(t)),
             },
-            Kind::Ident if colors && t.text == "transparent" => pieces.push(Piece::new(Kind::Hash, "#0000")),
-            Kind::Ident if colors && t.text == "white" => pieces.push(Piece::new(Kind::Hash, "#fff")),
-            Kind::Ident if colors && t.text == "black" => pieces.push(Piece::new(Kind::Hash, "#000")),
-            Kind::Ident if typed && (name == "font-weight" || (name == "font" && depth == 0)) && t.text == "bold" => {
+            Kind::Ident if colors && t.text == "transparent" => {
+                pieces.push(Piece::new(Kind::Hash, "#0000"))
+            }
+            Kind::Ident if colors && t.text == "white" => {
+                pieces.push(Piece::new(Kind::Hash, "#fff"))
+            }
+            Kind::Ident if colors && t.text == "black" => {
+                pieces.push(Piece::new(Kind::Hash, "#000"))
+            }
+            Kind::Ident
+                if typed
+                    && (name == "font-weight" || (name == "font" && depth == 0))
+                    && t.text == "bold" =>
+            {
                 pieces.push(Piece::new(Kind::Number, "700"));
             }
             Kind::Ident if typed && name == "font-weight" && t.text == "normal" => {
@@ -673,12 +749,16 @@ fn trim_gradient_stops(pieces: &mut Vec<Piece<'_>>) {
             // Check last stop: `... 100%)` (single stop position at the end).
             let mut cuts = Vec::new();
             let last_start = *commas.last().expect("non-empty") + 1;
-            if let Some(last_sig) = (last_start..close).rev().find(|&j| pieces[j].kind != Kind::Whitespace)
+            if let Some(last_sig) = (last_start..close)
+                .rev()
+                .find(|&j| pieces[j].kind != Kind::Whitespace)
                 && pieces[last_sig].kind == Kind::Percentage
                 && pieces[last_sig].text == "100"
             {
                 // Make sure the preceding significant token is NOT also a length/percentage (two-position stop).
-                let prev_sig = (last_start..last_sig).rev().find(|&j| pieces[j].kind != Kind::Whitespace);
+                let prev_sig = (last_start..last_sig)
+                    .rev()
+                    .find(|&j| pieces[j].kind != Kind::Whitespace);
                 if prev_sig.is_some_and(|p| !pieces[p].is_numeric()) {
                     cuts.push(last_sig);
                     if last_sig > last_start && pieces[last_sig - 1].kind == Kind::Whitespace {
@@ -691,7 +771,10 @@ fn trim_gradient_stops(pieces: &mut Vec<Piece<'_>>) {
             let first_is_dir = (i + 1..first_arg_end).any(|j| {
                 (pieces[j].kind == Kind::Ident && pieces[j].text.eq_ignore_ascii_case("to"))
                     || (pieces[j].kind == Kind::Dimension
-                        && matches!(pieces[j].unit.to_ascii_lowercase().as_str(), "deg" | "rad" | "grad" | "turn"))
+                        && matches!(
+                            pieces[j].unit.to_ascii_lowercase().as_str(),
+                            "deg" | "rad" | "grad" | "turn"
+                        ))
             });
             let (stop_start, stop_end) = if first_is_dir && commas.len() >= 2 {
                 (commas[0] + 1, commas[1])
@@ -701,11 +784,15 @@ fn trim_gradient_stops(pieces: &mut Vec<Piece<'_>>) {
                 (0, 0)
             };
             if stop_end > stop_start
-                && let Some(last_sig) = (stop_start..stop_end).rev().find(|&j| pieces[j].kind != Kind::Whitespace)
+                && let Some(last_sig) = (stop_start..stop_end)
+                    .rev()
+                    .find(|&j| pieces[j].kind != Kind::Whitespace)
                 && pieces[last_sig].kind == Kind::Percentage
                 && pieces[last_sig].text == "0"
             {
-                let prev_sig = (stop_start..last_sig).rev().find(|&j| pieces[j].kind != Kind::Whitespace);
+                let prev_sig = (stop_start..last_sig)
+                    .rev()
+                    .find(|&j| pieces[j].kind != Kind::Whitespace);
                 if prev_sig.is_some_and(|p| !pieces[p].is_numeric()) {
                     cuts.push(last_sig);
                     if last_sig > stop_start && pieces[last_sig - 1].kind == Kind::Whitespace {
@@ -749,9 +836,17 @@ fn tighten_times(pieces: &mut Vec<Piece>) {
     while i < pieces.len() {
         if pieces[i].is_delim('*') {
             let before = pieces[..i].iter().rposition(|p| p.kind != Kind::Whitespace);
-            let after = pieces[i + 1..].iter().position(|p| p.kind != Kind::Whitespace).map(|p| i + 1 + p);
-            if before.is_some_and(|b| pieces[b].is_numeric()) || after.is_some_and(|a| pieces[a].is_numeric()) {
-                if pieces.get(i + 1).is_some_and(|p| p.kind == Kind::Whitespace) {
+            let after = pieces[i + 1..]
+                .iter()
+                .position(|p| p.kind != Kind::Whitespace)
+                .map(|p| i + 1 + p);
+            if before.is_some_and(|b| pieces[b].is_numeric())
+                || after.is_some_and(|a| pieces[a].is_numeric())
+            {
+                if pieces
+                    .get(i + 1)
+                    .is_some_and(|p| p.kind == Kind::Whitespace)
+                {
                     pieces.remove(i + 1);
                 }
                 if i > 0 && pieces[i - 1].kind == Kind::Whitespace {
@@ -794,7 +889,11 @@ fn trim_shadow_zeros(pieces: &mut Vec<Piece>) {
                 _ => {}
             }
         }
-        let contiguous = lengths.windows(2).all(|w| pieces[w[0] + 1..w[1]].iter().all(|p| p.kind == Kind::Whitespace));
+        let contiguous = lengths.windows(2).all(|w| {
+            pieces[w[0] + 1..w[1]]
+                .iter()
+                .all(|p| p.kind == Kind::Whitespace)
+        });
         if !contiguous || lengths.len() < 3 {
             continue;
         }
@@ -823,7 +922,14 @@ mod tests {
         let tokens = tokenize(source).unwrap();
         let mut pieces = Vec::new();
         let mut out = String::new();
-        value(name, &tokens, Context::Property, false, &mut pieces, &mut out);
+        value(
+            name,
+            &tokens,
+            Context::Property,
+            false,
+            &mut pieces,
+            &mut out,
+        );
         out
     }
 
@@ -851,18 +957,39 @@ mod tests {
     fn values() {
         assert_eq!(minified("margin", "0px  -4px"), "0 -4px");
         assert_eq!(minified("width", "calc(0px + 1px)"), "calc(0px + 1px)");
-        assert_eq!(minified("width", "min(360px, calc(100vw - 16px))"), "min(360px,100vw - 16px)");
+        assert_eq!(
+            minified("width", "min(360px, calc(100vw - 16px))"),
+            "min(360px,100vw - 16px)"
+        );
         assert_eq!(minified("width", "calc(168 * 2px)"), "calc(168*2px)");
-        assert_eq!(minified("box-shadow", "2px 2px 0 0 red, inset 0 1px 0 #ffffff"), "2px 2px red,inset 0 1px #fff");
-        assert_eq!(minified("box-shadow", "2px 2px 0 var(--x)"), "2px 2px 0 var(--x)");
+        assert_eq!(
+            minified("box-shadow", "2px 2px 0 0 red, inset 0 1px 0 #ffffff"),
+            "2px 2px red,inset 0 1px #fff"
+        );
+        assert_eq!(
+            minified("box-shadow", "2px 2px 0 var(--x)"),
+            "2px 2px 0 var(--x)"
+        );
         assert_eq!(minified("color", "rgba(0, 20, 90, .4)"), "#00145a66");
-        assert_eq!(minified("background", "linear-gradient(180deg, #fff, transparent)"), "linear-gradient(#fff,#0000)");
-        assert_eq!(minified("background", "linear-gradient(to bottom, red, blue)"), "linear-gradient(red,blue)");
-        assert_eq!(minified("background", "linear-gradient(to right, red, blue)"), "linear-gradient(to right,red,blue)");
+        assert_eq!(
+            minified("background", "linear-gradient(180deg, #fff, transparent)"),
+            "linear-gradient(#fff,#0000)"
+        );
+        assert_eq!(
+            minified("background", "linear-gradient(to bottom, red, blue)"),
+            "linear-gradient(red,blue)"
+        );
+        assert_eq!(
+            minified("background", "linear-gradient(to right, red, blue)"),
+            "linear-gradient(to right,red,blue)"
+        );
         assert_eq!(minified("background", "transparent"), "0 0");
         assert_eq!(minified("flex", "0 0 auto"), "none");
         assert_eq!(minified("flex", "1 1 0px"), "1 1 0px");
-        assert_eq!(minified("font", "bold 9px/12px var(--f)"), "bold 9px/12px var(--f)");
+        assert_eq!(
+            minified("font", "bold 9px/12px var(--f)"),
+            "bold 9px/12px var(--f)"
+        );
         assert_eq!(minified("font-weight", "bold"), "700");
         assert_eq!(minified("content", "'·'"), "\"·\"");
         assert_eq!(minified("animation-name", "white"), "white");

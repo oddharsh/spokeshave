@@ -362,7 +362,10 @@ pub(crate) fn parse_indexed(source: &str) -> Result<IndexedSheet<'_>, Diagnostic
     })
 }
 
-fn materialize_decls<'a>(tokens: &[Token<'a>], decls: Vec<IndexedDecl<'a>>) -> Vec<Declaration<'a>> {
+fn materialize_decls<'a>(
+    tokens: &[Token<'a>],
+    decls: Vec<IndexedDecl<'a>>,
+) -> Vec<Declaration<'a>> {
     decls
         .into_iter()
         .map(|d| Declaration {
@@ -399,7 +402,12 @@ fn materialize_rules<'a>(tokens: &[Token<'a>], rules: Vec<IndexedRule<'a>>) -> V
                 name,
                 frames: frames
                     .into_iter()
-                    .map(|(sel, decls)| (tokens[sel.as_range()].to_vec(), materialize_decls(tokens, decls)))
+                    .map(|(sel, decls)| {
+                        (
+                            tokens[sel.as_range()].to_vec(),
+                            materialize_decls(tokens, decls),
+                        )
+                    })
                     .collect(),
             },
             IndexedRule::Property { name, declarations } => Rule::Property {

@@ -57,7 +57,8 @@ impl Default for Options {
 static DEFAULT_CUSTOM_MEDIA: OnceLock<Vec<CustomMedia<'static>>> = OnceLock::new();
 
 fn default_custom_media() -> &'static [CustomMedia<'static>] {
-    DEFAULT_CUSTOM_MEDIA.get_or_init(|| custom_media(SITE_CUSTOM_MEDIA).expect("SITE_CUSTOM_MEDIA is valid"))
+    DEFAULT_CUSTOM_MEDIA
+        .get_or_init(|| custom_media(SITE_CUSTOM_MEDIA).expect("SITE_CUSTOM_MEDIA is valid"))
 }
 
 /// Parse `@custom-media --name (query);` statements. Each query must be one
@@ -68,15 +69,32 @@ fn custom_media(source: &str) -> Result<Vec<CustomMedia<'_>>, Diagnostic> {
     let mut statement = Vec::new();
     for t in tokens {
         if t.kind == Kind::Semicolon {
-            let significant: Vec<_> = statement.drain(..).filter(|t: &parser::Token| t.kind != Kind::Whitespace).collect();
+            let significant: Vec<_> = statement
+                .drain(..)
+                .filter(|t: &parser::Token| t.kind != Kind::Whitespace)
+                .collect();
             let [at, name, query @ ..] = &significant[..] else {
-                return Err(Diagnostic::new("empty @custom-media statement", t.start, t.end));
+                return Err(Diagnostic::new(
+                    "empty @custom-media statement",
+                    t.start,
+                    t.end,
+                ));
             };
             let single = query.first().is_some_and(|q| q.kind == Kind::LeftParen)
                 && query.last().is_some_and(|q| q.kind == Kind::RightParen)
-                && query[1..query.len() - 1].iter().all(|q| !matches!(q.kind, Kind::LeftParen | Kind::RightParen | Kind::Function));
-            if !(at.kind == Kind::AtKeyword && at.text == "custom-media" && name.text.starts_with("--") && single) {
-                return Err(Diagnostic::new("custom media must be `@custom-media --name (feature);`", at.start, t.end));
+                && query[1..query.len() - 1].iter().all(|q| {
+                    !matches!(q.kind, Kind::LeftParen | Kind::RightParen | Kind::Function)
+                });
+            if !(at.kind == Kind::AtKeyword
+                && at.text == "custom-media"
+                && name.text.starts_with("--")
+                && single)
+            {
+                return Err(Diagnostic::new(
+                    "custom media must be `@custom-media --name (feature);`",
+                    at.start,
+                    t.end,
+                ));
             }
             definitions.push(CustomMedia {
                 name: name.text,
