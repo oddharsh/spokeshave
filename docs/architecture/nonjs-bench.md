@@ -227,3 +227,77 @@ smaller with the plugin off. Plugins with no effect either way are left out.
 The per-engine docs quote the first 30-iteration run, taken before the 3
 rounds above. Those numbers sit within or near each row's round range (for
 example minify-html 32.6 ms then, 31.7 to 32.4 ms across rounds).
+
+## Frontier for CSS, SVG and XML, 2026-12-19
+
+`bun tasks/frontier/frontier.ts` runs every rival over the corpus files, checks
+each output with the same oracle shave's output has to pass, and freezes the
+sizes in `tasks/frontier/frontier.json` (`--check` reruns it and fails on any
+difference). `bun tasks/eval.ts` builds the driver, runs it twice, refuses to
+score unless both runs write the same bytes, and scores each file against the
+smallest passing rival. A file shave fails scores as its source.
+
+| Kind | Files | Oracle | shave brotli | Frontier | Gap | Files behind | Unverified | Gap |
+| ---- | ----: | -----: | -----------: | -------: | --: | -----------: | ---------: | --: |
+| css  |     9 |    9/9 |       16,582 |   16,616 | -34 |            4 |     16,454 | 128 |
+| svg  |    13 |  13/13 |        8,700 |    8,697 |   3 |            7 |      8,621 |  79 |
+| xml  |     5 |    5/5 |        5,405 |    5,424 | -19 |            0 |      5,400 |   5 |
+
+shave leads CSS and XML and trails svgo on SVG by 3 B. The rivals that came
+closest are Lightning for CSS and minify-xml for SVG and XML; everything else
+failed the oracle on most files:
+
+- csso (5.0.5) passes 0 of 9 sheets with restructuring on and 4 of 9 with it
+  off. It drops `@media (width<=520px)` from lwe-base.css and prose.css.
+- esbuild (0.28.2) passes 1 of 9 even with a 2024 browser target, because it
+  rounds `oklch()` colors to hex (`oklch(46% .02 145)` to `#515b51`).
+- svgo (4.1.0) passes 0 of 13 with its defaults, which rename ids that pages
+  link to (`icons.svg#name`) and drop bimi.svg's `version`. With those
+  plugins off it passes 5 of 13. 3 more fail because it drops a closing `Z`,
+  which only draws the same when nothing strokes the path; the rest merge or
+  drop groups and their `transform`.
+- minify-xml (4.5.2) drops the `xmlns:atom` declaration from feeds that use
+  `atom:link`; it passes 5 of 5 with namespace rewriting off.
+
+"Unverified" is the smallest output from Lightning, minify-xml and the `-safe`
+variants whether or not the oracle passed it. It bounds what a stronger oracle
+could open: most of the CSS gap is csso output that also includes real bugs.
+
+The path oracle compares the shape a `d` draws: every segment in absolute long
+form (H and V as L, S and T with the reflected control point spelled out),
+summed as exact decimals so a rounded coordinate still fails. Before it, the
+oracle compared commands as written and passed 0 of svgo's icons, and SVG
+read as a 1 B lead. `conformance/path-oracle.test.ts` pins the cases; 4
+planted bugs in `shape()` (no reflection, float sums, `Z` leaving the pen,
+arc radii treated as offsets) each fail 1 of its 6 tests.
+
+### Shortest path spelling, 2026-12-19
+
+`shave_xml_minifier`'s `path.rs` used to keep each command as written. It now
+reads every segment into absolute coordinates with exact decimal sums and
+writes the shortest spelling: absolute or relative, H or V where a coordinate
+stays, S or T where the control point is the reflected one, with ties kept as
+written. A coordinate past 18 fraction digits keeps the path as written.
+
+| Step                                                       | SVG raw | SVG brotli | Gap to frontier | Files behind |
+| ---------------------------------------------------------- | ------: | ---------: | --------------: | -----------: |
+| before                                                     |  31,551 |      8,722 |              25 |            6 |
+| shortest spelling (kept)                                   |  31,307 |      8,700 |               3 |            7 |
+| plus a 1-character cost on changing the command (not kept) |         |      8,697 |               0 |            5 |
+
+The kept step saves 22 B brotli, nearly all on `icons.svg` (-22) and
+pixel-peeper.svg (-6); 5 icons grow 1 to 3 B, the size brotli 11 moves on any
+small edit. The variant's 3 B is inside that same range, and SVG has no
+held-out set to settle it, so it stays out.
+
+`bun tasks/path-fuzz.ts 10000 <seed>` writes random paths as SVG files, runs
+the driver, and checks each with the path oracle: 0 of 30,000 differ on seeds
+1 to 3. Of 4 planted bugs, 3 fail the fuzz (relative from the subpath start:
+1,553 of 3,000; H on an equal x: 779; Z leaving the pen: 51). The 4th, a wrong
+reflection, is used the same way reading and writing S, so it cancels and only
+loses bytes: the fuzz saves 40,617 B against 49,959 B, and `cargo test`'s
+`shortest_spelling` fails.
+
+Control: a planted bug in `shave_xml_minifier` that skips every `version`
+attribute took the oracle column to 12/13 for SVG and 2/5 for XML, and the XML
+gap from -19 to 0 B.

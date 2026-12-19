@@ -1,0 +1,15 @@
+{
+  "name": "spokeshave-frontier",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "csso": "5.0.5",
+    "esbuild": "0.28.2",
+    "lightningcss": "1.33.0",
+    "minify-xml": "4.5.2",
+    "svgo": "4.1.0"
+  },
+  "devDependencies": {
+    "@types/csso": "5.0.5"
+  }
+}

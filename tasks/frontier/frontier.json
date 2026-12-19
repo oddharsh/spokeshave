@@ -1,0 +1,844 @@
+{
+  "versions": {
+    "csso": "5.0.5",
+    "esbuild": "0.28.2",
+    "lightningcss": "1.33.0",
+    "minify-xml": "4.5.2",
+    "svgo": "4.1.0"
+  },
+  "files": {
+    "home-music.css": {
+      "kind": "css",
+      "source": {
+        "raw": 3044,
+        "brotli": 817
+      },
+      "rivals": {
+        "lightningcss": {
+          "raw": 2217,
+          "brotli": 585,
+          "ok": true
+        },
+        "csso": {
+          "raw": 2189,
+          "brotli": 590,
+          "ok": false,
+          "reason": "at byte 1769: source normalizes to …:none;position:relative}.np-list a.np-artist-link:hover,.np-list a.np-artist-link:focus-visible{colo… but output to …:none;position:relative}.np-list a.np-artist-li"
+        },
+        "csso-safe": {
+          "raw": 2213,
+          "brotli": 585,
+          "ok": true
+        },
+        "esbuild": {
+          "raw": 2193,
+          "brotli": 587,
+          "ok": false,
+          "reason": "at byte 663: source normalizes to …e-45);border-left-color:var(--blue-45);background:oklch(100% 0 0);margin:0;padding:0;list-style:none… but output to …e-45);border-left-color:var(--blue-45);backgroun"
+        },
+        "esbuild-safe": {
+          "raw": 2193,
+          "brotli": 587,
+          "ok": false,
+          "reason": "at byte 663: source normalizes to …e-45);border-left-color:var(--blue-45);background:oklch(100% 0 0);margin:0;padding:0;list-style:none… but output to …e-45);border-left-color:var(--blue-45);backgroun"
+        }
+      }
+    },
+    "infotip.css": {
+      "kind": "css",
+      "source": {
+        "raw": 2284,
+        "brotli": 747
+      },
+      "rivals": {
+        "lightningcss": {
+          "raw": 2067,
+          "brotli": 650,
+          "ok": true
+        },
+        "csso": {
+          "raw": 2027,
+          "brotli": 654,
+          "ok": false,
+          "reason": "at byte 1279: source normalizes to …3px 0 0;padding-top:3px;display:grid}#axp-infotip dt{color:var(--ink-quiet)}#axp-infotip dd{color:va… but output to …3px 0 0;padding-top:3px;display:grid}#axp-infot"
+        },
+        "csso-safe": {
+          "raw": 2063,
+          "brotli": 651,
+          "ok": true
+        },
+        "esbuild": {
+          "raw": 2057,
+          "brotli": 653,
+          "ok": false,
+          "reason": "at byte 484: source normalizes to …tion:fixed;inset:0 auto auto 0;box-shadow:2px 2px oklch(15% 0 0/.15)}#axp-infotip.up{transform:trans… but output to …tion:fixed;inset:0 auto auto 0;box-shadow:2px 2p"
+        },
+        "esbuild-safe": {
+          "raw": 2057,
+          "brotli": 653,
+          "ok": false,
+          "reason": "at byte 484: source normalizes to …tion:fixed;inset:0 auto auto 0;box-shadow:2px 2px oklch(15% 0 0/.15)}#axp-infotip.up{transform:trans… but output to …tion:fixed;inset:0 auto auto 0;box-shadow:2px 2p"
+        }
+      }
+    },
+    "luna.css": {
+      "kind": "css",
+      "source": {
+        "raw": 93762,
+        "brotli": 25198
+      },
+      "rivals": {
+        "lightningcss": {
+          "raw": 42089,
+          "brotli": 8639,
+          "ok": true
+        },
+        "csso": {
+          "raw": 40837,
+          "brotli": 8577,
+          "ok": false,
+          "reason": "at byte 7664: source normalizes to …light only;-webkit-tap-highlight-color:transparent}@media (hover:none){:is(input:not([type]),input[t… but output to …light only;-webkit-tap-highlight-color:transpar"
+        },
+        "csso-safe": {
+          "raw": 41416,
+          "brotli": 8556,
+          "ok": false,
+          "reason": "at byte 8179: source normalizes to …}@media (color-gamut:p3){@supports (color:oklch(0% 0 0)){html{--edge-top:oklch(59.1% .172 254.5)}}}h… but output to …}@media (color-gamut:p3){@supports (color:oklch"
+        },
+        "esbuild": {
+          "raw": 41457,
+          "brotli": 8677,
+          "ok": false,
+          "reason": "at byte 7884: source normalizes to …--selection-text)}html{background:linear-gradient(oklch(56% .13 250) 0%,oklch(73% .1 236) 50%,oklch(… but output to …--selection-text)}html{background:linear-gradie"
+        },
+        "esbuild-safe": {
+          "raw": 42061,
+          "brotli": 8843,
+          "ok": false,
+          "reason": "at byte 7884: source normalizes to …--selection-text)}html{background:linear-gradient(oklch(56% .13 250) 0%,oklch(73% .1 236) 50%,oklch(… but output to …--selection-text)}html{background:linear-gradie"
+        }
+      }
+    },
+    "lwe-base.css": {
+      "kind": "css",
+      "source": {
+        "raw": 6981,
+        "brotli": 1992
+      },
+      "rivals": {
+        "lightningcss": {
+          "raw": 4609,
+          "brotli": 1242,
+          "ok": true
+        },
+        "csso": {
+          "raw": 4346,
+          "brotli": 1226,
+          "ok": false,
+          "reason": "at byte 0: source normalizes to …html,body{margin:0;padding:0}body{font-family:var(… but output to …body,html{margin:0;padding:0}body{font-family:var(…"
+        },
+        "csso-safe": {
+          "raw": 4565,
+          "brotli": 1222,
+          "ok": false,
+          "reason": "at byte 4542: source normalizes to …-slate-54);background:#fff;flex:1;padding:4px 6px}@media (width<=520px){.msgr-head .pets{display:non… but output to …-slate-54);background:#fff;flex:1;padding:4px 6"
+        },
+        "esbuild": {
+          "raw": 4608,
+          "brotli": 1240,
+          "ok": false,
+          "reason": "at byte 438: source normalizes to …head .who .stat{font-size:var(--text-micro);color:oklch(46% .02 145);display:block}.msgr-head .who .… but output to …head .who .stat{font-size:var(--text-micro);colo"
+        },
+        "esbuild-safe": {
+          "raw": 4608,
+          "brotli": 1240,
+          "ok": false,
+          "reason": "at byte 438: source normalizes to …head .who .stat{font-size:var(--text-micro);color:oklch(46% .02 145);display:block}.msgr-head .who .… but output to …head .who .stat{font-size:var(--text-micro);colo"
+        }
+      }
+    },
+    "nav-run.css": {
+      "kind": "css",
+      "source": {
+        "raw": 7573,
+        "brotli": 2132
+      },
+      "rivals": {
+        "lightningcss": {
+          "raw": 7141,
+          "brotli": 1974,
+          "ok": true
+        },
+        "csso": {
+          "raw": 7051,
+          "brotli": 1944,
+          "ok": false,
+          "reason": "at byte 0: source normalizes to …#axp-run .tb{cursor:move}#axp-run.axp-dragging .tb… but output to …@keyframes axp-pop{0%{opacity:.4;transform:transla…"
+        },
+        "csso-safe": {
+          "raw": 7056,
+          "brotli": 1945,
+          "ok": false,
+          "reason": "at byte 1311: source normalizes to …dow:inset 1px 1px 0 var(--luna-56),inset 2px 2px 0 #0855dd,inset -1px -1px 0 var(--luna-31),inset -2… but output to …dow:inset 1px 1px 0 var(--luna-56),inset 2px 2p"
+        },
+        "esbuild": {
+          "raw": 6993,
+          "brotli": 1965,
+          "ok": false,
+          "reason": "at byte 430: source normalizes to …solid var(--frame);outline-offset:-1px;background:oklch(94% .005 240);border:3px solid oklch(100% 0 … but output to …solid var(--frame);outline-offset:-1px;backgroun"
+        },
+        "esbuild-safe": {
+          "raw": 6993,
+          "brotli": 1965,
+          "ok": false,
+          "reason": "at byte 430: source normalizes to …solid var(--frame);outline-offset:-1px;background:oklch(94% .005 240);border:3px solid oklch(100% 0 … but output to …solid var(--frame);outline-offset:-1px;backgroun"
+        }
+      }
+    },
+    "nav-tray.css": {
+      "kind": "css",
+      "source": {
+        "raw": 5073,
+        "brotli": 1581
+      },
+      "rivals": {
+        "lightningcss": {
+          "raw": 3641,
+          "brotli": 995,
+          "ok": true
+        },
+        "csso": {
+          "raw": 3625,
+          "brotli": 990,
+          "ok": false,
+          "reason": "at byte 0: source normalizes to …:is(#axp-balloon,#axp-tips){width:min(300px,100vw … but output to …@keyframes axp-bln{0%{opacity:.3;transform:transla…"
+        },
+        "csso-safe": {
+          "raw": 3625,
+          "brotli": 986,
+          "ok": false,
+          "reason": "at byte 2853: source normalizes to …ybadge{color:#fff;min-width:12px;height:12px;font:bold 9px/12px var(--font-ui,Tahoma,Verdana,sans-se… but output to …ybadge{color:#fff;min-width:12px;height:12px;fo"
+        },
+        "esbuild": {
+          "raw": 3510,
+          "brotli": 1003,
+          "ok": false,
+          "reason": "at byte 124: source normalizes to …--font-ui,Tahoma,Verdana,Geneva,sans-serif);color:oklch(28% .02 90);background:var(--row-hover);bord… but output to …--font-ui,Tahoma,Verdana,Geneva,sans-serif);colo"
+        },
+        "esbuild-safe": {
+          "raw": 3510,
+          "brotli": 1003,
+          "ok": false,
+          "reason": "at byte 124: source normalizes to …--font-ui,Tahoma,Verdana,Geneva,sans-serif);color:oklch(28% .02 90);background:var(--row-hover);bord… but output to …--font-ui,Tahoma,Verdana,Geneva,sans-serif);colo"
+        }
+      }
+    },
+    "prose.css": {
+      "kind": "css",
+      "source": {
+        "raw": 4310,
+        "brotli": 1403
+      },
+      "rivals": {
+        "lightningcss": {
+          "raw": 2045,
+          "brotli": 543,
+          "ok": true
+        },
+        "csso": {
+          "raw": 1944,
+          "brotli": 526,
+          "ok": false,
+          "reason": "at byte 0: source normalizes to …html,body{margin:0;padding:0}body{font-family:var(… but output to …body,html{margin:0;padding:0}body{font-family:var(…"
+        },
+        "csso-safe": {
+          "raw": 1967,
+          "brotli": 522,
+          "ok": false,
+          "reason": "at byte 897: source normalizes to …;padding:0 4px}:where(.prose) pre{overflow-x:auto}@media (width<=540px){:where(.prose) table{display… but output to …;padding:0 4px}:where(.prose) pre{overflow-x:aut"
+        },
+        "esbuild": {
+          "raw": 2023,
+          "brotli": 539,
+          "ok": false,
+          "reason": "at byte 830: source normalizes to …(--font-mono);font-size:var(--text-sm);background:oklch(96.72% 0 0);padding:0 4px}:where(.prose) pre… but output to …(--font-mono);font-size:var(--text-sm);backgroun"
+        },
+        "esbuild-safe": {
+          "raw": 2023,
+          "brotli": 539,
+          "ok": false,
+          "reason": "at byte 830: source normalizes to …(--font-mono);font-size:var(--text-sm);background:oklch(96.72% 0 0);padding:0 4px}:where(.prose) pre… but output to …(--font-mono);font-size:var(--text-sm);backgroun"
+        }
+      }
+    },
+    "quiz.css": {
+      "kind": "css",
+      "source": {
+        "raw": 4082,
+        "brotli": 1230
+      },
+      "rivals": {
+        "lightningcss": {
+          "raw": 3199,
+          "brotli": 832,
+          "ok": true
+        },
+        "csso": {
+          "raw": 3135,
+          "brotli": 842,
+          "ok": false,
+          "reason": "at byte 4: source normalizes to …#luq{background:var(--paper);font-family:var(--font-ui… but output to …#luq,#luq .luq-cap .n{font-family:var(--font-ui)}#luq{…"
+        },
+        "csso-safe": {
+          "raw": 3201,
+          "brotli": 833,
+          "ok": true
+        },
+        "esbuild": {
+          "raw": 3197,
+          "brotli": 838,
+          "ok": true
+        },
+        "esbuild-safe": {
+          "raw": 3197,
+          "brotli": 838,
+          "ok": true
+        }
+      }
+    },
+    "tooltip.css": {
+      "kind": "css",
+      "source": {
+        "raw": 4814,
+        "brotli": 1311
+      },
+      "rivals": {
+        "lightningcss": {
+          "raw": 4022,
+          "brotli": 1168,
+          "ok": true
+        },
+        "csso": {
+          "raw": 3850,
+          "brotli": 1158,
+          "ok": false,
+          "reason": "at byte 3231: source normalizes to …ng:3px 9px 4px;display:flex}.xp-tooltip .album-pop{margin:-4px -8px;padding:0}.xp-tooltip .cover.alb… but output to …ng:3px 9px 4px;display:flex}.xp-tooltip .album-"
+        },
+        "csso-safe": {
+          "raw": 3996,
+          "brotli": 1156,
+          "ok": true
+        },
+        "esbuild": {
+          "raw": 3940,
+          "brotli": 1171,
+          "ok": false,
+          "reason": "at byte 427: source normalizes to …tion:fixed;inset:0 auto auto 0;box-shadow:2px 2px oklch(15% 0 0/.15)}.xp-tooltip.anchored{position-a… but output to …tion:fixed;inset:0 auto auto 0;box-shadow:2px 2p"
+        },
+        "esbuild-safe": {
+          "raw": 3940,
+          "brotli": 1171,
+          "ok": false,
+          "reason": "at byte 427: source normalizes to …tion:fixed;inset:0 auto auto 0;box-shadow:2px 2px oklch(15% 0 0/.15)}.xp-tooltip.anchored{position-a… but output to …tion:fixed;inset:0 auto auto 0;box-shadow:2px 2p"
+        }
+      }
+    },
+    "a/icons.d89aee66.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 17253,
+        "brotli": 2776
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 15624,
+          "brotli": 2543,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"garageF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 16649,
+          "brotli": 2769,
+          "ok": false,
+          "reason": "/svg/g: attribute transform dropped"
+        },
+        "minify-xml": {
+          "raw": 17252,
+          "brotli": 2774,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 17252,
+          "brotli": 2774,
+          "ok": true
+        }
+      }
+    },
+    "bimi.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 619,
+        "brotli": 318
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 502,
+          "brotli": 292,
+          "ok": false,
+          "reason": "/svg: 4 attributes became 3"
+        },
+        "svgo-safe": {
+          "raw": 519,
+          "brotli": 301,
+          "ok": false,
+          "reason": "/svg: 7 children became 6"
+        },
+        "minify-xml": {
+          "raw": 619,
+          "brotli": 318,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 619,
+          "brotli": 318,
+          "ok": true
+        }
+      }
+    },
+    "section-icons/around.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 1123,
+        "brotli": 507
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 1038,
+          "brotli": 484,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"aroundF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 1108,
+          "brotli": 494,
+          "ok": false,
+          "reason": "/svg/g/g/path: path data differs: M16 6C11.6 6 8 9.3 8 13.6C8 19 16 26 16  vs M16 6c-4.4 0-8 3.3-8 7.6C8 19 16 26 16 2"
+        },
+        "minify-xml": {
+          "raw": 1122,
+          "brotli": 506,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 1122,
+          "brotli": 506,
+          "ok": true
+        }
+      }
+    },
+    "section-icons/coffee.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 1216,
+        "brotli": 518
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 1130,
+          "brotli": 491,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"coffeeF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 1193,
+          "brotli": 501,
+          "ok": false,
+          "reason": "/svg/g/g/g: element <path> in place of <g>"
+        },
+        "minify-xml": {
+          "raw": 1215,
+          "brotli": 517,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 1215,
+          "brotli": 517,
+          "ok": true
+        }
+      }
+    },
+    "section-icons/dotfiles.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 1287,
+        "brotli": 541
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 1197,
+          "brotli": 515,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"dotfilesF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 1279,
+          "brotli": 528,
+          "ok": true
+        },
+        "minify-xml": {
+          "raw": 1286,
+          "brotli": 535,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 1286,
+          "brotli": 535,
+          "ok": true
+        }
+      }
+    },
+    "section-icons/garage.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 1330,
+        "brotli": 515
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 1256,
+          "brotli": 492,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"garageF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 1326,
+          "brotli": 504,
+          "ok": true
+        },
+        "minify-xml": {
+          "raw": 1329,
+          "brotli": 512,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 1329,
+          "brotli": 512,
+          "ok": true
+        }
+      }
+    },
+    "section-icons/lens.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 1436,
+        "brotli": 555
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 1372,
+          "brotli": 535,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"lensF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 1430,
+          "brotli": 548,
+          "ok": true
+        },
+        "minify-xml": {
+          "raw": 1435,
+          "brotli": 553,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 1435,
+          "brotli": 553,
+          "ok": true
+        }
+      }
+    },
+    "section-icons/lwe.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 1207,
+        "brotli": 523
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 1136,
+          "brotli": 498,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"lweF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 1181,
+          "brotli": 509,
+          "ok": false,
+          "reason": "/svg/g/g/path: path data differs: M6 9h20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H14 vs M6 9h20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H14"
+        },
+        "minify-xml": {
+          "raw": 1206,
+          "brotli": 521,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 1206,
+          "brotli": 521,
+          "ok": true
+        }
+      }
+    },
+    "section-icons/music.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 1131,
+        "brotli": 506
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 1034,
+          "brotli": 490,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"musicF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 1097,
+          "brotli": 500,
+          "ok": false,
+          "reason": "/svg/g/g/g: 3 children became 2"
+        },
+        "minify-xml": {
+          "raw": 1130,
+          "brotli": 504,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 1130,
+          "brotli": 504,
+          "ok": true
+        }
+      }
+    },
+    "section-icons/pixel-peeper.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 1251,
+        "brotli": 531
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 1157,
+          "brotli": 500,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"peeperF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 1227,
+          "brotli": 518,
+          "ok": false,
+          "reason": "/svg/g/g/path: path data differs: M2.6 16C7 9.6 11.4 7.1 16 7.1C20.6 7.1 2 vs M2.6 16C7 9.6 11.4 7.1 16 7.1s9 2.5 13.4"
+        },
+        "minify-xml": {
+          "raw": 1250,
+          "brotli": 528,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 1250,
+          "brotli": 528,
+          "ok": true
+        }
+      }
+    },
+    "section-icons/reading.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 1183,
+        "brotli": 502
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 1089,
+          "brotli": 484,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"readingF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 1165,
+          "brotli": 502,
+          "ok": true
+        },
+        "minify-xml": {
+          "raw": 1182,
+          "brotli": 500,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 1182,
+          "brotli": 500,
+          "ok": true
+        }
+      }
+    },
+    "section-icons/serendipity.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 1377,
+        "brotli": 494
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 1148,
+          "brotli": 485,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"serendipityF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 1235,
+          "brotli": 493,
+          "ok": false,
+          "reason": "/svg/g/g/g: element <path> in place of <g>"
+        },
+        "minify-xml": {
+          "raw": 1376,
+          "brotli": 491,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 1376,
+          "brotli": 491,
+          "ok": true
+        }
+      }
+    },
+    "section-icons/writing.svg": {
+      "kind": "svg",
+      "source": {
+        "raw": 1154,
+        "brotli": 465
+      },
+      "rivals": {
+        "svgo": {
+          "raw": 1074,
+          "brotli": 445,
+          "ok": false,
+          "reason": "/svg/defs/linearGradient: id=\"writingF\" became \"b\""
+        },
+        "svgo-safe": {
+          "raw": 1150,
+          "brotli": 458,
+          "ok": true
+        },
+        "minify-xml": {
+          "raw": 1153,
+          "brotli": 464,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 1153,
+          "brotli": 464,
+          "ok": true
+        }
+      }
+    },
+    "garage/feed.xml": {
+      "kind": "xml",
+      "source": {
+        "raw": 10827,
+        "brotli": 2662
+      },
+      "rivals": {
+        "minify-xml": {
+          "raw": 10821,
+          "brotli": 2657,
+          "ok": false,
+          "reason": "/rss: attribute xmlns:atom dropped"
+        },
+        "minify-xml-safe": {
+          "raw": 10827,
+          "brotli": 2662,
+          "ok": true
+        }
+      }
+    },
+    "lwe/feed.xml": {
+      "kind": "xml",
+      "source": {
+        "raw": 4589,
+        "brotli": 1192
+      },
+      "rivals": {
+        "minify-xml": {
+          "raw": 4583,
+          "brotli": 1178,
+          "ok": false,
+          "reason": "/rss: attribute xmlns:atom dropped"
+        },
+        "minify-xml-safe": {
+          "raw": 4589,
+          "brotli": 1192,
+          "ok": true
+        }
+      }
+    },
+    "sitemap-images.xml": {
+      "kind": "xml",
+      "source": {
+        "raw": 15399,
+        "brotli": 496
+      },
+      "rivals": {
+        "minify-xml": {
+          "raw": 12755,
+          "brotli": 507,
+          "ok": false,
+          "reason": "/urlset: attribute xmlns:image dropped"
+        },
+        "minify-xml-safe": {
+          "raw": 15399,
+          "brotli": 496,
+          "ok": true
+        }
+      }
+    },
+    "sitemap.xml": {
+      "kind": "xml",
+      "source": {
+        "raw": 9044,
+        "brotli": 955
+      },
+      "rivals": {
+        "minify-xml": {
+          "raw": 8356,
+          "brotli": 698,
+          "ok": true
+        },
+        "minify-xml-safe": {
+          "raw": 8356,
+          "brotli": 698,
+          "ok": true
+        }
+      }
+    },
+    "writing/feed.xml": {
+      "kind": "xml",
+      "source": {
+        "raw": 1521,
+        "brotli": 376
+      },
+      "rivals": {
+        "minify-xml": {
+          "raw": 1515,
+          "brotli": 371,
+          "ok": false,
+          "reason": "/rss: attribute xmlns:atom dropped"
+        },
+        "minify-xml-safe": {
+          "raw": 1521,
+          "brotli": 376,
+          "ok": true
+        }
+      }
+    }
+  }
+}
