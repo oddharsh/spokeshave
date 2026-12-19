@@ -1,349 +1,208 @@
 
-// ── Demo D: the cracker ─────────────────────────────────────────────────────
-// A JS port of the periodic-cipher attack in buttcrack (MIT, © 2026 diid,
-// github.com/0xdiid/buttcrack), from src/buttcrack/ciphers/_periodic.py there:
-// seed each period column by χ², then hill-climb every key position against
-// the quadgram score of the WHOLE plaintext, because cross-column context is
-// what recovers the last letters that per-column analysis alone always gets
-// wrong. Candidates dedupe by resulting plaintext keeping the shortest key,
-// so a 5-letter key and its 10-letter repeat collapse instead of competing.
 (function () {
-  var V = document.getElementById("demo-solve"); if (!V) return;
+  // ── Demo A: Vigenère workbench ──────────────────────────────────────────────
   var $ = function (id) { return document.getElementById(id); };
-  var pt = $("sv-pt"), keyIn = $("sv-key"), ctOut = $("sv-ct"), gauge = $("sv-gauge"),
-      go = $("sv-go"), machine = $("sv-machine");
-
-  var ENG = [8.167,1.492,2.782,4.253,12.702,2.228,2.015,6.094,6.966,0.153,0.772,4.025,2.406,6.749,7.507,1.929,0.095,5.987,6.327,9.056,2.758,0.978,2.360,0.150,1.974,0.074];
-  // The model is 4,000 quadgrams in frequency order with no counts, so a score
-  // is derived from RANK on a Zipf curve. Only the ORDER of scores matters to a
-  // hill-climb, and dropping the counts is 60% of the bytes. TOP is log10 of
-  // the share "THAT" holds in the source corpus, FLOOR an unseen quadgram.
-  // Both printed by tools/photos/gen-quadgram-table.ts, which builds the table.
-  var TOP = -2.4773, FLOOR = -8.7282, ZIPF = 0.75;
-  var MAX_KEY = 12, MAX_LETTERS = 900, PSEUDO = 40;
-  var LOGP = null, HI = 0, model = null;
-  // Reference English, scored once, is the "solved" end of the confidence
-  // scale; FLOOR is the random end. Same calibration buttcrack does, and it
-  // needs no data beyond the table already fetched.
-  var REF = "ITWASTOTALLYINVISIBLEHOWISTHATPOSSIBLETHEYUSEDTHEEARTHSMAGNETICFIELDTHEINFORMATIONWASGATHEREDANDTRANSMITTEDUNDERGROUNDTOANUNKNOWNLOCATIONDOESLANGLEYKNOWABOUTTHISTHEYSHOULDITSBURIEDOUTTHERESOMEWHERE";
-
-  function letters(s) { return (s || "").toUpperCase().replace(/[^A-Z]/g, ""); }
-  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-  function keyOf(sh) { var o = ""; for (var i = 0; i < sh.length; i++) o += String.fromCharCode(65 + sh[i]); return o; }
-
-  function buildModel(text) {
-    LOGP = new Map();
-    for (var i = 0; i + 4 <= text.length; i += 4) LOGP.set(text.substr(i, 4), TOP - ZIPF * Math.log10(i / 4 + 1));
-    HI = avg(REF);
-  }
-  function score(L) {
-    if (L.length < 4) return FLOOR * Math.max(1, L.length);
-    var t = 0;
-    for (var i = 0; i + 4 <= L.length; i++) { var v = LOGP.get(L.substr(i, 4)); t += v === undefined ? FLOOR : v; }
-    return t;
-  }
-  function avg(L) { var w = L.length - 3; return w <= 0 ? FLOOR : score(L) / w; }
-  // Sample-size aware: a mean log-probability is noisy on short text, so shrink
-  // it toward the random baseline. One lucky quadgram must not read as solved.
-  function confidence(L) {
-    var w = L.length - 3; if (w <= 0 || HI <= FLOOR) return 0;
-    var shrunk = (w * (score(L) / w) + PSEUDO * FLOOR) / (w + PSEUDO);
-    var mid = (FLOOR + HI) / 2, scale = (HI - FLOOR) / 6;
-    return 1 / (1 + Math.exp(-(shrunk - mid) / scale));
-  }
-  function ioc(L) {
-    var n = L.length; if (n < 2) return 0;
-    var f = new Array(26).fill(0), i;
-    for (i = 0; i < n; i++) f[L.charCodeAt(i) - 65]++;
-    var s = 0; for (i = 0; i < 26; i++) s += f[i] * (f[i] - 1);
-    return s / (n * (n - 1));
-  }
-  function chi2(L) {
-    var n = L.length; if (!n) return Infinity;
-    var f = new Array(26).fill(0), i;
-    for (i = 0; i < n; i++) f[L.charCodeAt(i) - 65]++;
-    var t = 0;
-    for (i = 0; i < 26; i++) { var e = ENG[i] / 100 * n; t += (f[i] - e) * (f[i] - e) / e; }
-    return t;
-  }
-  function columns(L, k) {
-    var c = [], i; for (i = 0; i < k; i++) c.push("");
-    for (i = 0; i < L.length; i++) c[i % k] += L[i];
-    return c;
-  }
-  // Average column IoC, with each column shrunk toward the flat baseline by its
-  // OWN sample size. Raw column IoC is a biased period detector: a longer
-  // candidate key cuts the text into shorter slices, and IoC on a short slice
-  // is a noisy estimate that scatters high, so the raw statistic drifts upward
-  // with k and can hand a Caesar a key length of 12. Shrinking by a pseudocount
-  // costs nothing when the slices are long and kills the noise when they are
-  // short. FLAT is the textbook IoC of uniform random letters, not a fitted
-  // number; PERIOD_PSEUDO is a judgement call, same shrinkage idea as
-  // confidence() above.
-  var FLAT = 0.0385, PERIOD_PSEUDO = 12;
-  function colIoc(L, k) {
-    var c = columns(L, k), s = 0, n = 0;
-    for (var i = 0; i < k; i++) {
-      var w = c[i].length; if (w < 2) continue;
-      s += (w * ioc(c[i]) + PERIOD_PSEUDO * FLAT) / (w + PERIOD_PSEUDO); n++;
-    }
-    return n ? s / n : 0;
-  }
-  function decrypt(L, sh) {
-    var k = sh.length, o = "";
-    for (var i = 0; i < L.length; i++) o += String.fromCharCode((L.charCodeAt(i) - 65 - sh[i % k] + 26) % 26 + 65);
-    return o;
-  }
-  function encrypt(L, sh) {
-    var k = sh.length, o = "";
-    for (var i = 0; i < L.length; i++) o += String.fromCharCode((L.charCodeAt(i) - 65 + sh[i % k]) % 26 + 65);
-    return o;
-  }
-  // Step 2: one period column is a plain Caesar, so take the shift whose
-  // decrypt sits closest to English letter frequencies.
-  function seedColumn(col) {
-    var bs = 0, bc = Infinity;
-    for (var s = 0; s < 26; s++) {
-      var p = "", i;
-      for (i = 0; i < col.length; i++) p += String.fromCharCode((col.charCodeAt(i) - 65 - s + 26) % 26 + 65);
-      var c = chi2(p);
-      if (c < bc) { bc = c; bs = s; }
-    }
-    return bs;
-  }
-  // Step 3: 26 shifts at every position, keep anything that improves the whole
-  // plaintext, repeat until a full pass changes nothing.
-  function climb(L, sh) {
-    var best = score(decrypt(L, sh)), improved = true, passes = 0, trail = [];
-    while (improved && passes < 20) {
-      improved = false; passes++;
-      for (var p = 0; p < sh.length; p++) {
-        var bs = sh[p];
-        for (var s = 0; s < 26; s++) {
-          if (s === bs) continue;
-          sh[p] = s;
-          var sc = score(decrypt(L, sh));
-          if (sc > best) { best = sc; bs = s; improved = true; }
-        }
-        sh[p] = bs;
-      }
-      trail.push({ pass: passes, key: keyOf(sh), score: best });
-    }
-    return { score: best, shifts: sh, plain: decrypt(L, sh), trail: trail };
-  }
-  // Memoised per run: step 3 solves at the chart's pick and step 4 sweeps every
-  // length, so without this the pick gets solved twice.
-  var solved = null;
-  function solveAt(L, k) {
-    var hit = solved.get(k); if (hit) return hit;
-    var seeded = columns(L, k).map(seedColumn);
-    var seedKey = keyOf(seeded), seedScore = score(decrypt(L, seeded));
-    var r = climb(L, seeded.slice());
-    r.k = k; r.seedKey = seedKey; r.seedScore = seedScore;
-    solved.set(k, r);
-    return r;
-  }
-
-  // ── the "you" half ─────────────────────────────────────────────────────────
-  function currentKey() { return letters(keyIn.value); }
-  function currentText() { return letters(pt.value).slice(0, MAX_LETTERS); }
-  function group5(s) { return s.replace(/(.{5})/g, "$1 ").trim(); }
-
-  var cipherState = null;
-  function renderYou() {
-    var L = currentText(), k = currentKey();
-    if (!L.length || !k.length) {
-      ctOut.innerHTML = '<span class="lbl">' + (k.length ? "type a message" : "type a key") + "</span>";
-      gauge.className = "sv-gauge"; gauge.textContent = "";
-      cipherState = null; go.disabled = true; return;
-    }
-    var sh = [], i;
-    for (i = 0; i < k.length; i++) sh.push(k.charCodeAt(i) - 65);
-    var ct = encrypt(L, sh);
-    cipherState = { plain: L, key: k, ct: ct };
-    go.disabled = false;
-    ctOut.innerHTML = '<span class="lbl">ciphertext </span><span class="ct">' + esc(group5(ct)) + "</span>";
-    // The gauge is the whole point: a Vigenere solver is starved by letters PER
-    // COLUMN, not by letters. Measured on this solver and this table: 20+ per
-    // column solved every test case, 12 got 10 of 12, 8 got 6 of 12.
-    var per = L.length / k.length;
-    var cls = per >= 20 ? "ok" : per >= 12 ? "thin" : "bad";
-    var verdict = per >= 20 ? "comfortable, this should solve."
-      : per >= 12 ? "marginal, it may recover most of the key and miss a letter or two."
-      : "too thin, expect it to fail and to say so.";
-    gauge.className = "sv-gauge " + cls;
-    gauge.textContent = L.length + " letters ÷ key of " + k.length + " = " + per.toFixed(1) + " letters per column · " + verdict;
-  }
-
-  // ── the machine half ───────────────────────────────────────────────────────
-  function stepEl(n) { return $("sv-s" + n); }
-  function setStep(n, state, html) {
-    var el = stepEl(n);
-    el.className = "sv-step" + (state ? " " + state : "");
-    if (html != null) el.querySelector(".sv-body").innerHTML = html;
-  }
-  function resetSteps() {
-    for (var i = 1; i <= 4; i++) setStep(i, "", "");
-  }
-  var wait = function (fn) { setTimeout(fn, 420); };
-
-  function markKey(found, truth) {
-    // Show the recovered key against the one the visitor chose, letter by
-    // letter. Lengths can differ, which is itself a result worth seeing.
-    var o = "";
-    for (var i = 0; i < found.length; i++) {
-      var same = truth && found[i] === truth[i % truth.length] && found.length === truth.length;
-      o += same ? esc(found[i]) : "<i>" + esc(found[i]) + "</i>";
-    }
-    return o;
-  }
-  function diffPlain(got, want) {
-    var o = "", i;
-    for (i = 0; i < got.length; i++) o += (want && got[i] !== want[i]) ? "<b>" + esc(got[i]) + "</b>" : esc(got[i]);
-    return o;
-  }
-
-  function run() {
-    if (!cipherState) return;
-    var state = cipherState, L = state.ct;
-    machine.hidden = false;
-    solved = new Map();
-    resetSteps();
-
-    // Step 1: period by column IoC.
-    setStep(1, "live", '<span style="color:#9a6a16">measuring…</span>');
-    wait(function () {
-      var max = Math.min(MAX_KEY, Math.max(1, Math.floor(L.length / 2))), rows = [], k;
-      for (k = 1; k <= max; k++) rows.push({ k: k, v: colIoc(L, k) });
-      // Plain argmax, deliberately: this statistic finds the period UP TO A
-      // MULTIPLE and cannot do better. A multiple of the true period slices
-      // just as cleanly (every 10th letter of a 5-key text is still one
-      // Caesar), and a key whose own letters repeat makes its half-length
-      // score well too, since PALIMPSEST has P at both 0 and 5. Preferring the
-      // shortest candidate inside some window was tried and is a tuned
-      // constant that gets one of those two cases wrong whichever way it is
-      // set. So step 1 reports the strongest length and says it is a starting
-      // point; step 4 sweeps every length and resolves which multiple it was.
-      var pick = rows.reduce(function (a, b) { return b.v > a.v ? b : a; });
-      var top = Math.max.apply(null, rows.map(function (r) { return r.v; }));
-      var html = '<div class="sv-bars">' + rows.map(function (r) {
-        var w = Math.round(r.v / (top || 1) * 100);
-        return '<span class="kk' + (r.k === pick.k ? " win" : "") + '">' + r.k + '</span>' +
-          '<span class="bb' + (r.k === pick.k ? " win" : "") + '"><i style="width:' + w + '%"></i></span>' +
-          '<span class="vv' + (r.k === pick.k ? " win" : "") + '">' + r.v.toFixed(3) + "</span>";
-      }).join("") + "</div>" +
-        '<div>each row slices the ciphertext into every-<i>k</i>th letter and averages the IoC of those slices, shrunk toward flat by how few letters each slice holds. flat ≈ .038, English ≈ .067. <b>key length ' + pick.k +
-        "</b> is strongest, and this test only ever finds the period <em>up to a multiple</em>, since every-2<i>k</i>th letter of a <i>k</i>-key text is still one Caesar. step 4 settles which.</div>";
-      setStep(1, "done", html);
-
-      // Step 2: seed by chi-squared at that length.
-      setStep(2, "live", '<span style="color:#9a6a16">solving ' + pick.k + " Caesars…</span>");
-      wait(function () {
-        var seeded = columns(L, pick.k).map(seedColumn), seedKey = keyOf(seeded);
-        var seedPlain = decrypt(L, seeded);
-        setStep(2, "done",
-          '<div>each column is now a single Caesar. lowest χ² per column gives:</div>' +
-          '<div class="sv-key" style="margin:3px 0">' + esc(seedKey) + "</div>" +
-          '<div class="sv-plain">' + esc(seedPlain.slice(0, 160)) + (seedPlain.length > 160 ? "…" : "") + "</div>");
-
-        // Step 3: hill-climb, then the full sweep for the ranked field.
-        setStep(3, "live", '<span style="color:#9a6a16">climbing…</span>');
-        wait(function () {
-          var r = solveAt(L, pick.k);
-          var trail = r.trail.map(function (t) {
-            return "pass " + t.pass + " · <b>" + esc(t.key) + "</b> · score " + Math.round(t.score);
-          }).join("<br>");
-          var moved = r.seedKey === keyOf(r.shifts)
-            ? "the climb changed nothing, χ² had already found every letter."
-            : "the climb moved " + (function () {
-                var n = 0, fk = keyOf(r.shifts);
-                for (var i = 0; i < fk.length; i++) if (fk[i] !== r.seedKey[i]) n++;
-                return n + (n === 1 ? " letter" : " letters");
-              })() + " that per-column χ² had wrong.";
-          setStep(3, "done",
-            '<div style="font-family:var(--font-mono);font-size:8pt;line-height:1.5">seed · <b>' + esc(r.seedKey) + "</b> · score " + Math.round(r.seedScore) + "<br>" + trail + "</div>" +
-            '<div style="margin-top:4px">' + moved + "</div>");
-
-          // Step 4: sweep every length, dedupe by plaintext keeping the
-          // shortest key, rank, and report against what the visitor chose.
-          setStep(4, "live", '<span style="color:#9a6a16">ranking candidates…</span>');
-          wait(function () {
-            var byPlain = new Map(), k2;
-            for (k2 = 1; k2 <= Math.min(MAX_KEY, Math.max(1, Math.floor(L.length / 2))); k2++) {
-              var c = solveAt(L, k2), prev = byPlain.get(c.plain);
-              if (!prev || k2 < prev.k) byPlain.set(c.plain, c);
-            }
-            var field = Array.from(byPlain.values()).sort(function (a, b) { return b.score - a.score; });
-            var win = field[0], runner = field[1];
-            var found = keyOf(win.shifts), conf = confidence(win.plain), got = win.plain;
-            var exact = got === state.plain;
-            var wrong = 0, i;
-            for (i = 0; i < got.length; i++) if (got[i] !== state.plain[i]) wrong++;
-            var cls = exact ? "hit" : wrong <= got.length * 0.15 ? "near" : "mis";
-            var msg = exact
-              ? "<b>solved.</b> it recovered your key from the ciphertext alone."
-              : cls === "near"
-                ? "<b>close.</b> " + wrong + " of " + got.length + " letters wrong, the marked ones. more text would finish it."
-                : "<b>failed.</b> not enough text per column for the statistics to separate the right key from a plausible wrong one.";
-            // The chart reads one statistic; the sweep is the answer. When they
-            // disagree, say so rather than quietly overwrite step 1, since the chart
-            // landing on a multiple is the expected reason, not a failure.
-            if (win.k !== pick.k) {
-              msg += " (the sweep landed on key length <b>" + win.k + "</b> where the chart read <b>" + pick.k + "</b>" +
-                (pick.k % win.k === 0 ? ", exactly the multiple step 1 warned about" : "") + ".)";
-            }
-            setStep(4, "done",
-              '<div class="sv-metrics">' +
-                "<span>key found <b>" + markKey(found, state.key) + "</b></span>" +
-                "<span>your key <b>" + esc(state.key) + "</b></span>" +
-                "<span>confidence <b>" + conf.toFixed(2) + "</b></span>" +
-                "<span>IoC <b>" + ioc(got).toFixed(3) + "</b></span>" +
-                "<span>margin over runner-up <b>" + (runner ? Math.round(win.score - runner.score) : "—") + "</b></span>" +
-              "</div>" +
-              '<div class="sv-plain">' + diffPlain(got, state.plain) + "</div>" +
-              '<div class="sv-final ' + cls + '">' + msg + "</div>");
-          });
-        });
-      });
-    });
-  }
-
-  var loading = false;
-  go.addEventListener("click", function () {
-    if (loading) return;
-    if (LOGP) { run(); return; }
-    // The quadgram model is fetched on the first press rather than shipped in
-    // the page: 16 KB raw, ~8 KB over the wire, and most visitors never click.
-    loading = true;
-    var label = go.textContent;
-    go.textContent = "fetching the quadgram model (16 KB)…";
-    fetch("/lwe/quadgrams.txt").then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.text();
-    }).then(function (t) {
-      buildModel(letters(t));
-      go.textContent = label; loading = false;
-      run();
-    })["catch"](function () {
-      go.textContent = label; loading = false;
-      machine.hidden = false;
-      setStep(1, "done", '<span style="color:#c43636">could not fetch the quadgram model, so there is nothing to score against. try again in a moment.</span>');
-    });
-  });
-
-  pt.addEventListener("input", renderYou);
-  keyIn.addEventListener("input", renderYou);
-  var SV = {
-    kryptos: { pt: "Between subtle shading and the absence of light lies the nuance of illusion. It was totally invisible. How is that possible? They used the earths magnetic field. The information was gathered and transmitted underground to an unknown location.", key: "PALIMPSEST" },
-    casual: { pt: "I think we should probably get dinner somewhere downtown before the show starts, because the place next to the theater is always packed on a Friday night and I do not want to stand around waiting for a table again.", key: "LEMON" },
-    thin: { pt: "Attack at dawn on the eastern bridge.", key: "PALIMPSEST" }
+  var PRE = {
+    plain: { pt: "ATTACK AT DAWN", key: "LEMON", alpha: "ABCDEFGHIJKLMNOPQRSTUVWXYZ" },
+    k1: { pt: "BETWEEN SUBTLE SHADING AND THE ABSENCE OF LIGHT", key: "PALIMPSEST", alpha: "KRYPTOSABCDEFGHIJLMNQUVWXZ" },
+    k2: { pt: "IT WAS TOTALLY INVISIBLE HOWS THAT POSSIBLE", key: "ABSCISSA", alpha: "KRYPTOSABCDEFGHIJLMNQUVWXZ" }
   };
-  [].forEach.call(V.querySelectorAll(".preset[data-sv]"), function (b) {
-    b.addEventListener("click", function () {
-      var p = SV[b.getAttribute("data-sv")];
-      pt.value = p.pt; keyIn.value = p.key;
-      machine.hidden = true; resetSteps(); renderYou();
-    });
+  function clean(s, A) { s = (s || "").toUpperCase(); var o = ""; for (var i = 0; i < s.length; i++) if (A.indexOf(s[i]) >= 0) o += s[i]; return o; }
+  function vig(input, key, A, decrypt, mode) {
+    A = A || "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; var n = A.length;
+    if (n < 2 || new Set(A.split("")).size !== n) return { err: "alphabet must be distinct letters" };
+    input = clean(input, A); key = clean(key, A);
+    if (!input.length) return { err: "type some text" };
+    if (!key.length) return { err: "type a key" };
+    var out = "", ks = "";
+    for (var i = 0; i < input.length; i++) {
+      var k;
+      if (mode === "autokey") { k = i < key.length ? key[i] : (decrypt ? out[i - key.length] : input[i - key.length]); }
+      else if (mode === "running") { k = i < key.length ? key[i] : key[i % key.length]; }
+      else { k = key[i % key.length]; }
+      var ii = A.indexOf(input[i]), ki = A.indexOf(k);
+      var oi = decrypt ? (ii - ki + n) % n : (ii + ki) % n;
+      out += A[oi]; ks += k;
+    }
+    return { input: input, ks: ks, out: out };
+  }
+  function renderWB() {
+    var pt = $("wb-pt").value, key = $("wb-key").value, A = $("wb-alpha").value.toUpperCase(),
+        mode = $("wb-mode").value, dec = D.querySelector('input[name="wb-dir"]:checked').value === "dec";
+    var r = vig(pt, key, A, dec, mode);
+    var out = $("wb-out"), note = $("wb-note");
+    if (r.err) { out.innerHTML = '<span class="lbl">' + esc(r.err) + '</span>'; note.textContent = ""; return; }
+    var lab = dec ? { a: "cipher ", b: "plain " } : { a: "plain  ", b: "cipher" };
+    // escaped because the ALPHABET is a text field: clean() keeps whatever
+    // characters the alphabet declares, so an alphabet of "<SCRIPT>" (eight
+    // distinct characters, which is all vig() checks) makes the ciphertext
+    // markup. Self-inflicted, but there is no reason to hand innerHTML the
+    // one string on the page a visitor can steer.
+    out.innerHTML =
+      '<span class="lbl">' + lab.a + '</span><span class="pt">' + esc(r.input) + '</span>\n' +
+      '<span class="lbl">key    </span><span class="ks">' + esc(r.ks) + '</span>\n' +
+      '<span class="lbl">' + lab.b + ' </span><span class="ct">' + esc(r.out) + '</span>';
+    note.textContent = mode === "autokey" ? "autokey: the keystream extends with the message, so no repeat and no period." :
+      mode === "running" ? "running key: a long key text, used once (no repeat if it's long enough)." :
+      "repeating key: the period (key length) is what Kasiski/Friedman attacks recover.";
+  }
+  var D = document;
+  ["wb-pt", "wb-key", "wb-alpha"].forEach(function (id) { $(id).addEventListener("input", renderWB); });
+  $("wb-mode").addEventListener("change", renderWB);
+  D.querySelectorAll('input[name="wb-dir"]').forEach(function (r) { r.addEventListener("change", renderWB); });
+  D.querySelectorAll("#demo-wb .preset").forEach(function (b) { b.addEventListener("click", function () {
+    var p = PRE[b.dataset.pre]; $("wb-pt").value = p.pt; $("wb-key").value = p.key; $("wb-alpha").value = p.alpha;
+    $("wb-mode").value = "repeat"; D.querySelector('input[name="wb-dir"][value="enc"]').checked = true; renderWB();
+  }); });
+  renderWB();
+
+  // ── Demo B: statistics ──────────────────────────────────────────────────────
+  var ENG = [8.2,1.5,2.8,4.3,12.7,2.2,2.0,6.1,7.0,0.15,0.77,4.0,2.4,6.7,7.5,1.9,0.095,6.0,6.3,9.1,2.8,0.98,2.4,0.15,2.0,0.074];
+  var ST = {
+    eng: "the index of coincidence measures how lumpy a letter distribution is real english spikes hard on e t a o i n",
+    rand: "qxzjkvbwftplmdghcsnryueoai mlkqzxwjvbnghtfdcsy ueoiar plqmzxkwjvbn ghtfdscy ueoair",
+    vig: "EMUFPHZLRFAXYUSDJKZLDKRNSHGNFIVJYQTQUXQBQVYUVLLTREVJYQTMKYRDMFD"
+  };
+  function ioc(t) { t = (t || "").toUpperCase().replace(/[^A-Z]/g, ""); var N = t.length; if (N < 2) return { v: 0, N: N, f: new Array(26).fill(0) };
+    var f = new Array(26).fill(0); for (var i = 0; i < N; i++) f[t.charCodeAt(i) - 65]++;
+    var s = 0; for (var j = 0; j < 26; j++) s += f[j] * (f[j] - 1);
+    return { v: s / (N * (N - 1)), N: N, f: f };
+  }
+  function chi(f, N) { var c = 0; for (var i = 0; i < 26; i++) { var e = ENG[i] / 100 * N; if (e > 0) c += (f[i] - e) * (f[i] - e) / e; } return c; }
+  function renderStat() {
+    var r = ioc($("st-in").value);
+    $("st-ioc").textContent = r.N < 2 ? "—" : r.v.toFixed(4);
+    $("st-n").textContent = r.N;
+    $("st-chi").textContent = "χ² vs English: " + (r.N < 2 ? "—" : Math.round(chi(r.f, r.N)));
+    var max = Math.max.apply(null, r.f.concat([1]));
+    $("st-freq").innerHTML = r.f.map(function (c) { return '<i style="height:' + Math.round(c / max * 46) + 'px"></i>'; }).join("");
+    var v = $("st-verdict");
+    if (r.N < 20) { v.className = "st-verdict mid"; v.textContent = "need more text for a stable reading."; }
+    else if (r.v >= 0.060) { v.className = "st-verdict rl"; v.innerHTML = "<b>English-shaped</b> (IoC ≈ .067): looks like a solved / single-alphabet text. signal!"; }
+    else if (r.v <= 0.045) { v.className = "st-verdict iqw"; v.innerHTML = "<b>flat / noisy</b> (IoC ≈ .038): random, or still polyalphabetic. keep cranking."; }
+    else { v.className = "st-verdict mid"; v.innerHTML = "<b>partial structure</b>, between random and English. maybe a Vigenère with a very short key. a transposition or a one-alphabet substitution would still read English-shaped, since IoC only counts repeated letters and ignores both their order and their names."; }
+  }
+  $("st-in").addEventListener("input", renderStat);
+  D.querySelectorAll("#demo-stat .preset").forEach(function (b) { b.addEventListener("click", function () { $("st-in").value = ST[b.dataset.st]; renderStat(); }); });
+  renderStat();
+
+  // ── Demo C: the cranking workbench (composable pipeline) ────────────────────
+  var AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+  function caesar(t, shift, dec) {
+    t = clean(t, AZ); var s = (((+shift || 0) % 26) + 26) % 26; if (dec) s = (26 - s) % 26;
+    var o = ""; for (var i = 0; i < t.length; i++) o += AZ[(AZ.indexOf(t[i]) + s) % 26]; return { out: o };
+  }
+  function substitute(t, cipher, dec) {
+    cipher = (cipher || "").toUpperCase().replace(/[^A-Z]/g, "");
+    if (cipher.length !== 26 || new Set(cipher.split("")).size !== 26) return { err: "substitution alphabet needs 26 distinct letters" };
+    t = clean(t, AZ); var o = "";
+    for (var i = 0; i < t.length; i++) { var c = t[i]; o += dec ? AZ[cipher.indexOf(c)] : cipher[AZ.indexOf(c)]; }
+    return { out: o };
+  }
+  function transpose(t, kw, dec) {
+    t = clean(t, AZ); kw = clean(kw, AZ); var C = kw.length;
+    if (C < 2) return { err: "transposition needs a keyword of 2+ letters" };
+    if (!t.length) return { err: "type some text" };
+    var idx = []; for (var i = 0; i < C; i++) idx.push(i);
+    idx.sort(function (a, b) { return kw[a] === kw[b] ? a - b : (kw[a] < kw[b] ? -1 : 1); });
+    var rows = Math.ceil(t.length / C);
+    if (!dec) {
+      var o = "";
+      for (var r = 0; r < C; r++) { var col = idx[r]; for (var row = 0; row < rows; row++) { var p = row * C + col; if (p < t.length) o += t[p]; } }
+      return { out: o };
+    }
+    var full = t.length % C || C, colLen = new Array(C);
+    for (var cc = 0; cc < C; cc++) colLen[cc] = cc < full ? rows : rows - 1;
+    var grid = new Array(C), pp = 0;
+    for (var rr = 0; rr < C; rr++) { var k = idx[rr]; grid[k] = t.substr(pp, colLen[k]); pp += colLen[k]; }
+    var o2 = "";
+    for (var row2 = 0; row2 < rows; row2++) for (var c2 = 0; c2 < C; c2++) if (row2 < grid[c2].length) o2 += grid[c2][row2];
+    return { out: o2 };
+  }
+  function freshStage(type) {
+    if (type === "transposition") return { type: type, dir: "dec", kw: "KRYPTOS" };
+    if (type === "substitution") return { type: type, dir: "dec", cipher: "KRYPTOSABCDEFGHIJLMNQUVWXZ" };
+    if (type === "caesar") return { type: type, dir: "dec", shift: "9" };
+    return { type: "vigenere", dir: "dec", key: "PALIMPSEST", alpha: "KRYPTOSABCDEFGHIJLMNQUVWXZ", mode: "repeat" };
+  }
+  var stages = [freshStage("vigenere")];
+  function runStage(text, st) {
+    if (st.type === "vigenere") { var r = vig(text, st.key, st.alpha || AZ, st.dir === "dec", st.mode); return r.err ? r : { out: r.out }; }
+    if (st.type === "transposition") return transpose(text, st.kw, st.dir === "dec");
+    if (st.type === "substitution") return substitute(text, st.cipher, st.dir === "dec");
+    if (st.type === "caesar") return caesar(text, st.shift, st.dir === "dec");
+    return { err: "unknown operation" };
+  }
+  function paramsHTML(st) {
+    if (st.type === "vigenere") return '<input data-k="key" value="' + esc(st.key) + '" placeholder="key" style="width:88px"><input data-k="alpha" value="' + esc(st.alpha) + '" placeholder="alphabet" style="width:148px"><select data-k="mode" aria-label="key mode"><option value="repeat"' + (st.mode === "repeat" ? " selected" : "") + '>repeat</option><option value="autokey"' + (st.mode === "autokey" ? " selected" : "") + '>autokey</option><option value="running"' + (st.mode === "running" ? " selected" : "") + '>running</option></select>';
+    if (st.type === "transposition") return '<input data-k="kw" value="' + esc(st.kw) + '" placeholder="column keyword" style="width:150px">';
+    if (st.type === "substitution") return '<input data-k="cipher" value="' + esc(st.cipher) + '" placeholder="26-letter cipher alphabet" style="width:232px">';
+    if (st.type === "caesar") return '<span style="font-size:8.5pt;color:#6b7280">shift</span><input data-k="shift" value="' + esc(st.shift) + '" style="width:42px" inputmode="numeric">';
+    return "";
+  }
+  function renderStages() {
+    $("cr-stages").innerHTML = stages.map(function (st, i) {
+      var opts = ["vigenere", "transposition", "substitution", "caesar"].map(function (tp) { return '<option value="' + tp + '"' + (st.type === tp ? " selected" : "") + '>' + tp + '</option>'; }).join("");
+      return '<div class="p5" data-i="' + i + '"><span class="vi">' + (i + 1) + '</span>' +
+        '<select class="dz" aria-label="operation">' + opts + '</select>' +
+        '<select class="r8" aria-label="direction"><option value="enc"' + (st.dir === "enc" ? " selected" : "") + '>enc</option><option value="dec"' + (st.dir === "dec" ? " selected" : "") + '>dec</option></select>' +
+        '<span class="d8">' + paramsHTML(st) + '</span>' +
+        '<span class="yg"><button class="ew" title="move up"' + (i === 0 ? " disabled" : "") + '>↑</button><button class="ue" title="move down"' + (i === stages.length - 1 ? " disabled" : "") + '>↓</button><button class="uy" title="remove">✕</button></span></div>';
+    }).join("");
+  }
+  function pad(s, n) { s = String(s); while (s.length < n) s += " "; return s; }
+  function runCrank() {
+    var out = $("cr-out"), note = $("cr-note"), cur = clean($("cr-in").value, AZ);
+    if (!cur.length) { out.innerHTML = '<span class="lbl">paste some text above</span>'; note.textContent = ""; return; }
+    // cur is A-Z on the way in, but a vigenere stage draws its output from that
+    // stage's own alphabet field, so from stage 2 onward it is whatever text the
+    // visitor typed there. Escape every interpolation rather than reason about
+    // which line is still clean.
+    var lines = ['<span class="lbl">' + pad("input", 7) + '</span><span class="pt">' + esc(cur) + '</span>'];
+    for (var i = 0; i < stages.length; i++) {
+      var st = stages[i], r = runStage(cur, st);
+      if (r.err) { out.innerHTML = lines.join("\n") + '\n<span class="lbl">stage ' + (i + 1) + ": " + esc(r.err) + '</span>'; note.textContent = ""; return; }
+      cur = r.out;
+      var tag = st.type + " " + st.dir + (st.type === "vigenere" ? " " + st.mode : "");
+      lines.push('<span class="lbl">' + pad("#" + (i + 1), 7) + '</span><span class="ks">' + esc(cur) + '</span>  <span class="lbl">' + esc(tag) + '</span>');
+    }
+    lines[lines.length - 1] = lines[lines.length - 1].replace('class="ks"', 'class="ct"');
+    out.innerHTML = lines.join("\n");
+    note.textContent = "the pipeline runs top to bottom; swap a Vigenère and a transposition to flip “Vig first” vs “Vig last.” to decode, set each stage to dec, in the reverse of how it was encoded.";
+  }
+  $("cr-in").addEventListener("input", runCrank);
+  function onStageEdit(e) {
+    var row = e.target.closest(".p5"); if (!row) return; var i = +row.dataset.i;
+    if (e.target.classList.contains("dz")) { stages[i] = freshStage(e.target.value); renderStages(); runCrank(); return; }
+    if (e.target.classList.contains("r8")) { stages[i].dir = e.target.value; runCrank(); return; }
+    var k = e.target.dataset.k; if (k) { stages[i][k] = e.target.value; runCrank(); }
+  }
+  $("cr-stages").addEventListener("input", onStageEdit);
+  $("cr-stages").addEventListener("change", onStageEdit);
+  $("cr-stages").addEventListener("click", function (e) {
+    var row = e.target.closest(".p5"); if (!row) return; var i = +row.dataset.i, t;
+    if (e.target.classList.contains("uy")) { stages.splice(i, 1); if (!stages.length) stages.push(freshStage("vigenere")); }
+    else if (e.target.classList.contains("ew") && i > 0) { t = stages[i]; stages[i] = stages[i - 1]; stages[i - 1] = t; }
+    else if (e.target.classList.contains("ue") && i < stages.length - 1) { t = stages[i]; stages[i] = stages[i + 1]; stages[i + 1] = t; }
+    else return;
+    renderStages(); runCrank();
   });
-  renderYou();
+  $("cr-add").addEventListener("click", function () { stages.push(freshStage("transposition")); renderStages(); runCrank(); });
+  function q3(key) { return { type: "vigenere", dir: "dec", key: key, alpha: "KRYPTOSABCDEFGHIJLMNQUVWXZ", mode: "repeat" }; }
+  var CRANK_PRE = {
+    k1: { in: "EMUFPHZLRFAXYUSDJKZLDKRNSHGNFIVJ", stages: [freshStage("vigenere")] },
+    trans: { in: "ATTACKATDAWN", stages: [{ type: "transposition", dir: "enc", kw: "ZEBRA" }, { type: "vigenere", dir: "enc", key: "LEMON", alpha: AZ, mode: "repeat" }] },
+    vigfirst: { in: "ATTACKATDAWN", stages: [{ type: "vigenere", dir: "enc", key: "LEMON", alpha: AZ, mode: "repeat" }, { type: "transposition", dir: "enc", kw: "ZEBRA" }] },
+    // Paradigm's official ciphertexts. Each recipe decodes byte-exact through
+    // this page's own vig() and transpose() (checked 2026-11-09), and PK4's
+    // UNDERLAY ranks to the emit order the puzzle used, [6,2,3,5,1,4,0,7].
+    pk3: { in: "HWZTRPPVHZLHRBQBQOMZBACNOTHLYGBATBTKHERQHRVZWWXCTZLRRVZCROHCIOTBVJKCALNKFJHEIMKUHJPFNVBCGQYNZMOHGBUTDPTJTDSUBOLYPLSKIEMANXMFNDBCTNRTLLVQOXUBPAXQUVDNXUMCIFOGETZWHJDIWDBWQFXAOMWBBCQXYZFZBTRIQMYOFFMVWSFLPTHFFQUINGLAMSQJOPUESPIQGZZCTJVRLQMIIRROOGBWNPQMXFQDVFTCVGNRIXQKUYYKBRTWPCDHLAWC", stages: [q3("ORDINATE"), q3("PENTIMENTO")] },
+    pk4: { in: "YOVISYUAFKUQNRJQLZTAZTMQOUKELJKCYUWIDSPSWRJRUEZNIFPUMUHQFFVBGOBEPWNTZGKVUTOVFSADUJUAYGWKQYOGNKHZVQMEWHSJGJFOBPHXKAPEXPWRJTSPSIJLCSXYTLDFBNZNPUAZNBZPKRFCUZDDZHZULZVPVWCXSIUVSCCFATGSJPNIGCJVTMUPTCGRTOFRXWCYKOMXOJKCECRUCKBDCIYJ", stages: [q3("OCHRE"), q3("VERDIGRIS"), { type: "transposition", dir: "dec", kw: "UNDERLAY" }] },
+    pk8: { in: "COPVEJJVSVURTVIPYOTPLHGBTMAUCCPESIWIGZBWSJPKTRPUEKQFIFCLHMXTHIMHWOYIGURBOMPARCVXVKBDDVBVHDRHGCVNWWVLBMYWMWHICFIXZWBVZYCQGNOGJGUMLNPUTHQCXNWPQZOIRJZGSWVPY", stages: [q3("METE"), q3("METER"), q3("METIER"), q3("MASTERY")] }
+  };
+  D.querySelectorAll("#demo-crank .preset[data-crank]").forEach(function (b) {
+    b.addEventListener("click", function () { var p = CRANK_PRE[b.dataset.crank]; $("cr-in").value = p.in; stages = JSON.parse(JSON.stringify(p.stages)); renderStages(); runCrank(); });
+  });
+  renderStages(); runCrank();
 })();

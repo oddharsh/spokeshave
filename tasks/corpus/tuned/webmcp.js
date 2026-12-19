@@ -281,7 +281,7 @@ function gate(name        , args                         , signal              )
 //  - a throwing execute rejects the caller with a generic message, so a tool that
 //    wants to explain itself has to return isError instead of throwing.
 
-
+;
 
 
 

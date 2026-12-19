@@ -9,7 +9,7 @@ var POINTS = [{"v":5,"df":"Thursday, May 21, 2026","ver":"aadhar-v5-webp-jpg","t
     var p = POINTS[i], recent = '';
     for (var j = i; j >= 0 && j > i - 6; j--) recent += '<li><span class="rv">v' + POINTS[j].v + '</span>' + esc(POINTS[j].t) + '</li>';
     D.innerHTML = '<div class="mn9">Restore point</div><div class="tn5">' + esc(p.df) + '</div>' +
-      '<div class="avm"><span class="b6">' + esc(p.ver) + '</span></div>' +
+      '<div class="avn"><span class="b3g">' + esc(p.ver) + '</span></div>' +
       '<div class="tlo">point ' + (i + 1) + ' of ' + POINTS.length + ' &middot; ' + esc(p.t) + '</div>' +
       '<div class="n23">Installed up to this point</div><ul class="yzm">' + recent + '</ul>' +
       '<details class="b59"><summary class="pfj" id="srGo">Restore to this point</summary>' +

@@ -363,7 +363,8 @@ comparisons set shave's raw output beside shipped files, which charged those
 three steps to the compressor. `tasks/js/score.ts` puts every engine's output
 through the same steps.
 
-`tasks/corpus` holds the inputs, frozen from site commit `551fa07fe`. `tuned` is
+`tasks/corpus` held the inputs, frozen from site commit `551fa07fe`, for every
+number on this page. It was refrozen at `c75c8e000` on 2026-12-19. `tuned` is
 the 27 scripts shave was developed on. `heldout` is 59 inline page scripts that
 nobody tuned it on.
 

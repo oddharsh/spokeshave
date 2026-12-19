@@ -253,8 +253,8 @@ fn omit_before(tag: &str, next: &str) -> bool {
         "p" => is_p_closer(next),
         "option" => next == "option" || next == "optgroup",
         "optgroup" => next == "optgroup",
-        "tr" => next == "tr",
-        "td" | "th" => next == "td" || next == "th",
+        "tr" => matches!(next, "tr" | "thead" | "tbody" | "tfoot"),
+        "td" | "th" => matches!(next, "td" | "th" | "tr" | "thead" | "tbody" | "tfoot"),
         "thead" | "tbody" => next == "tbody" || next == "tfoot",
         "head" => next == "body",
         _ => false,
@@ -262,7 +262,7 @@ fn omit_before(tag: &str, next: &str) -> bool {
 }
 #[inline]
 fn omit_at_end(tag: &str) -> bool {
-    matches!(tag, "li" | "dt" | "dd" | "option" | "optgroup" | "tr" | "td" | "th" | "tbody" | "body" | "html")
+    matches!(tag, "li" | "dt" | "dd" | "option" | "optgroup" | "tr" | "td" | "th" | "tbody" | "tfoot" | "body" | "html")
 }
 #[inline]
 fn p_keeps_end_in(tag: &str) -> bool {
@@ -352,6 +352,28 @@ fn entity(name: &str) -> Option<char> {
         "boxbox" => '\u{29c9}',
         "blacktriangle" => '\u{25b4}',
         "approx" => '\u{2248}',
+        "dagger" => '\u{2020}',
+        "Dagger" => '\u{2021}',
+        "check" => '\u{2713}',
+        "reg" => '\u{ae}',
+        "trade" => '\u{2122}',
+        "laquo" => '\u{ab}',
+        "raquo" => '\u{bb}',
+        "eacute" => '\u{e9}',
+        "agrave" => '\u{e0}',
+        "ccedil" => '\u{e7}',
+        "uuml" => '\u{fc}',
+        "ouml" => '\u{f6}',
+        "auml" => '\u{e4}',
+        "szlig" => '\u{df}',
+        "ntilde" => '\u{f1}',
+        "frac12" => '\u{bd}',
+        "sup3" => '\u{b3}',
+        "infin" => '\u{221e}',
+        "ne" => '\u{2260}',
+        "asymp" => '\u{2248}',
+        "bull" => '\u{2022}',
+        "colon" => ':',
         _ => return None,
     })
 }
@@ -1549,8 +1571,12 @@ impl<'a> State<'a> {
         Ok(())
     }
 
-    /// Whitespace: trim at the edges of layout and content elements, drop
-    /// whitespace-only runs between a layout element's children.
+    /// Whitespace: trim at the edges of layout and content elements and beside
+    /// a block-level sibling, where CSS draws no space, and drop whitespace-only
+    /// runs between a layout element's children. Layout and content tags include
+    /// inline ones (button, label), whose neighboring space is drawn, so the
+    /// sibling test reads `is_p_closer` instead. A closed dialog isn't drawn, so
+    /// the space beside it still separates the words on either side.
     fn render(&self, omit_start_tags: bool) -> String {
         let mut w = Writer {
             html: String::with_capacity(self.src.len()),
@@ -1589,20 +1615,35 @@ impl<'a> State<'a> {
             if s == " " && tok.parent_layout {
                 continue;
             }
-            if tok.parent_block {
-                if s.starts_with(' ') {
-                    let prev_opens_parent = match k.checked_sub(1) {
-                        None => true,
-                        Some(p) => {
-                            let prev = &out[p];
-                            prev.kind == Kind::Open && prev.tag.as_str(src, arena) == tok.parent.as_str(src, arena)
+            let block_sibling = |t: &Tok| {
+                let tag = t.tag.as_str(src, arena);
+                tag != "dialog" && is_p_closer(tag)
+            };
+            if s.starts_with(' ') {
+                let trim_start = match k.checked_sub(1).map(|p| &out[p]) {
+                    None => tok.parent_block,
+                    Some(prev) => match prev.kind {
+                        Kind::Open => {
+                            tok.parent_block && prev.tag.as_str(src, arena) == tok.parent.as_str(src, arena)
                         }
-                    };
-                    if prev_opens_parent {
-                        s = &s[1..];
-                    }
+                        Kind::Close => block_sibling(prev),
+                        Kind::Text | Kind::Raw | Kind::Other => false,
+                    },
+                };
+                if trim_start {
+                    s = &s[1..];
                 }
-                if s.ends_with(' ') && out.get(k + 1).is_none_or(|n| n.kind == Kind::Close) {
+            }
+            if s.ends_with(' ') {
+                let trim_end = match out.get(k + 1) {
+                    None => tok.parent_block,
+                    Some(next) => match next.kind {
+                        Kind::Close => tok.parent_block,
+                        Kind::Open => block_sibling(next),
+                        Kind::Text | Kind::Raw | Kind::Other => false,
+                    },
+                };
+                if trim_end {
                     s = &s[..s.len() - 1];
                 }
             }

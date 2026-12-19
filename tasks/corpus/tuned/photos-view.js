@@ -21,7 +21,6 @@
 // view, but restoring it here would swap the sheet for a table after first
 // paint, a layout shift on every visit by someone who once chose Details.
 (() => {
-  "use strict";
   var D = document;
   var main = D.getElementById("main");
   var bar = D.querySelector             (".ph-menubar");
@@ -112,7 +111,7 @@
     return m ? (m[2] ? +m[1] / +m[2] : +m[1]) : null;
   }
 
-
+  ;
   var COLUMNS           = [
     { label: "Name", cell: (p) => '<a href="' + esc(p.link.getAttribute("href")) + '">' + esc(p.stem) + "</a>", key: (p) => p.stem },
     { label: "Size", cell: (p) => fmtSize((tiers[p.stem] || {}).size), key: (p) => (tiers[p.stem] || {}).size || null, num: true },

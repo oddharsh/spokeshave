@@ -23,11 +23,9 @@
 // number (`96.0%` and `96%` are one token value). Strings and url() bodies
 // pass through untouched, and so does every other space, so a descendant
 // combinator or a `calc()` minus still has to match.
+import { SITE } from "./site.ts";
 import type { OracleModule } from "./types.ts";
 
-const SITE =
-  process.env.SITE ??
-  "/Users/aadharsh/noodling/site/.claude/worktrees/inspiring-ishizaka-33fbde";
 const { parseCss } = (await import(`${SITE}/tools/lib/css-parse.ts`)) as {
   parseCss: (
     filename: string,
