@@ -1,39 +1,23 @@
 //! SVG and XML minifier for aadhar.sh's own icons, sitemaps and feeds.
 //!
-//! Zero-copy `Cow<'a, str>` tree: attributes and text runs without entities or
-//! control line endings borrow straight from the source string.
+//! Parses the document into a small tree, then prints it back with comments
+//! dropped, whitespace-only text dropped where it can't render, entities
+//! written as raw characters where that is legal, empty elements self-closed,
+//! and `<path d>` data respelled with the fewest characters. Element names,
+//! attribute names, ids and every non-whitespace text survive unchanged.
+//! See README.md for the rules and what this refuses.
 //!
-//! Two modes via [`Options`]:
-//! - Default (`svg_optimize: false`): strict XML/SVG tree preservation with
-//!   comments dropped, ignorable whitespace dropped, entities decoded, empty
-//!   elements self-closed, and `<path d>` respelled strictly.
-//! - SOTA SVG (`Options::sota_svg()`): additionally applies geometrically exact
-//!   fixed-point DP path compression, safe internal `<defs>` ID renaming
-//!   (leaving `<view>` and external IDs untouched), provable SVG default
-//!   attribute pruning, identity `<g>` unwrapping, and inline `style=""`
-//!   minification. Automatically bypassed on BIMI Tiny-PS logos.
+//! Attribute values and text runs without entities or control line endings
+//! borrow straight from the source string.
 
 mod path;
 
 use std::borrow::Cow;
 
-use rustc_hash::{FxHashMap, FxHashSet};
 pub use shave_diagnostics::Diagnostic;
 
 #[derive(Clone, Debug, Default)]
-pub struct Options {
-    /// Enable semantically equivalent SVG optimizations (exact geometric path
-    /// DP, internal `<defs>` ID renaming, provable SVG default pruning, empty
-    /// `<g>` unwrapping, and inline `style` minification). Skipped on
-    /// `baseProfile="tiny-ps"` (BIMI) SVGs.
-    pub svg_optimize: bool,
-}
-
-impl Options {
-    pub fn sota_svg() -> Self {
-        Self { svg_optimize: true }
-    }
-}
+pub struct Options {}
 
 /// Nesting deeper than this is refused. The site's deepest file nests under 10.
 const DEPTH_MAX: usize = 256;
@@ -61,29 +45,14 @@ const NAME_CHAR: [bool; 256] = {
     t
 };
 
-pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>> {
-    let mut document = Parser { source, bytes: source.as_bytes(), pos: 0 }.document().map_err(|d| vec![d])?;
+pub fn minify(source: &str, _options: &Options) -> Result<String, Vec<Diagnostic>> {
+    let document = Parser { source, bytes: source.as_bytes(), pos: 0 }.document().map_err(|d| vec![d])?;
     let mut out = String::with_capacity(source.len());
     out.push_str(document.declaration);
-    // BIMI validators check a Tiny-PS logo as authored, so its paths and structure stay put.
-    let is_tiny_ps = document.root.attributes.iter().any(|a| a.name == "baseProfile" && a.value == "tiny-ps");
-    let is_svg = local_name(document.root.name) == "svg";
-    let svg_opt = options.svg_optimize && is_svg && !is_tiny_ps;
-
-    let id_map = if svg_opt {
-        optimize_svg_tree(&mut document.root)
-    } else {
-        FxHashMap::default()
-    };
-
-    let mut printer = Printer {
-        out,
-        rewrite_paths: !is_tiny_ps,
-        geometric_paths: svg_opt,
-        svg_opt,
-        id_map,
-    };
-    printer.element(&document.root, false, false).map_err(|d| vec![d])?;
+    // BIMI validators check a Tiny-PS logo as authored, so its paths stay put.
+    let rewrite_paths = !document.root.attributes.iter().any(|a| a.name == "baseProfile" && a.value == "tiny-ps");
+    let mut printer = Printer { out, rewrite_paths };
+    printer.element(&document.root, false).map_err(|d| vec![d])?;
     Ok(printer.out)
 }
 
@@ -119,245 +88,6 @@ enum Node<'a> {
 #[inline]
 fn local_name(name: &str) -> &str {
     name.rsplit_once(':').map_or(name, |(_, local)| local)
-}
-
-// ── Safe SVG tree optimizations (only when `options.svg_optimize == true`) ──
-
-const ID_ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-fn short_id(mut idx: usize) -> String {
-    let mut bytes = Vec::new();
-    loop {
-        bytes.push(ID_ALPHABET[idx % ID_ALPHABET.len()]);
-        if idx < ID_ALPHABET.len() {
-            break;
-        }
-        idx = idx / ID_ALPHABET.len() - 1;
-    }
-    bytes.reverse();
-    String::from_utf8(bytes).expect("ASCII")
-}
-
-/// Collects internal `<defs>` IDs (never `<view>` or external targets) and
-/// builds a frequency-ranked shortest-name rename map, skipping any IDs already
-/// present elsewhere in the document.
-fn optimize_svg_tree<'a>(root: &mut Element<'a>) -> FxHashMap<String, String> {
-    let mut all_ids: FxHashSet<String> = FxHashSet::default();
-    let mut defs_ids: Vec<String> = Vec::new();
-    let mut defs_id_set: FxHashSet<String> = FxHashSet::default();
-    let mut ref_counts: FxHashMap<String, usize> = FxHashMap::default();
-
-    fn walk_ids(
-        el: &Element<'_>,
-        in_defs: bool,
-        all_ids: &mut FxHashSet<String>,
-        defs_ids: &mut Vec<String>,
-        defs_id_set: &mut FxHashSet<String>,
-        ref_counts: &mut FxHashMap<String, usize>,
-    ) {
-        let local = local_name(el.name);
-        let now_defs = in_defs || local == "defs";
-        for a in &el.attributes {
-            if a.name == "id" {
-                all_ids.insert(a.value.to_string());
-                if in_defs && local != "view" && defs_id_set.insert(a.value.to_string()) {
-                    defs_ids.push(a.value.to_string());
-                }
-            } else if a.value.contains('#') {
-                // Count `url(#id)` and `href="#id"` references.
-                let v = a.value.as_ref();
-                if let Some(rest) = v.strip_prefix("url(#").and_then(|s| s.strip_suffix(')')) {
-                    *ref_counts.entry(rest.to_owned()).or_insert(0) += 1;
-                } else if (a.name == "href" || a.name == "xlink:href")
-                    && let Some(rest) = v.strip_prefix('#')
-                {
-                    *ref_counts.entry(rest.to_owned()).or_insert(0) += 1;
-                }
-            }
-        }
-        for c in &el.children {
-            if let Node::Element(child) = c {
-                walk_ids(child, now_defs, all_ids, defs_ids, defs_id_set, ref_counts);
-            }
-        }
-    }
-
-    walk_ids(root, false, &mut all_ids, &mut defs_ids, &mut defs_id_set, &mut ref_counts);
-
-    // Order internal defs IDs by reference count descending, tie-breaking by document order.
-    let mut ranked: Vec<(usize, &String)> = defs_ids.iter().enumerate().collect();
-    ranked.sort_by(|(ia, a), (ib, b)| {
-        let ca = ref_counts.get(a.as_str()).copied().unwrap_or(0);
-        let cb = ref_counts.get(b.as_str()).copied().unwrap_or(0);
-        cb.cmp(&ca).then_with(|| ia.cmp(ib))
-    });
-
-    // External IDs (defined outside <defs>, e.g. <view id="pin-garage">) can never be taken.
-    let mut taken: FxHashSet<String> = all_ids.into_iter().filter(|id| !defs_id_set.contains(id)).collect();
-    let mut map: FxHashMap<String, String> = FxHashMap::default();
-    let mut next = 0usize;
-    for (_, orig) in ranked {
-        // Only rename IDs that are actually referenced inside this SVG (and whose
-        // references we know how to rewrite); unreferenced defs IDs keep their
-        // name in case an external consumer links them.
-        if ref_counts.get(orig.as_str()).copied().unwrap_or(0) == 0 {
-            taken.insert(orig.clone());
-            continue;
-        }
-        let cand = loop {
-            let c = short_id(next);
-            next += 1;
-            if !taken.contains(&c) {
-                break c;
-            }
-        };
-        if cand.len() < orig.len() {
-            taken.insert(cand.clone());
-            map.insert(orig.clone(), cand);
-        } else {
-            taken.insert(orig.clone());
-        }
-    }
-
-    // Group <defs> children by element tag name in first-seen tag order so
-    // all <linearGradient>, <radialGradient>, and <filter> elements sit
-    // adjacent for tighter LZ77 match distances without churning small <defs>.
-    fn sort_defs<'a>(el: &mut Element<'a>) {
-        if local_name(el.name) == "defs" && el.children.len() >= 4 && el.children.iter().all(|c| matches!(c, Node::Element(_))) {
-            let mut tag_order: Vec<&'a str> = Vec::new();
-            for c in &el.children {
-                if let Node::Element(e) = c
-                    && !tag_order.contains(&e.name)
-                {
-                    tag_order.push(e.name);
-                }
-            }
-            let rank = |name: &str| tag_order.iter().position(|&t| t == name).unwrap_or(usize::MAX);
-            el.children.sort_by(|a, b| match (a, b) {
-                (Node::Element(ea), Node::Element(eb)) => rank(ea.name).cmp(&rank(eb.name)).then_with(|| ea.children.len().cmp(&eb.children.len())),
-                _ => std::cmp::Ordering::Equal,
-            });
-        }
-        for child in &mut el.children {
-            if let Node::Element(c) = child {
-                sort_defs(c);
-            }
-        }
-    }
-    sort_defs(root);
-
-    // Unwrap `<g>` elements that carry only an identity transform (`translate(0 0)`),
-    // and merge a single-child `<g>` whose attributes are purely inheritable
-    // presentation attributes (e.g. `fill`, `stroke`) into its parent `<g>`
-    // when neither has `id` or `class` and no attribute name collides.
-    fn clean_groups<'a>(el: &mut Element<'a>) {
-        for child in &mut el.children {
-            if let Node::Element(c) = child {
-                clean_groups(c);
-            }
-        }
-        let mut i = 0;
-        while i < el.children.len() {
-            let unwrap = if let Node::Element(ref mut g) = el.children[i] {
-                if local_name(g.name) == "g" {
-                    g.attributes.retain(|a| !(a.name == "transform" && is_identity_translate(&a.value)));
-                    // Merge single-child <g> with purely inheritable presentation attrs.
-                    if g.children.len() == 1
-                        && !g.attributes.iter().any(|a| matches!(a.name, "id" | "class"))
-                        && let Node::Element(ref child) = g.children[0]
-                        && local_name(child.name) == "g"
-                        && child.attributes.iter().all(|a| {
-                            matches!(a.name, "fill" | "stroke" | "stroke-width" | "stroke-linecap" | "stroke-linejoin" | "fill-rule")
-                                && !g.attributes.iter().any(|p| p.name == a.name)
-                        })
-                        && let Node::Element(child_g) = g.children.remove(0)
-                    {
-                        g.attributes.extend(child_g.attributes);
-                        g.children = child_g.children;
-                    }
-                    g.attributes.is_empty()
-                } else {
-                    false
-                }
-            } else {
-                false
-            };
-            if unwrap && let Node::Element(g) = el.children.remove(i) {
-                let count = g.children.len();
-                el.children.splice(i..i, g.children);
-                i += count;
-                continue;
-            }
-            i += 1;
-        }
-    }
-    clean_groups(root);
-    map
-}
-
-fn is_identity_translate(v: &str) -> bool {
-    let t = v.trim();
-    matches!(t, "translate(0 0)" | "translate(0,0)" | "translate(0, 0)" | "translate(0)")
-}
-
-/// Minify an inline SVG `style="..."` attribute: shorten `rgba(r,g,b,a)` to hex,
-/// drop spaces around separators, drop trailing `;`.
-fn minify_inline_style(style: &str) -> Cow<'_, str> {
-    let trimmed = style.trim().trim_end_matches(';');
-    if !trimmed.contains("rgba(") && !trimmed.contains("rgb(") && trimmed.len() == style.len() {
-        return Cow::Borrowed(style);
-    }
-    let mut out = String::with_capacity(trimmed.len());
-    let mut rest = trimmed;
-    while let Some(at) = rest.find("rgba(").or_else(|| rest.find("rgb(")) {
-        out.push_str(&rest[..at]);
-        let is_rgba = rest[at..].starts_with("rgba(");
-        let open = at + if is_rgba { 5 } else { 4 };
-        if let Some(close_rel) = rest[open..].find(')') {
-            let args = &rest[open..open + close_rel];
-            if let Some(hex) = parse_css_rgb_to_hex(args) {
-                out.push_str(&hex);
-                rest = &rest[open + close_rel + 1..];
-                continue;
-            }
-        }
-        out.push_str(&rest[at..open]);
-        rest = &rest[open..];
-    }
-    out.push_str(rest);
-    Cow::Owned(out)
-}
-
-fn parse_css_rgb_to_hex(args: &str) -> Option<String> {
-    let parts: Vec<&str> = args.split(',').map(str::trim).collect();
-    if !(parts.len() == 3 || parts.len() == 4) {
-        return None;
-    }
-    let r: u8 = parts[0].parse().ok()?;
-    let g: u8 = parts[1].parse().ok()?;
-    let b: u8 = parts[2].parse().ok()?;
-    let a: u8 = if parts.len() == 4 {
-        let f: f64 = parts[3].parse().ok()?;
-        if !(0.0..=1.0).contains(&f) {
-            return None;
-        }
-        (f * 255.0).round() as u8
-    } else {
-        255
-    };
-    let rgba = [r, g, b, a];
-    let short = rgba.iter().all(|c| c >> 4 == c & 15);
-    let channels = if a == 255 { &rgba[..3] } else { &rgba[..] };
-    let mut out = String::with_capacity(9);
-    out.push('#');
-    for &c in channels {
-        if short {
-            let _ = std::fmt::Write::write_fmt(&mut out, format_args!("{:x}", c & 15));
-        } else {
-            let _ = std::fmt::Write::write_fmt(&mut out, format_args!("{c:02x}"));
-        }
-    }
-    Some(out)
 }
 
 // ── Zero-copy XML parser ────────────────────────────────────────────────────
@@ -669,60 +399,25 @@ fn is_xml_char(c: char) -> bool {
 struct Printer {
     out: String,
     rewrite_paths: bool,
-    geometric_paths: bool,
-    svg_opt: bool,
-    id_map: FxHashMap<String, String>,
 }
 
 impl Printer {
-    fn element(&mut self, element: &Element, preserve_inherited: bool, ancestor_stroke_width: bool) -> Result<(), Diagnostic> {
+    fn element(&mut self, element: &Element, preserve_inherited: bool) -> Result<(), Diagnostic> {
         self.out.push('<');
         self.out.push_str(element.name);
         let mut preserve = preserve_inherited;
         let local = local_name(element.name);
-        let sets_stroke_width = element.attributes.iter().any(|a| a.name == "stroke-width");
         for attribute in &element.attributes {
             if attribute.name == "xml:space" {
                 preserve = attribute.value == "preserve";
-            }
-            if self.svg_opt && self.is_droppable_svg_default(local, attribute.name, &attribute.value, ancestor_stroke_width) {
-                continue;
             }
             self.out.push(' ');
             self.out.push_str(attribute.name);
             self.out.push('=');
             if self.rewrite_paths && attribute.name == "d" && local == "path" {
-                let data = if self.geometric_paths {
-                    path::minify_geometric(&attribute.value)
-                } else {
-                    path::minify(&attribute.value)
-                }
-                .map_err(|message| Diagnostic::new(message, attribute.start as u32, attribute.end as u32))?;
+                let data = path::minify(&attribute.value)
+                    .map_err(|message| Diagnostic::new(message, attribute.start as u32, attribute.end as u32))?;
                 self.attribute_value(&data);
-            } else if self.svg_opt && attribute.name == "id" && !self.id_map.is_empty() {
-                let v = self.id_map.get(attribute.value.as_ref()).map_or(attribute.value.as_ref(), String::as_str);
-                write_attribute_value(&mut self.out, v);
-            } else if self.svg_opt && !self.id_map.is_empty() && attribute.value.contains('#') {
-                let v = attribute.value.as_ref();
-                if let Some(rest) = v.strip_prefix("url(#").and_then(|s| s.strip_suffix(')'))
-                    && let Some(short) = self.id_map.get(rest)
-                {
-                    self.out.push_str("\"url(#");
-                    self.out.push_str(short);
-                    self.out.push_str(")\"");
-                } else if (attribute.name == "href" || attribute.name == "xlink:href")
-                    && let Some(rest) = v.strip_prefix('#')
-                    && let Some(short) = self.id_map.get(rest)
-                {
-                    self.out.push_str("\"#");
-                    self.out.push_str(short);
-                    self.out.push('"');
-                } else {
-                    write_attribute_value(&mut self.out, v);
-                }
-            } else if self.svg_opt && attribute.name == "style" {
-                let styled = minify_inline_style(&attribute.value);
-                write_attribute_value(&mut self.out, &styled);
             } else {
                 write_attribute_value(&mut self.out, &attribute.value);
             }
@@ -734,10 +429,9 @@ impl Printer {
         self.out.push('>');
         let has_element_child = element.children.iter().any(|c| matches!(c, Node::Element(_)));
         let keep_whitespace = preserve || !has_element_child || PRESERVE_WHITESPACE.contains(&local);
-        let child_stroke_width = ancestor_stroke_width || sets_stroke_width;
         for child in &element.children {
             match child {
-                Node::Element(child) => self.element(child, preserve, child_stroke_width)?,
+                Node::Element(child) => self.element(child, preserve)?,
                 Node::Text(text) if !keep_whitespace && text.bytes().all(|b| matches!(b, b' ' | b'\t' | b'\n' | b'\r')) => {}
                 Node::Text(text) => self.text(text),
                 Node::CData(data) => {
@@ -751,19 +445,6 @@ impl Printer {
         self.out.push_str(element.name);
         self.out.push('>');
         Ok(())
-    }
-
-    #[inline]
-    fn is_droppable_svg_default(&self, _elem: &str, name: &str, value: &str, ancestor_stroke_width: bool) -> bool {
-        match name {
-            "stroke-width" => !ancestor_stroke_width && matches!(value, "1" | "1px"),
-            "opacity" | "fill-opacity" | "stroke-opacity" => value == "1",
-            "fill-rule" | "clip-rule" => value == "nonzero",
-            "stroke-linecap" => value == "butt",
-            "stroke-linejoin" => value == "miter",
-            "stroke-miterlimit" => value == "4",
-            _ => false,
-        }
     }
 
     #[inline]

@@ -263,7 +263,6 @@ name = "shave_xml_minifier"
 version = "0.0.0"
 dependencies = [
  "memchr",
- "rustc-hash",
  "shave_diagnostics",
 ]
 
