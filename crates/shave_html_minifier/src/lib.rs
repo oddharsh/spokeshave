@@ -95,6 +95,27 @@ fn offset(at: usize) -> u32 {
     u32::try_from(at).expect("token offset fits u32")
 }
 
+/// Why an inline hook's `output` can't go back into a `tag` body as-is: it
+/// would end the element early, or (in a script) open a comment that changes
+/// where the parser looks for `</script`.
+fn hook_output_escapes(tag: &str, output: &str) -> Option<String> {
+    let b = output.as_bytes();
+    let end = if tag == "style" { &b"</style"[..] } else { &b"</script"[..] };
+    let has = |needle: &[u8]| b.windows(needle.len()).any(|w| w.eq_ignore_ascii_case(needle));
+    if has(end) {
+        return Some(format!(
+            "the inline hook's output for a <{tag}> body contains \"{}\", which would end the element early; fix the hook or leave this block out",
+            std::str::from_utf8(end).expect("ascii")
+        ));
+    }
+    if tag == "script" && has(b"<!--") {
+        return Some(format!(
+            "the inline hook's output for a <{tag}> body contains \"<!--\", which would open a comment; fix the hook or leave this block out"
+        ));
+    }
+    None
+}
+
 // ── tag tables (copies of the TS sets) ──────────────────────────────────────
 
 #[inline]
@@ -1478,6 +1499,9 @@ impl<'a> State<'a> {
                                     Slice::Empty
                                 } else {
                                     let minified = minify(kind, trimmed)?;
+                                    if let Some(message) = hook_output_escapes(tag_owned_check, &minified) {
+                                        return Err(vec![Diagnostic::new(message, offset(i), offset(whole_end))]);
+                                    }
                                     self.arena_push(&minified)
                                 }
                             }

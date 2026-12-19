@@ -9,3 +9,6 @@ version.workspace = true
 [dependencies]
 shave_diagnostics = { workspace = true }
 memchr = { workspace = true }
+
+[dev-dependencies]
+shave_json_minifier = { workspace = true }
