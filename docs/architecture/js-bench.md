@@ -757,3 +757,24 @@ reverted build reads +10.8 ± 8.5 B on `tuned`, +44.5 ± 5.2 on `study` and
 +2.0 ± 6.5 on `heldout`: the reverts give back about 45 B of `study` for
 nothing measurable elsewhere. `score.ts` still renames each file once, so its
 spreads leave out the renamer's noise.
+
+### `score.ts` over 16 starts, 2026-12-18
+
+`score.ts` now renames every engine's output from the same 16 starting namings
+as `climb.ts`, runs the site's custom-property and class renames once per start
+for `tuned`, and ranks shave against each rival by the mean over starts. `site`
+replays the committed picks, which are what ships, so it stays one sample. The
+same shave build, ranked both ways (shave minus each rival):
+
+| Rival, set                       | One rename | 16 starts |
+| -------------------------------- | ---------: | --------: |
+| oxc then terser, `tuned` shipped |    +29 ± 5 |   +2 ± 10 |
+| swc, `tuned` shipped             |    +70 ± 5 |  +20 ± 10 |
+| swc then oxc, `tuned` shipped    |   +101 ± 6 |  +30 ± 10 |
+| site, `tuned` shipped            |   +211 ± 5 |  +211 ± 5 |
+| oxc then terser, `study`         |    +50 ± 3 |   +63 ± 4 |
+| oxc then terser, `heldout`       |     -3 ± 4 |   +20 ± 5 |
+
+`site` is the control: it is one fixed sample either way, and it didn't move.
+On `tuned` shave and oxc then terser now tie, and on `heldout` shave trails it
+by 20 B where one rename read 3 B ahead. A run takes 672 s.

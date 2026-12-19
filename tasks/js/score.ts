@@ -26,9 +26,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   brotli,
-  meanDifference,
+  meanSize,
   PERMUTATIONS,
-  permutedSizes,
+  STARTS,
+  startsDifference,
 } from "./permute.ts";
 
 type Entry = {
@@ -41,7 +42,17 @@ type Entry = {
 };
 type Job = { engine: string; entry: Entry };
 type Done =
-  | { engine: string; rel: string; raw: string; renamed: string; same: boolean }
+  // `starts` holds the renamed text from each starting naming, and `means`
+  // its mean size over the permutations. Start 0 is the engine's own naming,
+  // and `site` and `source` have only that one.
+  | {
+      engine: string;
+      rel: string;
+      raw: string;
+      starts: string[];
+      means: number[];
+      same: boolean;
+    }
   | { engine: string; rel: string; refused: string };
 
 const SITE = resolve(process.env.SITE ?? "");
@@ -82,38 +93,46 @@ async function minified(
 async function work(job: Job, swcNext: string | undefined): Promise<Done> {
   const { engine, entry } = job;
   const { compare } = await import("../../src/oracle.ts");
-  const { renameForBrotli } = await import("../../src/rename.ts");
+  const { renameForBrotli, shuffleNames } = await import("../../src/rename.ts");
   const source = readFileSync(entry.source, "utf8");
   const kind = entry.parse_module ? "module" : "script";
   try {
     let raw: string;
-    let renamed: string;
+    let starts: string[];
     if (engine === "source") {
       // Control: a script whose two runs differ can't judge any minifier.
-      raw = renamed = source;
+      raw = source;
+      starts = [source];
     } else if (engine === "site") {
       const { readPicks, replayPick } = await from("tools/lib/minify-picks.ts");
       const pick = readPicks(join(SITE, "config/minify-picks.json"))[entry.rel];
       const script = { filename: entry.rel, module: entry.module };
       raw = await replayPick({ ...pick, renames: [] }, source, script);
-      renamed = await replayPick(pick, source, script);
+      // The committed picks are what ships, so the site is one sample.
+      starts = [await replayPick(pick, source, script)];
     } else {
       raw = await minified(job, swcNext);
-      renamed = renameForBrotli(raw, {
+      const options = {
         module: entry.parse_module,
         toplevel: entry.parse_module,
         pinAfter: ["--"],
-      }).code;
+      };
+      starts = Array.from(
+        { length: STARTS },
+        (_, seed) =>
+          renameForBrotli(shuffleNames(raw, seed, options), options).code,
+      );
     }
     let same = false;
     for (let tries = 0; tries < ORACLE_TRIES && !same; tries++) {
       const verdict = await compare(
         { code: source, kind },
-        { code: renamed, kind },
+        { code: starts[0]!, kind },
       );
       same = verdict.kind === "same";
     }
-    return { engine, rel: entry.rel, raw, renamed, same };
+    const means = starts.map(meanSize);
+    return { engine, rel: entry.rel, raw, starts, means, same };
   } catch (error) {
     return { engine, rel: entry.rel, refused: String(error).slice(0, 160) };
   }
@@ -193,7 +212,7 @@ if (process.argv[2] === JOB_FLAG) {
   );
   const rows: { file: string }[] = minifiedScripts();
   const bannerOf = (text: string) => text.slice(0, text.indexOf("\n") + 1);
-  const named = (engine: string): Map<string, string> => {
+  const named = (engine: string, start: number): Map<string, string> => {
     const tree = new Map(staged);
     for (const { file } of rows) {
       const own = done.get(`${engine} ${file}`)!;
@@ -202,7 +221,7 @@ if (process.argv[2] === JOB_FLAG) {
       const key = `public/${file}`;
       const before = tree.get(key);
       if (before === undefined) throw new Error(`${key} is not in staged.json`);
-      tree.set(key, bannerOf(before) + used.renamed);
+      tree.set(key, bannerOf(before) + (used.starts[start] ?? used.starts[0]!));
     }
     names.assertNoDynamicPropertyNames(tree);
     const pruned = names.pruneUnread(tree, (f: string) => f.endsWith(".css"));
@@ -222,7 +241,14 @@ if (process.argv[2] === JOB_FLAG) {
       }),
     );
   };
-  const shipped = new Map([...engines, "site"].map((e) => [e, named(e)]));
+  // One tree per start, since 5c and 5e plan names over every file at once.
+  const startsOf = (engine: string) => (engine === "site" ? 1 : STARTS);
+  const shipped = new Map(
+    [...engines, "site"].map((e) => [
+      e,
+      Array.from({ length: startsOf(e) }, (_, k) => named(e, k)),
+    ]),
+  );
 
   // Step 6 later points these at /a/<name>.<hash>.<ext> and drops any ?v=.
   // Undo that, so what's left to compare is the steps above.
@@ -234,7 +260,7 @@ if (process.argv[2] === JOB_FLAG) {
   for (const { file } of rows) {
     const path = join(SITE, ".build/public", file);
     const text = existsSync(path) ? readFileSync(path, "utf8") : "";
-    const replay = shipped.get("site")!.get(file);
+    const replay = shipped.get("site")![0]!.get(file);
     if (unhashed(text.slice(bannerOf(text).length)) === unhashed(replay!))
       exact++;
     else console.log(`site replay differs from .build: ${file}`);
@@ -274,12 +300,13 @@ if (process.argv[2] === JOB_FLAG) {
     console.log(`\n${set}: ${common.length} of ${mine.length} files in common`);
     const stages = ["raw", "renamed", ...(set === "tuned" ? ["shipped"] : [])];
     const size = (engine: string, rel: string, stage: string) => {
-      if (stage === "shipped") return brotli(shipped.get(engine)!.get(rel)!);
+      if (stage === "shipped")
+        return brotli(shipped.get(engine)![0]!.get(rel)!);
       const r = done.get(`${engine} ${rel}`)! as {
         raw: string;
-        renamed: string;
+        starts: string[];
       };
-      return brotli(stage === "raw" ? r.raw : r.renamed);
+      return brotli(stage === "raw" ? r.raw : r.starts[0]!);
     };
     console.log(
       ["engine".padEnd(12), ...stages.map((s) => s.padStart(9))].join(""),
@@ -330,26 +357,27 @@ if (process.argv[2] === JOB_FLAG) {
         .map((w) => `${w.rel} +${w.gap}`)
         .join(", ")}`,
     );
-    // The totals above are one brotli sample each, and permuting only the
-    // one-letter names moves one by about 100 B over the corpus. Rank shave
-    // against each rival by the mean over the permutations climb.ts uses.
-    const text = (engine: string, rel: string) => {
-      if (last === "shipped") return shipped.get(engine)!.get(rel)!;
-      return (done.get(`${engine} ${rel}`)! as { renamed: string }).renamed;
-    };
-    const permuted = (engine: string) =>
-      common
-        .map((e) => permutedSizes(text(engine, e.rel)))
-        .reduce((sum, sizes) => sum.map((n, k) => n + sizes[k]!));
-    const ours = permuted("shave");
+    // The totals above are one sample each: one naming from the renamer, one
+    // brotli run. Rank shave against each rival the way climb.ts judges a
+    // step, by the mean over starts of each start's total, every file's size
+    // averaged over the permutations.
+    const averaged = (engine: string, rel: string, start: number) =>
+      last === "shipped"
+        ? meanSize(shipped.get(engine)![start]!.get(rel)!)
+        : (done.get(`${engine} ${rel}`)! as { means: number[] }).means[start]!;
+    const totals = (engine: string) =>
+      Array.from({ length: startsOf(engine) }, (_, k) =>
+        common.reduce((sum, e) => sum + averaged(engine, e.rel, k), 0),
+      );
+    const ours = totals("shave");
     const versus = all
       .filter((engine) => engine !== "shave")
       .map((rival) => {
-        const { mean, error } = meanDifference(ours, permuted(rival));
+        const { mean, error } = startsDifference(ours, totals(rival));
         return `${rival} ${mean > 0 ? "+" : ""}${mean.toFixed(0)} ± ${error.toFixed(0)}`;
       });
     console.log(
-      `shave ${last} minus each, mean of ${PERMUTATIONS} permutations: ${versus.join(", ")}\n`,
+      `shave ${last} minus each, mean of ${STARTS} starts of ${PERMUTATIONS} permutations: ${versus.join(", ")}\n`,
     );
   }
 }

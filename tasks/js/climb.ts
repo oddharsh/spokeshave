@@ -18,7 +18,7 @@
 //   bun tasks/js/climb.ts compare before.json
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { permutedSizes } from "./permute.ts";
+import { meanSize, STARTS, startsDifference } from "./permute.ts";
 
 type Entry = {
   rel: string;
@@ -31,12 +31,6 @@ type Row = { rel: string; set: string; raw: number; starts: number[] };
 
 const ROOT = join(import.meta.dir, "../..");
 const SHARDS = 8;
-// renameForBrotli is a greedy search, and where it ends depends on the names it
-// starts from. On 2026-12-18 its result over 16 starting namings had a standard
-// deviation of 28.0 B on tuned, 13.5 on study and 18.0 on held out, while the
-// permutations alone put about 5 B on a difference. Each start is the same
-// program with its names shuffled (shuffleNames), and start 0 is shave's own.
-const STARTS = 16;
 async function measure(entry: Entry): Promise<Row[]> {
   const result = Bun.spawnSync([
     join(ROOT, "target/release/examples/minify_ecma"),
@@ -52,14 +46,9 @@ async function measure(entry: Entry): Promise<Row[]> {
     toplevel: entry.parse_module,
     pinAfter: ["--"],
   };
-  const starts = Array.from({ length: STARTS }, (_, seed) => {
-    const code = renameForBrotli(
-      shuffleNames(raw, seed, options),
-      options,
-    ).code;
-    const sizes = permutedSizes(code);
-    return sizes.reduce((sum, size) => sum + size, 0) / sizes.length;
-  });
+  const starts = Array.from({ length: STARTS }, (_, seed) =>
+    meanSize(renameForBrotli(shuffleNames(raw, seed, options), options).code),
+  );
   return [{ rel: entry.rel, set: entry.set, raw: raw.length, starts }];
 }
 
@@ -116,16 +105,13 @@ if (command === "--shard") {
         rows.reduce((n, r) => n + r.starts[k]!, 0),
       );
     const after = totals(mine);
-    const prior = totals(mine.map((r) => base.get(r.rel)!));
-    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-    const variance = (xs: number[]) =>
-      xs.reduce((n, x) => n + (x - mean(xs)) ** 2, 0) / (xs.length - 1);
-    // Starts with one seed aren't paired across builds: a different program
-    // shuffles differently, so the two means are compared as independent.
-    const difference = mean(after) - mean(prior);
-    const error = Math.sqrt((variance(after) + variance(prior)) / STARTS);
+    const { mean, error } = startsDifference(
+      after,
+      totals(mine.map((r) => base.get(r.rel)!)),
+    );
+    const total = after.reduce((sum, x) => sum + x, 0) / STARTS;
     console.log(
-      `${set.padEnd(8)} ${mean(after).toFixed(0)} B; raw ${raw}, brotli ${difference.toFixed(1)} ± ${error.toFixed(1)}`,
+      `${set.padEnd(8)} ${total.toFixed(0)} B; raw ${raw}, brotli ${mean.toFixed(1)} ± ${error.toFixed(1)}`,
     );
   }
 }
