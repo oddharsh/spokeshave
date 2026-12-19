@@ -88,24 +88,3 @@ mod tests {
         }
     }
 }
-
-impl Compressor<'_> {
-    /// `typeof x === "s"` to `typeof x == "s"`: both sides are strings, so
-    /// loose and strict equality agree.
-    pub(super) fn loose_typeof(&mut self) {
-        for index in 0..self.ast.exprs.len() {
-            let Expr::Binary(op, a, b) = self.ast.exprs[index] else { continue };
-            let loose = match op {
-                BinaryOp::StrictEq => BinaryOp::Eq,
-                BinaryOp::StrictNotEq => BinaryOp::NotEq,
-                _ => continue,
-            };
-            if matches!(
-                (self.ast.expr(a), self.ast.expr(b)),
-                (Expr::Unary(UnaryOp::Typeof, _), Expr::Str(_)) | (Expr::Str(_), Expr::Unary(UnaryOp::Typeof, _))
-            ) {
-                self.ast.exprs[index] = Expr::Binary(loose, a, b);
-            }
-        }
-    }
-}
