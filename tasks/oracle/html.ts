@@ -15,11 +15,9 @@
 //                    applied the TS's whitespace policy, so a bespoke step may
 //                    change bytes but never the tree.
 // On exit it prints how many files passed by bytes and how many only by DOM.
+import { SITE } from "./site.ts";
 import type { OracleModule, Verdict } from "./types.ts";
 
-const SITE =
-  process.env.SITE ??
-  "/Users/aadharsh/noodling/site/.claude/worktrees/inspiring-ishizaka-33fbde";
 const MODE = process.env.HTML_ORACLE ?? "bytes";
 if (MODE !== "bytes" && MODE !== "dom")
   throw new Error(`HTML_ORACLE must be bytes or dom, not ${MODE}`);

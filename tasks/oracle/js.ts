@@ -6,11 +6,9 @@
 import { readFileSync } from "node:fs";
 import { runPipeline } from "../../src/index.ts";
 import { compare, parsesAsScript } from "../../src/oracle.ts";
+import { SITE } from "./site.ts";
 import type { OracleModule } from "./types.ts";
 
-const SITE =
-  process.env.SITE ??
-  "/Users/aadharsh/noodling/site/.claude/worktrees/inspiring-ishizaka-33fbde";
 const picks: Record<string, { pipeline: string }> = JSON.parse(
   readFileSync(`${SITE}/config/minify-picks.json`, "utf8"),
 );
