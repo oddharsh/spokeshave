@@ -254,12 +254,6 @@ impl Compressor<'_> {
                     (Stmt::Expr(then), None) => Stmt::Expr(self.guard(test, then)),
                     (Stmt::Expr(yes), Some(Stmt::Expr(no))) => Stmt::Expr(self.cond(test, yes, no)),
                     (Stmt::Return(Some(yes)), Some(Stmt::Return(Some(no)))) => Stmt::Return(Some(self.cond(test, yes, no))),
-                    // `if(!a)x;else y` to `if(a)y;else x`.
-                    (_, Some(_)) if let Some(alt) = alt
-                        && let Expr::Unary(UnaryOp::Not, test) = self.ast.expr(test) =>
-                    {
-                        Stmt::If(test, alt, Some(cons))
-                    }
                     _ => Stmt::If(test, cons, alt),
                 };
                 self.ast.set_stmt(id, folded);
