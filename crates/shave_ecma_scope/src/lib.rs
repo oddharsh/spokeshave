@@ -78,6 +78,7 @@ pub fn analyze(ast: &Ast, source: &str) -> Scopes {
         binding: Vec::with_capacity(symbols),
         shadowed: Vec::with_capacity(symbols),
         uses: Vec::with_capacity(bytes / 48),
+        decl_at: FxHashMap::default(),
     };
     builder.out.fn_scope = vec![NO_SCOPE; ast.fns.len()];
     let program = builder.open_scope();
@@ -164,6 +165,10 @@ struct Builder<'a> {
     /// Resolved references, in walk order; declarations go straight to
     /// `out.occurrences`. [`merge_by_start`] joins them.
     uses: Vec<Occurrence>,
+    /// Each declaration's index in `out.occurrences`, by its start offset.
+    /// A hoisted `var` is declared where its function opens; `pattern` moves
+    /// it to the scope it's written in, so liveness covers the blocks between.
+    decl_at: FxHashMap<u32, usize>,
 }
 
 impl<'a> Builder<'a> {
@@ -222,6 +227,7 @@ impl<'a> Builder<'a> {
             self.binding[id as usize] = symbol;
             symbol
         };
+        self.decl_at.insert(name.start, self.out.occurrences.len());
         self.out.occurrences.push(Occurrence { span: name, symbol, scope, is_decl: true });
     }
 
@@ -575,7 +581,11 @@ impl<'a> Builder<'a> {
     /// The expressions inside a binding pattern: defaults and computed keys.
     fn pattern(&mut self, id: ExprId) {
         match self.ast.expr(id) {
-            Expr::Ident(_) | Expr::Hole => {}
+            Expr::Ident(name) => {
+                let index = *self.decl_at.get(&name.start).expect("every binding name is declared before the walk reaches it");
+                self.out.occurrences[index].scope = self.current();
+            }
+            Expr::Hole => {}
             Expr::Array(items) => {
                 for &item in self.ast.exprs_of(items) {
                     self.pattern(item);
