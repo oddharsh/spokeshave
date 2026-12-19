@@ -805,6 +805,90 @@ Its new loop shapes also found a mangler bug: a `var` inside a block that
 holds a `let` could get the `let`'s name, and the output failed to parse. PR 20
 fixed it; the site's output didn't change.
 
+### Best of K starting namings, 2026-12-19
+
+Each file of shave and of `oxc` then `terser` was renamed from 16 starting
+namings, and the start with the fewest exact brotli bytes was kept. Sums over
+each set, in bytes; the gap is shave minus `oxc` then `terser`:
+
+| Set       | Shave, start 0 | Shave, best of 16 | oxc then terser, start 0 | oxc then terser, best of 16 | Gap, start 0 | Gap, best of 16 |
+| --------- | -------------: | ----------------: | -----------------------: | --------------------------: | -----------: | --------------: |
+| `tuned`   |         87,692 |            87,571 |                   87,671 |                      87,559 |          +21 |             +12 |
+| `study`   |         44,602 |            44,489 |                   44,502 |                      44,397 |         +100 |             +92 |
+| `heldout` |         57,575 |            57,467 |                   57,579 |                      57,486 |           -4 |             -19 |
+
+Picking the best of 16 saves 108 to 121 B per set for shave and 93 to 112 B
+for `oxc` then `terser`, so it lowers whatever the site ships without closing
+the gap between them. Judged by the mean over permutations instead of the exact
+bytes, shave's saving falls to 106, 46 and 25 B: most of it comes from which
+letter landed on which name. `tuned` here is the renamed stage; the site's
+class and custom-property renames run after it, and this didn't measure
+whether the saving survives them. These are 39 study files, where `score.ts`
+sums the 37 every engine took.
+
+### Called functions turned into sequences, 2026-12-19
+
+The 5 tuned files with the largest gaps to the best rival (`nav-pipes.js`,
+`lens.js`, `nav-run.js`, `tooltip.js`, `nav.js`, 273 of the 377 B tuned gap)
+share one shape: shave leaves more functions called on the spot with arguments.
+It leaves 36 across the 5 files, swc 16, and oxc then terser 23. Two other
+differences turned out to be single-file: joined string literals only in
+`tooltip.js` (8 left), and calls with number arguments only in `nav-pipes.js`
+(3 left).
+
+The step rewrote `f(function(a,b){var c=g(a);return c+b}(x,y))` to
+`f((a=x,b=y,c=g(a),c+b))` and declared `a`, `b` and `c` in the enclosing
+function. It applied only to a body of `var`s and expressions ending in one
+`return`, with plain parameters, no nested function, no `this` outside an
+arrow, every name assigned before it's read, and no name shared with the
+enclosing function. Against `main` (brotli, mean over 16 starts):
+
+| Step                           | Raw (B)       |       Tuned |       Study |    Held out | Kept |
+| ------------------------------ | ------------- | ----------: | ----------: | ----------: | ---- |
+| calls with a body to sequences | -108/-159/-91 | +39.6 ± 9.9 | +12.4 ± 5.5 | +68.8 ± 7.6 | no   |
+
+It saves raw bytes and costs brotli bytes on every set. A guess I haven't
+measured: each hoisted name is live across the whole enclosing function, so the
+mangler can't reuse the short names the called function's scope used to free,
+and `a=x,` repeats less than the `function(a,b){` brotli already matches.
+
+The fold fuzzer found 0 differences in 30,000 programs with the step correct.
+Removing each guard was caught: read order 5, the per-round `touched` set 1
+(seed 73), a `var` with no value 1,323, the name clash 37, and nested closures
+1,345, each of 10,000. The step and its fuzz shapes were reverted with it.
+
+### Arguments substituted into a parameter read once, 2026-12-19
+
+The narrower follow-up to the step above keeps every name inside the called
+function: when a parameter is read once and never written, its argument takes
+the read's place, and both drop from the call. `(function(a){return a+1})(7)`
+becomes `(function(){return 7+1})()`, which the arithmetic fold then makes
+`return 8`. A constant moves anywhere. A local name with one declaration and no
+writes (`steady`) moves to any read outside a nested function, since a `var`
+read by a closure before its declaration runs sees `undefined`. Anything else
+moves only when `reach` gets to the read first and every later argument has no
+effect. No moving argument may read a name the callee declares, and only an
+arrow's argument may read `this`. Against `main` (brotli, mean over 16 starts):
+
+| Step                         | Raw (B)    |      Tuned |      Study |   Held out | Kept |
+| ---------------------------- | ---------- | ---------: | ---------: | ---------: | ---- |
+| single-read argument to read | -16/-6/-28 | +1.8 ± 9.9 | +4.8 ± 5.2 | +3.2 ± 6.3 | no   |
+
+Every delta sits inside its noise, so it helps no set. The step rarely fires:
+38 calls with arguments are left in the 5 files, against 36 on `main` at the
+diagnosis. Most of their parameters are read 2 or more times. Where one is read
+once, a global read first blocks `reach` (`32-Math.max(0,Math.min(100,t))`), or
+the read sits in a closure (`.then(n=>n.toggle(e,t))`).
+
+So the calls with arguments aren't one cause the compressor can remove a piece
+at a time: the hoisting step costs brotli bytes, and the step that keeps names
+local reaches too few calls to show. The 377 B tuned gap needs another lead.
+
+The fold fuzzer found 0 differences in 30,000 programs with the step correct
+(seeds 81 to 83). Removing each guard was caught, of 10,000 programs: the
+callee-declared name 172, nested closures 1,594, `this` 140, later arguments
+with effects 216, and `reach` 643. The step and its fuzz shapes were reverted.
+
 ### Bare keys and raw non-ASCII, 2026-12-19
 
 A token diff of swc against shave on `lens.js` turned up 2 rewrites every rival
