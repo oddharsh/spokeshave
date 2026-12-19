@@ -12,10 +12,18 @@ import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
+// acorn comes from terser's own tree, so the check parses with the acorn
+// terser uses; that copy ships no types this project can see.
+type Acorn = {
+  parse(
+    text: string,
+    options: { ecmaVersion: "latest"; sourceType: "module" | "script" },
+  ): unknown;
+};
 const require = createRequire(import.meta.url);
 const acorn = require(
   require.resolve("acorn", { paths: [require.resolve("terser")] }),
-) as typeof import("acorn");
+) as Acorn;
 const binary = join(import.meta.dir, "../../target/release/examples/roundtrip");
 
 type Entry = { rel: string; kind: string; module: boolean; source: string };
