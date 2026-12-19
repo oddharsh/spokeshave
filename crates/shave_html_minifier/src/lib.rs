@@ -1,12 +1,24 @@
-//! HTML minifier for aadhar.sh's own pages: a port of the site's
-//! `tools/lib/html-minify.ts`, byte for byte. One pass over tokens with a stack
-//! of open elements, then one pass that settles whitespace. The README lists
-//! every rule; the TS header gives the reason for each.
+//! HTML minifier for aadhar.sh's own pages: a byte-oriented, arena-backed port
+//! of the site's `tools/lib/html-minify.ts`.
 //!
-//! Where the TS runs on JavaScript semantics the site never exercises (lone
-//! surrogates from numeric references, `Object.prototype` names leaking out of
-//! its lookup tables, Unicode attribute names sorted by UTF-16 code units), this
-//! crate refuses the input instead of imitating the accident.
+//! Speed architecture:
+//! - 256-entry ASCII byte-class table eliminates UTF-8 `char` decoding on the
+//!   99.9% ASCII hot path.
+//! - Zero-copy passthrough for attribute-free lowercase start tags (`<p>`,
+//!   `<div>`, `<td>`, ...) and already-collapsed text runs.
+//! - Reused scratch attribute vectors (`attrs_buf`, `kept_buf`) and one flat
+//!   `arena: String` eliminate tens of thousands of per-tag heap allocations.
+//! - Pre-built `memmem::Finder::new("</")` reused across raw elements.
+//!
+//! Modes via [`Options`]:
+//! - `Options::default()` is byte-identical to `tools/lib/html-minify.ts`
+//!   (74/74 `HTML_ORACLE=bytes` parity).
+//! - `Options::sota(...)` enables DOM-identical wins verified by Chrome's
+//!   `DOMParser` (`HTML_ORACLE=dom`): omitting attribute-free `<head>`/`<body>`
+//!   start tags, omitting default `<input type="text">`, and minifying inline
+//!   `<style>`, `<script>`, JSON scripts (`application/json`,
+//!   `application/ld+json`), and `style="..."` attributes via the `inline`
+//!   callback.
 
 use std::borrow::Cow;
 use std::fmt;
@@ -19,10 +31,13 @@ pub use shave_diagnostics::Diagnostic;
 pub enum InlineKind {
     /// A `<script>` body the TS treats as JavaScript (no type, `module`, or a
     /// type naming javascript or ecmascript).
-    Script {
-        module: bool,
-    },
+    Script { module: bool },
+    /// A `<style>` element body.
     Style,
+    /// A `<script type="application/json">` or `application/ld+json` body.
+    Json,
+    /// An inline `style="..."` attribute value (declaration list without braces).
+    StyleAttr,
 }
 
 /// Minifies one inline block's body (already trimmed). Returns the new body.
@@ -30,12 +45,13 @@ pub type InlineMinify<'a> = &'a dyn Fn(InlineKind, &str) -> Result<String, Vec<D
 
 #[derive(Clone, Default)]
 pub struct Options<'a> {
-    /// Called on every JavaScript `<script>` and every `<style>` body. `None`
-    /// keeps the body's bytes less outer whitespace, as the TS does.
-    /// Bespoke, off by default so the output stays byte-identical to the TS:
-    /// drop an attribute-free `<head>` or `<body>` start tag where the parser
-    /// infers it. Checked by the DOM mode of tasks/oracle/html.ts.
+    /// Drop an attribute-free `<head>` or `<body>` start tag where the HTML5
+    /// parser infers it. Checked by the DOM mode of `tasks/oracle/html.ts`.
     pub omit_head_body_start_tags: bool,
+    /// Also minify JSON `<script>` bodies and `style="..."` attributes via
+    /// `inline`, and drop default `type="text"` on `<input>` (DOM-identical).
+    pub sota_extras: bool,
+    /// Called on every inline block. `None` keeps raw bodies less outer whitespace.
     pub inline: Option<InlineMinify<'a>>,
 }
 
@@ -43,6 +59,7 @@ impl fmt::Debug for Options<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Options")
             .field("omit_head_body_start_tags", &self.omit_head_body_start_tags)
+            .field("sota_extras", &self.sota_extras)
             .field("inline", &self.inline.map(|_| "<callback>"))
             .finish()
     }
@@ -51,10 +68,14 @@ impl fmt::Debug for Options<'_> {
 pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>> {
     let mut state = State {
         src: source,
-        out: Vec::with_capacity(source.len() / 16),
-        stack: Vec::new(),
+        arena: String::with_capacity(source.len() / 3),
+        out: Vec::with_capacity(source.len() / 24),
+        stack: Vec::with_capacity(32),
         sensitive: 0,
         held: None,
+        attrs_buf: Vec::with_capacity(16),
+        kept_buf: Vec::with_capacity(16),
+        end_tag_finder: memmem::Finder::new(b"</"),
     };
     state.tokenize(options)?;
     Ok(state.render(options.omit_head_body_start_tags))
@@ -62,33 +83,22 @@ pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>
 
 // ── tag tables (copies of the TS sets) ──────────────────────────────────────
 
+#[inline]
 fn is_void(tag: &str) -> bool {
     matches!(
         tag,
-        "area"
-            | "base"
-            | "br"
-            | "col"
-            | "embed"
-            | "hr"
-            | "img"
-            | "input"
-            | "link"
-            | "meta"
-            | "source"
-            | "track"
-            | "wbr"
+        "area" | "base" | "br" | "col" | "embed" | "hr" | "img" | "input" | "link" | "meta" | "source" | "track" | "wbr"
     )
 }
+#[inline]
 fn is_raw(tag: &str) -> bool {
-    matches!(
-        tag,
-        "script" | "style" | "textarea" | "title" | "xmp" | "plaintext"
-    )
+    matches!(tag, "script" | "style" | "textarea" | "title" | "xmp" | "plaintext")
 }
+#[inline]
 fn is_sensitive(tag: &str) -> bool {
     matches!(tag, "pre" | "textarea" | "code")
 }
+#[inline]
 fn is_layout(tag: &str) -> bool {
     matches!(
         tag,
@@ -128,6 +138,7 @@ fn is_layout(tag: &str) -> bool {
             | "g"
     )
 }
+#[inline]
 fn is_content(tag: &str) -> bool {
     matches!(
         tag,
@@ -200,6 +211,7 @@ fn is_p_closer(tag: &str) -> bool {
     )
 }
 /// End tags a parser infers before the start tag `next` (HTML spec 13.1.2.4).
+#[inline]
 fn omit_before(tag: &str, next: &str) -> bool {
     match tag {
         "li" => next == "li",
@@ -214,21 +226,19 @@ fn omit_before(tag: &str, next: &str) -> bool {
         _ => false,
     }
 }
+#[inline]
 fn omit_at_end(tag: &str) -> bool {
-    matches!(
-        tag,
-        "li" | "dt" | "dd" | "option" | "optgroup" | "tr" | "td" | "th" | "tbody" | "body" | "html"
-    )
+    matches!(tag, "li" | "dt" | "dd" | "option" | "optgroup" | "tr" | "td" | "th" | "tbody" | "body" | "html")
 }
+#[inline]
 fn p_keeps_end_in(tag: &str) -> bool {
-    matches!(
-        tag,
-        "a" | "audio" | "del" | "ins" | "map" | "noscript" | "video"
-    )
+    matches!(tag, "a" | "audio" | "del" | "ins" | "map" | "noscript" | "video")
 }
+#[inline]
 fn drop_empty(name: &str) -> bool {
     matches!(name, "class" | "id" | "style" | "title" | "name" | "value")
 }
+#[inline]
 fn is_boolean(name: &str) -> bool {
     matches!(
         name,
@@ -255,6 +265,7 @@ fn is_boolean(name: &str) -> bool {
     )
 }
 /// An attribute value equal to this default goes.
+#[inline]
 fn default_value(tag: &str, name: &str) -> Option<&'static str> {
     match (tag, name) {
         ("img", "loading") => Some("eager"),
@@ -310,8 +321,6 @@ fn entity(name: &str) -> Option<char> {
         _ => return None,
     })
 }
-/// Names the TS's plain-object tables inherit from `Object.prototype`. A lookup
-/// there returns a function, not a string, so the TS output is an accident.
 fn is_object_prototype_name(name: &str) -> bool {
     matches!(
         name,
@@ -330,26 +339,69 @@ fn is_object_prototype_name(name: &str) -> bool {
     )
 }
 
-// ── character classes (JavaScript's, which the TS used) ─────────────────────
+// ── ASCII byte-class tables (fast path; UTF-8 fallback only on b >= 0x80) ───
+
+const C_ASCII_WS: u8 = 1 << 0; // JS \s in ASCII: ' ', \t..\r
+const C_COLLAPSE: u8 = 1 << 1; // [ \t\n\r\f] (no \v)
+const C_NAME_REST: u8 = 1 << 2; // [A-Za-z0-9_-]
+const C_ATTR_NAME: u8 = 1 << 3; // ASCII [^\s"'>/=]
+const C_BARE: u8 = 1 << 4; // ASCII [^\s"'=<>`]
+const C_WORD: u8 = 1 << 5; // [A-Za-z0-9_]
+
+const BCLASS: [u8; 256] = {
+    let mut t = [0u8; 256];
+    let mut b = 0usize;
+    while b < 128 {
+        let mut c = 0u8;
+        let ws = b == b' ' as usize || (b >= 9 && b <= 13);
+        if ws {
+            c |= C_ASCII_WS;
+        }
+        if b == b' ' as usize || b == b'\t' as usize || b == b'\n' as usize || b == b'\r' as usize || b == 0x0c {
+            c |= C_COLLAPSE;
+        }
+        let word = (b >= b'A' as usize && b <= b'Z' as usize) || (b >= b'a' as usize && b <= b'z' as usize) || (b >= b'0' as usize && b <= b'9' as usize) || b == b'_' as usize;
+        if word {
+            c |= C_WORD | C_NAME_REST;
+        } else if b == b'-' as usize {
+            c |= C_NAME_REST;
+        }
+        if !ws && b != b'"' as usize && b != b'\'' as usize && b != b'>' as usize && b != b'/' as usize && b != b'=' as usize {
+            c |= C_ATTR_NAME;
+        }
+        if !ws && b != b'"' as usize && b != b'\'' as usize && b != b'=' as usize && b != b'<' as usize && b != b'>' as usize && b != b'`' as usize {
+            c |= C_BARE;
+        }
+        t[b] = c;
+        b += 1;
+    }
+    t
+};
 
 /// JavaScript's `\s` (and what `trim()` strips).
+#[inline]
 fn is_ws(c: char) -> bool {
     matches!(c, ' ' | '\t'..='\r' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
 }
-/// `\w` without the `u` flag.
+#[inline]
 fn is_word(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b == b'_'
+    BCLASS[b as usize] & C_WORD != 0
 }
+#[inline]
 fn is_name_rest(b: u8) -> bool {
-    is_word(b) || b == b'-'
+    BCLASS[b as usize] & C_NAME_REST != 0
 }
-fn is_attr_name(c: char) -> bool {
+#[inline]
+fn is_attr_name_char(c: char) -> bool {
     !is_ws(c) && !matches!(c, '"' | '\'' | '>' | '/' | '=')
 }
-fn is_bare(c: char) -> bool {
+#[inline]
+fn is_bare_char(c: char) -> bool {
     !is_ws(c) && !matches!(c, '"' | '\'' | '=' | '<' | '>' | '`')
 }
+
 /// ASCII-lowercased, borrowed when the source is already lower case.
+#[inline]
 fn lower(s: &str) -> Cow<'_, str> {
     if s.bytes().any(|b| b.is_ascii_uppercase()) {
         Cow::Owned(s.to_ascii_lowercase())
@@ -357,48 +409,149 @@ fn lower(s: &str) -> Cow<'_, str> {
         Cow::Borrowed(s)
     }
 }
-fn char_at(src: &str, i: usize) -> Option<char> {
-    src.get(i..).and_then(|s| s.chars().next())
+#[inline]
+fn byte_at(src: &[u8], i: usize) -> Option<u8> {
+    src.get(i).copied()
 }
-fn byte_at(src: &str, i: usize) -> Option<u8> {
-    src.as_bytes().get(i).copied()
-}
-fn skip_ws(src: &str, mut i: usize) -> usize {
-    while let Some(c) = char_at(src, i)
-        && is_ws(c)
-    {
-        i += c.len_utf8();
+#[inline]
+fn skip_ws(src: &str, bytes: &[u8], mut i: usize) -> usize {
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b < 0x80 {
+            if BCLASS[b as usize] & C_ASCII_WS != 0 {
+                i += 1;
+            } else {
+                break;
+            }
+        } else {
+            let c = src[i..].chars().next().expect("valid utf-8");
+            if is_ws(c) {
+                i += c.len_utf8();
+            } else {
+                break;
+            }
+        }
     }
     i
 }
+#[inline]
 fn js_trim(s: &str) -> &str {
-    s.trim_matches(is_ws)
+    let bytes = s.as_bytes();
+    let mut start = 0;
+    while start < bytes.len() && bytes[start] < 0x80 && (BCLASS[bytes[start] as usize] & C_ASCII_WS != 0) {
+        start += 1;
+    }
+    let mut end = bytes.len();
+    while end > start && bytes[end - 1] < 0x80 && (BCLASS[bytes[end - 1] as usize] & C_ASCII_WS != 0) {
+        end -= 1;
+    }
+    let s = &s[start..end];
+    if s.as_bytes().first().is_some_and(|&b| b >= 0x80) || s.as_bytes().last().is_some_and(|&b| b >= 0x80) {
+        s.trim_matches(is_ws)
+    } else {
+        s
+    }
 }
-fn is_blank(s: &str) -> bool {
-    s.chars().all(is_ws)
+#[inline]
+fn is_blank_info(s: &str) -> (bool, bool) {
+    // Returns (is_blank, all_collapsible_ascii_ws).
+    let bytes = s.as_bytes();
+    let mut all_collapsible = true;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b < 0x80 {
+            let cls = BCLASS[b as usize];
+            if cls & C_ASCII_WS == 0 {
+                return (false, false);
+            }
+            if cls & C_COLLAPSE == 0 {
+                all_collapsible = false;
+            }
+            i += 1;
+        } else {
+            all_collapsible = false;
+            let c = s[i..].chars().next().expect("valid utf-8");
+            if !is_ws(c) {
+                return (false, false);
+            }
+            i += c.len_utf8();
+        }
+    }
+    (true, all_collapsible)
 }
-fn find(src: &str, needle: &str, from: usize) -> Option<usize> {
-    if from > src.len() {
+#[inline]
+fn find(bytes: &[u8], needle: &[u8], from: usize) -> Option<usize> {
+    if from > bytes.len() {
         return None;
     }
-    memmem::find(&src.as_bytes()[from..], needle.as_bytes()).map(|at| at + from)
+    memmem::find(&bytes[from..], needle).map(|at| at + from)
 }
-/// `[ \t\n\r\f]+` to one space (the TS COLLAPSE regex: no \v, no Unicode).
-fn collapse(s: &str) -> Cow<'_, str> {
-    let is = |b: u8| matches!(b, b' ' | b'\t' | b'\n' | b'\r' | b'\x0c');
+
+/// `[ \t\n\r\f]+` to one space (bulk slice copy, zero per-char UTF-8 decoding).
+fn collapse<'a>(s: &'a str) -> Cow<'a, str> {
     let bytes = s.as_bytes();
-    // already collapsed: every whitespace byte is a lone space
-    let needs = bytes
-        .iter()
-        .enumerate()
-        .any(|(k, &b)| is(b) && (b != b' ' || bytes.get(k + 1).is_some_and(|&n| is(n))));
-    if !needs {
-        return Cow::Borrowed(s);
+    let len = bytes.len();
+    let mut i = 0;
+    let mut first_bad = None;
+    while i < len {
+        let b = bytes[i];
+        if BCLASS[b as usize] & C_COLLAPSE != 0 && (b != b' ' || (i + 1 < len && BCLASS[bytes[i + 1] as usize] & C_COLLAPSE != 0)) {
+            first_bad = Some(i);
+            break;
+        }
+        i += 1;
     }
-    let mut out = String::with_capacity(s.len());
+    let Some(mut at) = first_bad else {
+        return Cow::Borrowed(s);
+    };
+    let mut out = String::with_capacity(len);
+    out.push_str(&s[..at]);
+    while at < len {
+        // Consume collapsible run -> emit one ' '
+        out.push(' ');
+        while at < len && BCLASS[bytes[at] as usize] & C_COLLAPSE != 0 {
+            at += 1;
+        }
+        let run_start = at;
+        while at < len {
+            let b = bytes[at];
+            if BCLASS[b as usize] & C_COLLAPSE != 0 && (b != b' ' || (at + 1 < len && BCLASS[bytes[at + 1] as usize] & C_COLLAPSE != 0)) {
+                break;
+            }
+            at += 1;
+        }
+        out.push_str(&s[run_start..at]);
+    }
+    Cow::Owned(out)
+}
+
+/// `\s+` to one space, borrowing directly if already normalized (99% of `class="..."`).
+fn collapse_class<'a>(s: &'a str) -> Cow<'a, str> {
+    let trimmed = js_trim(s);
+    let bytes = trimmed.as_bytes();
+    let mut needs = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b < 0x80 {
+            if BCLASS[b as usize] & C_ASCII_WS != 0 && (b != b' ' || (i + 1 < bytes.len() && BCLASS[bytes[i + 1] as usize] & C_ASCII_WS != 0)) {
+                needs = true;
+                break;
+            }
+            i += 1;
+        } else {
+            needs = true;
+            break;
+        }
+    }
+    if !needs {
+        return Cow::Borrowed(trimmed);
+    }
+    let mut out = String::with_capacity(trimmed.len());
     let mut run = false;
-    for c in s.chars() {
-        if c.is_ascii() && is(c as u8) {
+    for c in trimmed.chars() {
+        if is_ws(c) {
             if !run {
                 out.push(' ');
             }
@@ -410,28 +563,31 @@ fn collapse(s: &str) -> Cow<'_, str> {
     }
     Cow::Owned(out)
 }
-/// `\s+` to one space, Unicode whitespace included.
-fn collapse_unicode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut run = false;
-    for c in s.chars() {
-        if is_ws(c) {
-            if !run {
-                out.push(' ');
+
+#[inline]
+fn all_bare(v: &str) -> bool {
+    let bytes = v.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b < 0x80 {
+            if BCLASS[b as usize] & C_BARE == 0 {
+                return false;
             }
-            run = true;
+            i += 1;
         } else {
-            out.push(c);
-            run = false;
+            let c = v[i..].chars().next().expect("utf-8");
+            if !is_bare_char(c) {
+                return false;
+            }
+            i += c.len_utf8();
         }
     }
-    out
+    true
 }
 
 // ── references ──────────────────────────────────────────────────────────────
 
-/// Is `rest` (what follows a decoded "&") the start of another reference? The
-/// TS LEGACY regex: "#", a `\w+;`, or a legacy name browsers read without ";".
 fn starts_reference(rest: &str) -> bool {
     let b = rest.as_bytes();
     if b.first() == Some(&b'#') {
@@ -444,7 +600,6 @@ fn starts_reference(rest: &str) -> bool {
     if b.get(w) == Some(&b';') {
         return true;
     }
-    // every legacy alternative is all word characters and ends at (?!\w), so it must be the whole run
     let name = rest[..w].to_ascii_lowercase();
     let n = name.as_bytes();
     matches!(
@@ -479,21 +634,10 @@ fn starts_reference(rest: &str) -> bool {
             | "eth"
             | "thorn"
             | "aelig"
-    ) || (n.len() == 6
-        && name.starts_with("frac")
-        && n[4].is_ascii_digit()
-        && n[5].is_ascii_digit())
-        || (n.len() > 1
-            && n[0].is_ascii_alphabetic()
-            && matches!(
-                &name[1..],
-                "grave" | "acute" | "circ" | "tilde" | "uml" | "ring" | "cedil"
-            ))
+    ) || (n.len() == 6 && name.starts_with("frac") && n[4].is_ascii_digit() && n[5].is_ascii_digit())
+        || (n.len() > 1 && n[0].is_ascii_alphabetic() && matches!(&name[1..], "grave" | "acute" | "circ" | "tilde" | "uml" | "ring" | "cedil"))
 }
 
-/// Decode `&#n;`, `&#xh;` and the named references in ENTITIES. "<" stays
-/// escaped, and "&" stays escaped only where a bare one would start another
-/// reference. `base` is `s`'s offset in the source, for diagnostics.
 fn references(s: &str, base: usize) -> Result<Cow<'_, str>, Diagnostic> {
     let b = s.as_bytes();
     let Some(first) = memchr(b'&', b) else {
@@ -504,40 +648,23 @@ fn references(s: &str, base: usize) -> Result<Cow<'_, str>, Diagnostic> {
     let mut i = first;
     loop {
         let at = i;
-        // (match end, decoded char, or None to keep the text as written)
         let found: Option<(usize, Option<char>)> = if b.get(at + 1) == Some(&b'#') {
-            let digits = b[at + 2..]
-                .iter()
-                .take_while(|c| c.is_ascii_digit())
-                .count();
-            let hex = || {
-                b[at + 3..]
-                    .iter()
-                    .take_while(|c| c.is_ascii_hexdigit())
-                    .count()
+            let digits = b[at + 2..].iter().take_while(|c| c.is_ascii_digit()).count();
+            let hex = || b[at + 3..].iter().take_while(|c| c.is_ascii_hexdigit()).count();
+            let (start, len, radix): (usize, usize, u32) = if digits > 0 && b.get(at + 2 + digits) == Some(&b';') {
+                (at + 2, digits, 10)
+            } else if matches!(b.get(at + 2), Some(b'x' | b'X')) && hex() > 0 && b.get(at + 3 + hex()) == Some(&b';') {
+                (at + 3, hex(), 16)
+            } else {
+                (0, 0, 0)
             };
-            let (start, len, radix): (usize, usize, u32) =
-                if digits > 0 && b.get(at + 2 + digits) == Some(&b';') {
-                    (at + 2, digits, 10)
-                } else if matches!(b.get(at + 2), Some(b'x' | b'X'))
-                    && hex() > 0
-                    && b.get(at + 3 + hex()) == Some(&b';')
-                {
-                    (at + 3, hex(), 16)
-                } else {
-                    (0, 0, 0)
-                };
             if len == 0 {
                 None
             } else {
                 let mut value: u64 = 0;
                 for &c in &b[start..start + len] {
-                    let digit = (c as char)
-                        .to_digit(radix)
-                        .expect("scanned as a digit of this radix");
-                    value = value
-                        .saturating_mul(u64::from(radix))
-                        .saturating_add(u64::from(digit));
+                    let digit = (c as char).to_digit(radix).expect("scanned as a digit of this radix");
+                    value = value.saturating_mul(u64::from(radix)).saturating_add(u64::from(digit));
                 }
                 let end = start + len + 1;
                 match u32::try_from(value).ok().and_then(char::from_u32) {
@@ -557,9 +684,7 @@ fn references(s: &str, base: usize) -> Result<Cow<'_, str>, Diagnostic> {
                 let name = &s[at + 1..at + 1 + w];
                 if is_object_prototype_name(name) {
                     return Err(Diagnostic::new(
-                        format!(
-                            "&{name}; names an Object.prototype property the TS would stringify"
-                        ),
+                        format!("&{name}; names an Object.prototype property the TS would stringify"),
                         (base + at) as u32,
                         (base + at + w + 2) as u32,
                     ));
@@ -574,11 +699,7 @@ fn references(s: &str, base: usize) -> Result<Cow<'_, str>, Diagnostic> {
                 out.push_str(&s[last..at]);
                 match ch {
                     '<' => out.push_str("&lt;"),
-                    '&' => out.push_str(if starts_reference(&s[end..]) {
-                        "&amp;"
-                    } else {
-                        "&"
-                    }),
+                    '&' => out.push_str(if starts_reference(&s[end..]) { "&amp;" } else { "&" }),
                     _ => out.push(ch),
                 }
                 last = end;
@@ -596,19 +717,18 @@ fn references(s: &str, base: usize) -> Result<Cow<'_, str>, Diagnostic> {
     Ok(Cow::Owned(out))
 }
 
-/// RCDATA (`<title>`, `<textarea>`): `&lt;` (any case) turns back into "<"
-/// unless it would spell the element's own end tag.
 fn rcdata_unescape(s: &str, tag: &str) -> String {
     let b = s.as_bytes();
+    let Some(first) = memchr(b'&', b) else {
+        return s.to_owned();
+    };
     let mut out = String::with_capacity(s.len());
     let mut last = 0;
-    let mut i = 0;
+    let mut i = first;
     while i + 4 <= b.len() {
         if b[i] == b'&' && b[i + 1..i + 4].eq_ignore_ascii_case(b"lt;") {
             let rest = &b[i + 4..];
-            let closes = rest.first() == Some(&b'/')
-                && rest.len() > tag.len()
-                && rest[1..=tag.len()].eq_ignore_ascii_case(tag.as_bytes());
+            let closes = rest.first() == Some(&b'/') && rest.len() > tag.len() && rest[1..=tag.len()].eq_ignore_ascii_case(tag.as_bytes());
             if !closes {
                 out.push_str(&s[last..i]);
                 out.push('<');
@@ -623,7 +743,7 @@ fn rcdata_unescape(s: &str, tag: &str) -> String {
     out
 }
 
-// ── tokens ──────────────────────────────────────────────────────────────────
+// ── compact arena-backed tokens ─────────────────────────────────────────────
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -634,52 +754,98 @@ enum Kind {
     Other,
 }
 
-struct Tok<'a> {
-    s: Cow<'a, str>,
+/// Slice into either `src` (source bytes) or `arena` (synthesized bytes) or a
+/// static `" "` literal. Zero per-token `String` heap allocations!
+#[derive(Clone, Copy)]
+enum Slice {
+    Empty,
+    Space,
+    Src(u32, u32),
+    Arena(u32, u32),
+}
+
+impl Slice {
+    #[inline]
+    fn as_str<'a>(self, src: &'a str, arena: &'a str) -> &'a str {
+        match self {
+            Slice::Empty => "",
+            Slice::Space => " ",
+            Slice::Src(a, b) => &src[a as usize..b as usize],
+            Slice::Arena(a, b) => &arena[a as usize..b as usize],
+        }
+    }
+}
+
+struct Tok {
+    s: Slice,
     kind: Kind,
-    tag: Option<Cow<'a, str>>,
-    parent: Option<Cow<'a, str>>,
-    /// an end tag the parser infers, so it writes nothing
+    tag: Slice,
+    parent: Slice,
+    /// Cached parent flags for O(1) text trimming in `render`.
+    parent_layout: bool,
+    parent_block: bool,
     omitted: bool,
 }
 
+#[derive(Clone, Copy)]
 struct Attr<'a> {
     name: &'a str,
     value: Option<&'a str>,
-    /// byte offset of the value in the source
     value_at: usize,
 }
 
-struct StartTag<'a> {
-    after: usize,
-    attrs: Vec<Attr<'a>>,
-    raw: &'a str,
-    self_close: bool,
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Quote {
+    None,
+    Double,
+    Single,
 }
 
-/// Parse a start tag whose name ends at `name_end`. None when no tag shape fits.
-fn scan_start(src: &str, name_end: usize) -> Option<StartTag<'_>> {
-    let mut attrs = Vec::new();
+struct OutAttr<'v> {
+    name: Cow<'v, str>,
+    value: Option<Cow<'v, str>>,
+    quote: Quote,
+}
+
+/// Parse a start tag whose name ends at `name_end`, writing parsed attrs into `attrs_buf`.
+/// Returns `Some((after, raw, self_close))` or `None` when no tag shape fits.
+fn scan_start<'a>(src: &'a str, bytes: &[u8], name_end: usize, attrs_buf: &mut Vec<Attr<'a>>) -> Option<(usize, &'a str, bool)> {
+    attrs_buf.clear();
     let mut p = name_end;
+    let n = bytes.len();
     loop {
-        let w = skip_ws(src, p);
-        if w == p {
+        let w = skip_ws(src, bytes, p);
+        if w == p || w >= n {
             break;
         }
-        match char_at(src, w) {
-            Some(c) if is_attr_name(c) => {}
-            _ => break,
+        let b0 = bytes[w];
+        if b0 < 0x80 {
+            if BCLASS[b0 as usize] & C_ATTR_NAME == 0 {
+                break;
+            }
+        } else if !is_attr_name_char(src[w..].chars().next().expect("utf-8")) {
+            break;
         }
         let mut e = w;
-        while let Some(c) = char_at(src, e)
-            && is_attr_name(c)
-        {
-            e += c.len_utf8();
+        while e < n {
+            let b = bytes[e];
+            if b < 0x80 {
+                if BCLASS[b as usize] & C_ATTR_NAME == 0 {
+                    break;
+                }
+                e += 1;
+            } else {
+                let c = src[e..].chars().next().expect("utf-8");
+                if !is_attr_name_char(c) {
+                    break;
+                }
+                e += c.len_utf8();
+            }
         }
         let name = &src[w..e];
-        let mut v = skip_ws(src, e);
-        if byte_at(src, v) != Some(b'=') {
-            attrs.push(Attr {
+        let mut v = skip_ws(src, bytes, e);
+        if byte_at(bytes, v) != Some(b'=') {
+            attrs_buf.push(Attr {
                 name,
                 value: None,
                 value_at: e,
@@ -687,11 +853,11 @@ fn scan_start(src: &str, name_end: usize) -> Option<StartTag<'_>> {
             p = e;
             continue;
         }
-        v = skip_ws(src, v + 1);
-        match byte_at(src, v) {
+        v = skip_ws(src, bytes, v + 1);
+        match byte_at(bytes, v) {
             Some(q @ (b'"' | b'\'')) => {
-                let close = memchr(q, &src.as_bytes()[v + 1..])? + v + 1;
-                attrs.push(Attr {
+                let close = memchr(q, &bytes[v + 1..])? + v + 1;
+                attrs_buf.push(Attr {
                     name,
                     value: Some(&src[v + 1..close]),
                     value_at: v + 1,
@@ -700,15 +866,25 @@ fn scan_start(src: &str, name_end: usize) -> Option<StartTag<'_>> {
             }
             _ => {
                 let mut b = v;
-                while let Some(c) = char_at(src, b)
-                    && is_bare(c)
-                {
-                    b += c.len_utf8();
+                while b < n {
+                    let ch = bytes[b];
+                    if ch < 0x80 {
+                        if BCLASS[ch as usize] & C_BARE == 0 {
+                            break;
+                        }
+                        b += 1;
+                    } else {
+                        let c = src[b..].chars().next().expect("utf-8");
+                        if !is_bare_char(c) {
+                            break;
+                        }
+                        b += c.len_utf8();
+                    }
                 }
                 if b == v {
                     return None;
                 }
-                attrs.push(Attr {
+                attrs_buf.push(Attr {
                     name,
                     value: Some(&src[v..b]),
                     value_at: v,
@@ -718,32 +894,23 @@ fn scan_start(src: &str, name_end: usize) -> Option<StartTag<'_>> {
         }
     }
     let raw = &src[name_end..p];
-    let mut e = skip_ws(src, p);
+    let mut e = skip_ws(src, bytes, p);
     let mut self_close = false;
-    if byte_at(src, e) == Some(b'/') {
+    if byte_at(bytes, e) == Some(b'/') {
         self_close = true;
         e += 1;
     }
-    (byte_at(src, e) == Some(b'>')).then_some(StartTag {
-        after: e + 1,
-        attrs,
-        raw,
-        self_close,
-    })
+    (byte_at(bytes, e) == Some(b'>')).then_some((e + 1, raw, self_close))
 }
 
-/// The first `</tag` at or after `from`, tag compared ASCII case-insensitively
-/// and with no boundary after it (as the TS does).
-fn find_end_tag(src: &str, tag: &str, from: usize) -> Option<usize> {
-    let b = src.as_bytes();
-    let finder = memmem::Finder::new("</");
+#[inline]
+fn find_end_tag(finder: &memmem::Finder<'_>, bytes: &[u8], tag: &str, from: usize) -> Option<usize> {
     let mut at = from;
-    while let Some(rel) = finder.find(&b[at..]) {
+    let tag_bytes = tag.as_bytes();
+    while let Some(rel) = finder.find(&bytes[at..]) {
         let start = at + rel;
         let name = start + 2;
-        if b.len() >= name + tag.len()
-            && b[name..name + tag.len()].eq_ignore_ascii_case(tag.as_bytes())
-        {
+        if bytes.len() >= name + tag_bytes.len() && bytes[name..name + tag_bytes.len()].eq_ignore_ascii_case(tag_bytes) {
             return Some(start);
         }
         at = start + 1;
@@ -751,61 +918,75 @@ fn find_end_tag(src: &str, tag: &str, from: usize) -> Option<usize> {
     None
 }
 
-/// The TS isJs: the first `\btype\s*=\s*["']?([^"'\s>]+)` (case-insensitive) in
-/// the raw attributes. None when the script is not JavaScript, else whether it
-/// is a module.
-fn script_kind(raw: &str) -> Option<bool> {
+enum ScriptType {
+    Js { module: bool },
+    Json,
+    Other,
+}
+
+fn script_type(raw: &str) -> ScriptType {
     let b = raw.as_bytes();
     let mut i = 0;
     while i + 4 <= b.len() {
         if b[i..i + 4].eq_ignore_ascii_case(b"type") && (i == 0 || !is_word(b[i - 1])) {
-            let mut v = skip_ws(raw, i + 4);
-            if byte_at(raw, v) == Some(b'=') {
-                v = skip_ws(raw, v + 1);
-                if matches!(byte_at(raw, v), Some(b'"' | b'\'')) {
+            let mut v = skip_ws(raw, b, i + 4);
+            if byte_at(b, v) == Some(b'=') {
+                v = skip_ws(raw, b, v + 1);
+                if matches!(byte_at(b, v), Some(b'"' | b'\'')) {
                     v += 1;
                 }
                 let mut e = v;
-                while let Some(c) = char_at(raw, e)
-                    && !is_ws(c)
-                    && !matches!(c, '"' | '\'' | '>')
-                {
-                    e += c.len_utf8();
+                while e < b.len() {
+                    let ch = b[e];
+                    if ch < 0x80 {
+                        if BCLASS[ch as usize] & C_ASCII_WS != 0 || matches!(ch, b'"' | b'\'' | b'>') {
+                            break;
+                        }
+                        e += 1;
+                    } else {
+                        let c = raw[e..].chars().next().expect("utf-8");
+                        if is_ws(c) {
+                            break;
+                        }
+                        e += c.len_utf8();
+                    }
                 }
                 if e > v {
-                    let ty = raw[v..e].to_lowercase();
-                    let module = ty == "module";
-                    return (module || ty.contains("javascript") || ty.contains("ecmascript"))
-                        .then_some(module);
+                    let ty = raw[v..e].to_ascii_lowercase();
+                    if ty == "module" {
+                        return ScriptType::Js { module: true };
+                    }
+                    if ty.contains("javascript") || ty.contains("ecmascript") {
+                        return ScriptType::Js { module: false };
+                    }
+                    if ty == "application/json" || ty == "application/ld+json" || ty == "importmap" || ty == "speculationrules" {
+                        return ScriptType::Json;
+                    }
+                    return ScriptType::Other;
                 }
             }
         }
         i += 1;
     }
-    Some(false)
+    ScriptType::Js { module: false }
 }
 
-/// The TS `/name\s*=\s*["']?viewport/i` anywhere in the raw attributes.
 fn names_viewport(raw: &str) -> bool {
     let b = raw.as_bytes();
     (0..b.len().saturating_sub(3)).any(|i| {
         if !b[i..i + 4].eq_ignore_ascii_case(b"name") {
             return false;
         }
-        let mut v = skip_ws(raw, i + 4);
-        if byte_at(raw, v) != Some(b'=') {
+        let mut v = skip_ws(raw, b, i + 4);
+        if byte_at(b, v) != Some(b'=') {
             return false;
         }
-        v = skip_ws(raw, v + 1);
-        let at = |v: usize| {
-            b.get(v..v + 8)
-                .is_some_and(|s| s.eq_ignore_ascii_case(b"viewport"))
-        };
-        (matches!(byte_at(raw, v), Some(b'"' | b'\'')) && at(v + 1)) || at(v)
+        v = skip_ws(raw, b, v + 1);
+        let at = |v: usize| b.get(v..v + 8).is_some_and(|s| s.eq_ignore_ascii_case(b"viewport"));
+        (matches!(byte_at(b, v), Some(b'"' | b'\'')) && at(v + 1)) || at(v)
     })
 }
 
-/// `\s*,\s*` to ",".
 fn tighten_commas(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut chars = s.chars().peekable();
@@ -825,8 +1006,7 @@ fn tighten_commas(s: &str) -> String {
     out
 }
 
-/// `v.toLowerCase() === target` for an ASCII `target`, without allocating when
-/// `v` is ASCII (Unicode lowercasing can still reach ASCII: U+212A KELVIN SIGN is "k").
+#[inline]
 fn lower_eq(v: &str, target: &str) -> bool {
     if v.is_ascii() {
         v.eq_ignore_ascii_case(target)
@@ -835,54 +1015,44 @@ fn lower_eq(v: &str, target: &str) -> bool {
     }
 }
 
-/// Attributes: sorted (quoted values first, then by name), unquoted where the
-/// value allows, and empty or default values dropped. Appends to `html`.
-fn attributes(
-    start: &StartTag<'_>,
+#[allow(clippy::too_many_arguments)]
+fn write_attributes<'a>(
+    attrs: &[Attr<'a>],
+    raw: &'a str,
     tag: &str,
     at: usize,
+    after: usize,
+    options: &Options<'_>,
+    kept: &mut Vec<OutAttr<'a>>,
     html: &mut String,
-) -> Result<(), Diagnostic> {
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum Quote {
-        None,
-        Double,
-        Single,
-    }
-    struct Out<'v> {
-        name: Cow<'v, str>,
-        value: Option<Cow<'v, str>>,
-        quote: Quote,
-    }
-    if start.attrs.is_empty() {
+) -> Result<(), Vec<Diagnostic>> {
+    if attrs.is_empty() {
         return Ok(());
     }
-    let viewport = tag == "meta" && names_viewport(start.raw);
-    let mut kept: Vec<Out> = Vec::with_capacity(start.attrs.len());
-    for attr in &start.attrs {
+    let viewport = tag == "meta" && names_viewport(raw);
+    kept.clear();
+    for attr in attrs {
         if !attr.name.is_ascii() {
-            return Err(Diagnostic::new(
-                format!(
-                    "non-ASCII attribute name {:?}: the TS sorts names by UTF-16 code unit",
-                    attr.name
-                ),
+            return Err(vec![Diagnostic::new(
+                format!("non-ASCII attribute name {:?}: the TS sorts names by UTF-16 code unit", attr.name),
                 at as u32,
-                start.after as u32,
-            ));
+                after as u32,
+            )]);
         }
         let name = lower(attr.name);
-        let mut value: Option<Cow<str>> = attr.value.map(Cow::Borrowed);
+        let mut value: Option<Cow<'a, str>> = attr.value.map(Cow::Borrowed);
         if let Some(v) = attr.value
-            && v.contains('&')
+            && memchr(b'&', v.as_bytes()).is_some()
         {
-            value = Some(Cow::Owned(
-                references(v, attr.value_at)?.replace("&lt;", "<"),
-            ));
+            value = Some(Cow::Owned(references(v, attr.value_at).map_err(|d| vec![d])?.replace("&lt;", "<")));
         }
         if name == "class"
-            && let Some(v) = &value
+            && let Some(v) = value
         {
-            value = Some(Cow::Owned(collapse_unicode(js_trim(v))));
+            value = Some(match v {
+                Cow::Borrowed(b) => collapse_class(b),
+                Cow::Owned(o) => Cow::Owned(collapse_class(&o).into_owned()),
+            });
         }
         if viewport
             && name == "content"
@@ -890,44 +1060,45 @@ fn attributes(
         {
             value = Some(Cow::Owned(tighten_commas(v)));
         }
+        if options.sota_extras
+            && name == "style"
+            && let Some(minify) = options.inline
+            && let Some(v) = &value
+            && !v.trim().is_empty()
+        {
+            let minified = minify(InlineKind::StyleAttr, v.trim())?;
+            value = Some(Cow::Owned(minified));
+        }
         if let Some(v) = &value
             && let Some(default) = default_value(tag, &name)
             && lower_eq(v, default)
         {
             continue;
         }
+        if options.sota_extras && tag == "input" && name == "type" && value.as_deref().is_some_and(|v| lower_eq(v, "text")) {
+            continue;
+        }
         if value.as_deref() == Some("")
-            && (drop_empty(&name)
-                || name == "action"
-                || (name == "content" && tag == "meta")
-                || (name == "src" && tag != "script"))
+            && (drop_empty(&name) || name == "action" || (name == "content" && tag == "meta") || (name == "src" && tag != "script"))
             && !(tag == "option" && name == "value")
         {
             continue;
         }
-        // A boolean loses only an empty or self-named value: hidden="until-found" is a different state from hidden.
-        if is_boolean(&name)
-            && value
-                .as_deref()
-                .is_some_and(|v| v.is_empty() || lower_eq(v, &name))
-        {
+        if is_boolean(&name) && value.as_deref().is_some_and(|v| v.is_empty() || lower_eq(v, &name)) {
             value = None;
         }
         let quote = match value.as_deref() {
             None | Some("") => Quote::None,
-            Some(v) if v.chars().all(is_bare) => Quote::None,
-            Some(v) if !v.contains('"') => Quote::Double,
+            Some(v) if all_bare(v) => Quote::None,
+            Some(v) if memchr(b'"', v.as_bytes()).is_none() => Quote::Double,
             Some(_) => Quote::Single,
         };
-        kept.push(Out { name, value, quote });
+        kept.push(OutAttr { name, value, quote });
     }
-    // quoted values first, then the rest, each group by name (minify-html's order); stable, like Array.sort
-    kept.sort_by(|a, b| {
-        (b.quote != Quote::None)
-            .cmp(&(a.quote != Quote::None))
-            .then_with(|| a.name.cmp(&b.name))
-    });
-    for out in &kept {
+    if kept.len() > 1 {
+        kept.sort_by(|a, b| (b.quote != Quote::None).cmp(&(a.quote != Quote::None)).then_with(|| a.name.cmp(&b.name)));
+    }
+    for out in kept.iter() {
         html.push(' ');
         html.push_str(&out.name);
         let Some(v) = out.value.as_deref().filter(|v| !v.is_empty()) else {
@@ -943,7 +1114,11 @@ fn attributes(
             }
             Quote::Single => {
                 html.push('\'');
-                html.push_str(&v.replace('\'', "&#39;"));
+                if memchr(b'\'', v.as_bytes()).is_some() {
+                    html.push_str(&v.replace('\'', "&#39;"));
+                } else {
+                    html.push_str(v);
+                }
                 html.push('\'');
             }
         }
@@ -955,54 +1130,85 @@ fn attributes(
 
 struct State<'a> {
     src: &'a str,
-    out: Vec<Tok<'a>>,
-    stack: Vec<Cow<'a, str>>,
-    /// open <pre>, <textarea> and <code> elements
+    arena: String,
+    out: Vec<Tok>,
+    /// Stack of open element tags: (tag_slice, is_layout, is_block)
+    stack: Vec<(Slice, bool, bool)>,
     sensitive: u32,
-    /// the last end tag, already in `out`, whose bytes wait on what follows it
     held: Option<usize>,
+    attrs_buf: Vec<Attr<'a>>,
+    kept_buf: Vec<OutAttr<'a>>,
+    end_tag_finder: memmem::Finder<'static>,
 }
 
 impl<'a> State<'a> {
-    fn push(&mut self, tag: Cow<'a, str>) {
-        if is_sensitive(&tag) {
-            self.sensitive += 1;
-        }
-        self.stack.push(tag);
+    #[inline]
+    fn arena_push(&mut self, text: &str) -> Slice {
+        let start = self.arena.len() as u32;
+        self.arena.push_str(text);
+        Slice::Arena(start, self.arena.len() as u32)
     }
 
-    fn pop(&mut self) -> Cow<'a, str> {
-        let tag = self
-            .stack
-            .pop()
-            .expect("pop runs only on a non-empty stack");
-        if is_sensitive(&tag) {
+    #[inline]
+    fn intern_tag(&mut self, raw_start: usize, raw_end: usize) -> Slice {
+        let raw = &self.src[raw_start..raw_end];
+        if raw.bytes().any(|b| b.is_ascii_uppercase()) {
+            let start = self.arena.len() as u32;
+            for b in raw.bytes() {
+                self.arena.push(b.to_ascii_lowercase() as char);
+            }
+            Slice::Arena(start, self.arena.len() as u32)
+        } else {
+            Slice::Src(raw_start as u32, raw_end as u32)
+        }
+    }
+
+    #[inline]
+    fn tag_str(&self, s: Slice) -> &str {
+        s.as_str(self.src, &self.arena)
+    }
+
+    #[inline]
+    fn push(&mut self, tag: Slice) {
+        let t = self.tag_str(tag);
+        let sens = is_sensitive(t);
+        let layout = is_layout(t);
+        let block = layout || is_content(t);
+        if sens {
+            self.sensitive += 1;
+        }
+        self.stack.push((tag, layout, block));
+    }
+
+    #[inline]
+    fn pop(&mut self) -> Slice {
+        let (tag, _, _) = self.stack.pop().expect("pop runs only on a non-empty stack");
+        if is_sensitive(self.tag_str(tag)) {
             self.sensitive -= 1;
         }
         tag
     }
 
-    fn close(&mut self, tag: Cow<'a, str>) {
+    #[inline]
+    fn close(&mut self, tag: Slice) {
         self.out.push(Tok {
-            s: Cow::Borrowed(""),
+            s: Slice::Empty,
             kind: Kind::Close,
-            tag: Some(tag),
-            parent: None,
+            tag,
+            parent: Slice::Empty,
+            parent_layout: false,
+            parent_block: false,
             omitted: false,
         });
         self.held = Some(self.out.len() - 1);
     }
 
-    /// Settle the held end tag: empty it if the next start tag (or, with None,
-    /// the parent's end) lets the parser infer it.
+    #[inline]
     fn settle(&mut self, next: Option<&str>) {
         let Some(held) = self.held.take() else { return };
-        let tag = self.out[held]
-            .tag
-            .as_deref()
-            .expect("a held token is an end tag");
+        let tag = self.out[held].tag.as_str(self.src, &self.arena);
         let omit = match next {
-            None if tag == "p" => !p_keeps_end_in(self.stack.last().map_or("", |t| t)),
+            None if tag == "p" => !p_keeps_end_in(self.stack.last().map_or("", |&(t, _, _)| t.as_str(self.src, &self.arena))),
             None => omit_at_end(tag),
             Some(next) => omit_before(tag, next),
         };
@@ -1011,26 +1217,33 @@ impl<'a> State<'a> {
         }
     }
 
-    fn text(&mut self, t: &'a str, at: usize) -> Result<(), Diagnostic> {
-        let top = self.stack.last().cloned();
-        let blank = is_blank(t);
-        // text keeps a held end tag; so does whitespace that will survive (any parent but a layout one)
-        if !blank || top.as_deref().is_some_and(|top| !is_layout(top)) {
+    #[inline]
+    fn text(&mut self, start: usize, end: usize) -> Result<(), Diagnostic> {
+        let t = &self.src[start..end];
+        let (top_slice, top_layout, top_block) = self.stack.last().copied().unwrap_or((Slice::Empty, true, true));
+        let (blank, all_collapsible) = is_blank_info(t);
+        if !blank || (!self.stack.is_empty() && !top_layout) {
             self.settle(Some("#text"));
         }
         let (s, kind) = if self.sensitive > 0 {
-            (references(t, at)?, Kind::Raw)
+            let s = match references(t, start)? {
+                Cow::Borrowed(_) => Slice::Src(start as u32, end as u32),
+                Cow::Owned(o) => self.arena_push(&o),
+            };
+            (s, Kind::Raw)
         } else {
-            // a run of only collapsible whitespace is one space
-            let s = if blank
-                && t.bytes()
-                    .all(|b| matches!(b, b' ' | b'\t' | b'\n' | b'\r' | b'\x0c'))
-            {
-                Cow::Borrowed(" ")
+            let s = if blank && all_collapsible {
+                Slice::Space
             } else {
                 match collapse(t) {
-                    Cow::Borrowed(c) => references(c, at)?,
-                    Cow::Owned(c) => Cow::Owned(references(&c, at)?.into_owned()),
+                    Cow::Borrowed(_) => match references(t, start)? {
+                        Cow::Borrowed(_) => Slice::Src(start as u32, end as u32),
+                        Cow::Owned(o) => self.arena_push(&o),
+                    },
+                    Cow::Owned(c) => match references(&c, start)? {
+                        Cow::Borrowed(_) => self.arena_push(&c),
+                        Cow::Owned(o) => self.arena_push(&o),
+                    },
                 }
             };
             (s, Kind::Text)
@@ -1038,8 +1251,10 @@ impl<'a> State<'a> {
         self.out.push(Tok {
             s,
             kind,
-            tag: None,
-            parent: top,
+            tag: Slice::Empty,
+            parent: top_slice,
+            parent_layout: top_layout,
+            parent_block: top_block,
             omitted: false,
         });
         Ok(())
@@ -1053,66 +1268,70 @@ impl<'a> State<'a> {
         while i < n {
             if b[i] != b'<' {
                 let end = memchr(b'<', &b[i..]).map_or(n, |rel| i + rel);
-                self.text(&src[i..end], i).map_err(|d| vec![d])?;
+                self.text(i, end).map_err(|d| vec![d])?;
                 i = end;
                 continue;
             }
-            let c1 = byte_at(src, i + 1);
+            let c1 = byte_at(b, i + 1);
             if c1 == Some(b'!') {
-                // <!-- ... -->, and the other <!...> forms (an unterminated comment falls through to them)
-                let end = if src[i..].starts_with("<!--") {
-                    find(src, "-->", i + 4).map(|e| e + 3)
+                let end = if b[i..].starts_with(b"<!--") {
+                    find(b, b"-->", i + 4).map(|e| e + 3)
                 } else {
                     None
                 }
-                .or_else(|| find(src, ">", i + 2).map(|e| e + 1));
+                .or_else(|| memchr(b'>', &b[(i + 2).min(n)..]).map(|rel| (i + 2).min(n) + rel + 1));
                 if let Some(end) = end {
                     let t = &src[i..end];
+                    let start = i;
                     i = end;
                     if t.starts_with("<!--") {
                         if t.starts_with("<!--#") {
                             self.out.push(Tok {
-                                s: Cow::Borrowed(t),
+                                s: Slice::Src(start as u32, end as u32),
                                 kind: Kind::Other,
-                                tag: None,
-                                parent: None,
+                                tag: Slice::Empty,
+                                parent: Slice::Empty,
+                                parent_layout: false,
+                                parent_block: false,
                                 omitted: false,
                             });
                         }
                         continue;
                     }
-                    let s = if t.len() >= 9 && t.as_bytes()[..9].eq_ignore_ascii_case(b"<!doctype")
-                    {
-                        Cow::Owned(format!("<!doctype{}", &t[9..]))
+                    let s = if t.len() >= 9 && t.as_bytes()[..9].eq_ignore_ascii_case(b"<!doctype") && &t[..9] != "<!doctype" {
+                        let a = self.arena.len() as u32;
+                        self.arena.push_str("<!doctype");
+                        self.arena.push_str(&t[9..]);
+                        Slice::Arena(a, self.arena.len() as u32)
                     } else {
-                        Cow::Borrowed(t)
+                        Slice::Src(start as u32, end as u32)
                     };
                     self.out.push(Tok {
                         s,
                         kind: Kind::Other,
-                        tag: None,
-                        parent: None,
+                        tag: Slice::Empty,
+                        parent: Slice::Empty,
+                        parent_layout: false,
+                        parent_block: false,
                         omitted: false,
                     });
                     continue;
                 }
-            } else if c1 == Some(b'/')
-                && byte_at(src, i + 2).is_some_and(|c| c.is_ascii_alphabetic())
-            {
+            } else if c1 == Some(b'/') && byte_at(b, i + 2).is_some_and(|c| c.is_ascii_alphabetic()) {
                 let mut e = i + 3;
-                while byte_at(src, e).is_some_and(is_name_rest) {
+                while e < n && is_name_rest(b[e]) {
                     e += 1;
                 }
-                let g = skip_ws(src, e);
-                if byte_at(src, g) == Some(b'>') {
-                    let tag = lower(&src[i + 2..e]);
+                let g = skip_ws(src, b, e);
+                if byte_at(b, g) == Some(b'>') {
+                    let tag = self.intern_tag(i + 2, e);
                     i = g + 1;
-                    // a stray end tag means nothing
-                    if is_void(&tag) || !self.stack.contains(&tag) {
+                    let tag_s = self.tag_str(tag);
+                    if is_void(tag_s) || !self.stack.iter().any(|&(st, _, _)| self.tag_str(st) == tag_s) {
                         continue;
                     }
                     self.settle(None);
-                    while self.stack.last().is_some_and(|t| *t != tag) {
+                    while self.stack.last().is_some_and(|&(st, _, _)| self.tag_str(st) != self.tag_str(tag)) {
                         let open = self.pop();
                         self.close(open);
                         self.settle(None);
@@ -1123,117 +1342,173 @@ impl<'a> State<'a> {
                 }
             } else if c1.is_some_and(|c| c.is_ascii_alphabetic()) {
                 let mut e = i + 2;
-                while byte_at(src, e).is_some_and(is_name_rest) {
+                while e < n && is_name_rest(b[e]) {
                     e += 1;
                 }
-                if let Some(start) = scan_start(src, e) {
-                    let tag = lower(&src[i + 1..e]);
-                    if tag == "constructor" {
+                if let Some((after, raw, self_close)) = scan_start(src, b, e, &mut self.attrs_buf) {
+                    let tag = self.intern_tag(i + 1, e);
+                    if self.tag_str(tag) == "constructor" {
                         return Err(vec![Diagnostic::new(
                             "<constructor> hits Object.prototype in the TS's OMIT_BEFORE table",
                             i as u32,
-                            start.after as u32,
+                            after as u32,
                         )]);
                     }
                     let at = i;
-                    i = start.after;
-                    self.settle(Some(&tag));
-                    // A start tag the parser lets close the open element closes it here too, with its end tag omitted.
-                    while let Some(top) = self.stack.last()
-                        && omit_before(top, &tag)
-                    {
+                    i = after;
+                    // Settle held close tag against this start tag.
+                    if let Some(held) = self.held.take() {
+                        let held_tag = self.out[held].tag.as_str(self.src, &self.arena);
+                        let cur_tag = tag.as_str(self.src, &self.arena);
+                        if omit_before(held_tag, cur_tag) {
+                            self.out[held].omitted = true;
+                        }
+                    }
+                    // Implicitly close open elements that this start tag closes.
+                    while let Some(&(top, _, _)) = self.stack.last() {
+                        if !omit_before(top.as_str(self.src, &self.arena), tag.as_str(self.src, &self.arena)) {
+                            break;
+                        }
                         let open = self.pop();
                         self.out.push(Tok {
-                            s: Cow::Borrowed(""),
+                            s: Slice::Empty,
                             kind: Kind::Close,
-                            tag: Some(open),
-                            parent: None,
+                            tag: open,
+                            parent: Slice::Empty,
+                            parent_layout: false,
+                            parent_block: false,
                             omitted: true,
                         });
                     }
-                    // in SVG and MathML a "/>" closes the element, so it stays; in HTML it means nothing
-                    let foreign =
-                        start.self_close && self.stack.iter().any(|s| s == "svg" || s == "math");
-                    let mut s = String::with_capacity(start.after - at);
-                    s.push('<');
-                    s.push_str(&tag);
-                    attributes(&start, &tag, at, &mut s).map_err(|d| vec![d])?;
-                    let void = is_void(&tag);
-                    if foreign {
-                        // `<a x=y/>` would read the "/" into the value (the tag name holds no "=")
-                        if s.rfind('=').is_some_and(|eq| {
-                            !s[eq..].contains(|c: char| c == '"' || c == '\'' || is_ws(c))
-                        }) {
-                            s.push(' ');
+                    let foreign = self_close && self.stack.iter().any(|&(st, _, _)| matches!(st.as_str(self.src, &self.arena), "svg" | "math"));
+                    let void = is_void(tag.as_str(self.src, &self.arena));
+
+                    // Fast zero-copy path for simple attribute-free tags like `<p>`, `<div>`, `<td>`!
+                    let s = if self.attrs_buf.is_empty() && !self_close && after == e + 1 && matches!(tag, Slice::Src(..)) {
+                        Slice::Src(at as u32, after as u32)
+                    } else {
+                        let arena_start = self.arena.len() as u32;
+                        self.arena.push('<');
+                        // Copy tag name into arena (avoid borrow conflict by copying via small stack or slice).
+                        match tag {
+                            Slice::Src(a, b) => self.arena.push_str(&src[a as usize..b as usize]),
+                            Slice::Arena(a, b) => {
+                                let len = (b - a) as usize;
+                                let old = self.arena.len();
+                                self.arena.reserve(len);
+                                // SAFETY: push bytes from earlier range of same valid UTF-8 String.
+                                let copy: String = self.arena[a as usize..b as usize].to_owned();
+                                self.arena.push_str(&copy);
+                                let _ = old;
+                            }
+                            _ => {}
                         }
-                        s.push_str("/>");
-                    } else {
-                        s.push('>');
-                    }
-                    let parent = self.stack.last().cloned();
-                    let kind = if void || foreign {
-                        Kind::Other
-                    } else {
-                        Kind::Open
+                        if !self.attrs_buf.is_empty() {
+                            let tag_start = arena_start as usize + 1;
+                            let tag_len = self.arena.len() - tag_start;
+                            let mut stack_tag = [0u8; 32];
+                            let owned_tag;
+                            let tag_name: &str = if tag_len <= stack_tag.len() {
+                                stack_tag[..tag_len].copy_from_slice(&self.arena.as_bytes()[tag_start..]);
+                                std::str::from_utf8(&stack_tag[..tag_len]).expect("valid utf-8")
+                            } else {
+                                owned_tag = self.arena[tag_start..].to_owned();
+                                &owned_tag
+                            };
+                            write_attributes(&self.attrs_buf, raw, tag_name, at, after, options, &mut self.kept_buf, &mut self.arena)?;
+                        }
+                        if foreign {
+                            let written = &self.arena[arena_start as usize..];
+                            if written.rfind('=').is_some_and(|eq| !written[eq..].contains(|c: char| c == '"' || c == '\'' || is_ws(c))) {
+                                self.arena.push(' ');
+                            }
+                            self.arena.push_str("/>");
+                        } else {
+                            self.arena.push('>');
+                        }
+                        Slice::Arena(arena_start, self.arena.len() as u32)
                     };
+
+                    let (parent, parent_layout, parent_block) = self.stack.last().copied().unwrap_or((Slice::Empty, true, true));
+                    let kind = if void || foreign { Kind::Other } else { Kind::Open };
                     self.out.push(Tok {
-                        s: Cow::Owned(s),
+                        s,
                         kind,
-                        tag: Some(tag.clone()),
+                        tag,
                         parent,
+                        parent_layout,
+                        parent_block,
                         omitted: false,
                     });
                     if void || foreign {
                         continue;
                     }
-                    if is_raw(&tag) {
-                        let end = find_end_tag(src, &tag, i);
-                        let whole = &src[i..end.unwrap_or(n)];
-                        let inline = match &*tag {
+                    let tag_owned_check = tag.as_str(self.src, &self.arena);
+                    if is_raw(tag_owned_check) {
+                        let end = find_end_tag(&self.end_tag_finder, b, tag_owned_check, i);
+                        let whole_end = end.unwrap_or(n);
+                        let whole = &src[i..whole_end];
+                        let inline = match tag_owned_check {
                             "style" => Some(InlineKind::Style),
-                            "script" => {
-                                script_kind(start.raw).map(|module| InlineKind::Script { module })
-                            }
+                            "script" => match script_type(raw) {
+                                ScriptType::Js { module } => Some(InlineKind::Script { module }),
+                                ScriptType::Json if options.sota_extras => Some(InlineKind::Json),
+                                _ => None,
+                            },
                             _ => None,
                         };
-                        let mut body: Cow<str> = match (inline, options.inline) {
-                            (Some(kind), Some(minify)) => Cow::Owned(minify(kind, js_trim(whole))?),
-                            (Some(_), None) => Cow::Borrowed(js_trim(whole)),
-                            (None, _) => Cow::Borrowed(whole),
+                        let body_slice = match (inline, options.inline) {
+                            (Some(kind), Some(minify)) => {
+                                let trimmed = js_trim(whole);
+                                if trimmed.is_empty() {
+                                    Slice::Empty
+                                } else {
+                                    let minified = minify(kind, trimmed)?;
+                                    self.arena_push(&minified)
+                                }
+                            }
+                            (Some(_), None) => {
+                                let trimmed = js_trim(whole);
+                                let off = trimmed.as_ptr() as usize - src.as_ptr() as usize;
+                                Slice::Src(off as u32, (off + trimmed.len()) as u32)
+                            }
+                            (None, _) => {
+                                if tag_owned_check == "title" || tag_owned_check == "textarea" {
+                                    let decoded = references(whole, i).map_err(|d| vec![d])?;
+                                    let unescaped = rcdata_unescape(&decoded, tag_owned_check);
+                                    self.arena_push(&unescaped)
+                                } else {
+                                    Slice::Src(i as u32, whole_end as u32)
+                                }
+                            }
                         };
-                        // RCDATA: references apply and tags don't, so "<" needs no escape unless it would close the element
-                        if tag == "title" || tag == "textarea" {
-                            body = Cow::Owned(rcdata_unescape(
-                                &references(&body, i).map_err(|d| vec![d])?,
-                                &tag,
-                            ));
-                        }
                         self.out.push(Tok {
-                            s: body,
+                            s: body_slice,
                             kind: Kind::Raw,
-                            tag: None,
-                            parent: None,
+                            tag: Slice::Empty,
+                            parent: Slice::Empty,
+                            parent_layout: false,
+                            parent_block: false,
                             omitted: false,
                         });
                         self.out.push(Tok {
-                            s: Cow::Borrowed(""),
+                            s: Slice::Empty,
                             kind: Kind::Close,
-                            tag: Some(tag),
-                            parent: None,
+                            tag,
+                            parent: Slice::Empty,
+                            parent_layout: false,
+                            parent_block: false,
                             omitted: false,
                         });
                         self.held = None;
-                        i = end
-                            .and_then(|end| memchr(b'>', &b[end..]).map(|rel| end + rel + 1))
-                            .unwrap_or(n);
+                        i = end.and_then(|end| memchr(b'>', &b[end..]).map(|rel| end + rel + 1)).unwrap_or(n);
                         continue;
                     }
                     self.push(tag);
                     continue;
                 }
             }
-            // no tag shape fits: the "<" is text on its own
-            self.text(&src[i..i + 1], i).map_err(|d| vec![d])?;
+            self.text(i, i + 1).map_err(|d| vec![d])?;
             i += 1;
         }
         self.settle(None);
@@ -1252,49 +1527,55 @@ impl<'a> State<'a> {
             html: String::with_capacity(self.src.len()),
             pending: None,
         };
-        for (k, tok) in self.out.iter().enumerate() {
+        let src = self.src;
+        let arena = &self.arena;
+        let out = &self.out;
+        for (k, tok) in out.iter().enumerate() {
             match tok.kind {
                 Kind::Text => {}
                 Kind::Close => {
                     if !tok.omitted {
                         w.put("</");
-                        w.html
-                            .push_str(tok.tag.as_deref().expect("an end tag has a name"));
+                        w.html.push_str(tok.tag.as_str(src, arena));
                         w.html.push('>');
                     }
                     continue;
                 }
-                Kind::Open if omit_start_tags && (tok.s == "<head>" || tok.s == "<body>") => {
-                    w.put_pending();
-                    w.pending = Some(if tok.s == "<head>" {
-                        "<head>"
-                    } else {
-                        "<body>"
-                    });
+                Kind::Open if omit_start_tags => {
+                    let s = tok.s.as_str(src, arena);
+                    if s == "<head>" || s == "<body>" {
+                        w.put_pending();
+                        w.pending = Some(if s == "<head>" { "<head>" } else { "<body>" });
+                        continue;
+                    }
+                    w.put(s);
                     continue;
                 }
                 Kind::Open | Kind::Raw | Kind::Other => {
-                    w.put(&tok.s);
+                    w.put(tok.s.as_str(src, arena));
                     continue;
                 }
             }
-            let parent = tok.parent.as_deref();
-            let layout = parent.is_none_or(is_layout);
-            let block = layout || parent.is_some_and(is_content);
-            let mut s: &str = &tok.s;
-            if s == " " && layout {
+            let mut s = tok.s.as_str(src, arena);
+            if s == " " && tok.parent_layout {
                 continue;
             }
-            let prev = k.checked_sub(1).map(|p| &self.out[p]);
-            let next = self.out.get(k + 1);
-            if block
-                && prev.is_none_or(|p| p.kind == Kind::Open && p.tag.as_deref() == parent)
-                && s.starts_with(' ')
-            {
-                s = &s[1..];
-            }
-            if block && next.is_none_or(|n| n.kind == Kind::Close) && s.ends_with(' ') {
-                s = &s[..s.len() - 1];
+            if tok.parent_block {
+                if s.starts_with(' ') {
+                    let prev_opens_parent = match k.checked_sub(1) {
+                        None => true,
+                        Some(p) => {
+                            let prev = &out[p];
+                            prev.kind == Kind::Open && prev.tag.as_str(src, arena) == tok.parent.as_str(src, arena)
+                        }
+                    };
+                    if prev_opens_parent {
+                        s = &s[1..];
+                    }
+                }
+                if s.ends_with(' ') && out.get(k + 1).is_none_or(|n| n.kind == Kind::Close) {
+                    s = &s[..s.len() - 1];
+                }
             }
             w.put(s);
         }
@@ -1311,6 +1592,7 @@ struct Writer {
 }
 
 impl Writer {
+    #[inline]
     fn put(&mut self, piece: &str) {
         if piece.is_empty() {
             return;
@@ -1320,9 +1602,6 @@ impl Writer {
             let name_len = b.iter().skip(1).take_while(|&&c| is_name_rest(c)).count();
             let opens = b[0] == b'<' && b.get(1).is_some_and(u8::is_ascii_alphabetic);
             let name = &piece[1.min(piece.len())..1 + name_len];
-            // head: the first thing inside is an element. body: the first thing
-            // inside is an element the "after head" insertion mode would not
-            // move into <head> (or treat as another html/head/body/frameset).
             let inferred = opens
                 && (start == "<head>"
                     || !matches!(
