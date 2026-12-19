@@ -227,3 +227,42 @@ smaller with the plugin off. Plugins with no effect either way are left out.
 The per-engine docs quote the first 30-iteration run, taken before the 3
 rounds above. Those numbers sit within or near each row's round range (for
 example minify-html 32.6 ms then, 31.7 to 32.4 ms across rounds).
+
+## Frontier for CSS, SVG and XML, 2026-12-19
+
+`bun tasks/frontier/frontier.ts` runs every rival over the corpus files, checks
+each output with the same oracle shave's output has to pass, and freezes the
+sizes in `tasks/frontier/frontier.json` (`--check` reruns it and fails on any
+difference). `bun tasks/eval.ts` builds the driver, runs it twice, refuses to
+score unless both runs write the same bytes, and scores each file against the
+smallest passing rival. A file shave fails scores as its source.
+
+| Kind | Files | Oracle | shave brotli | Frontier | Gap | Files behind | Unverified | Gap |
+| ---- | ----: | -----: | -----------: | -------: | --: | -----------: | ---------: | --: |
+| css  |     9 |    9/9 |       16,582 |   16,616 | -34 |            4 |     16,453 | 129 |
+| svg  |    13 |  13/13 |        8,722 |    8,723 |  -1 |            2 |      8,621 | 101 |
+| xml  |     5 |    5/5 |        5,405 |    5,424 | -19 |            0 |      5,400 |   5 |
+
+Under the oracles shave already leads every kind. The rivals that came
+closest are Lightning for CSS and minify-xml for SVG and XML; everything else
+failed the oracle on most files:
+
+- csso (5.0.5) passes 0 of 9 sheets with restructuring on and 4 of 9 with it
+  off. It drops `@media (width<=520px)` from lwe-base.css and prose.css.
+- esbuild (0.28.2) passes 1 of 9 even with a 2024 browser target, because it
+  rounds `oklch()` colors to hex (`oklch(46% .02 145)` to `#515b51`).
+- svgo (4.1.0) passes 0 of 13. Its defaults rename ids that pages link to
+  (`icons.svg#name`) and drop bimi.svg's `version`; with those plugins off, 11
+  icons still fail because it writes relative path commands, which the path
+  oracle compares as written.
+- minify-xml (4.5.2) drops the `xmlns:atom` declaration from feeds that use
+  `atom:link`; it passes 5 of 5 with namespace rewriting off.
+
+"Unverified" is the smallest output from Lightning, minify-xml and the `-safe`
+variants whether or not the oracle passed it. It bounds what a stronger oracle
+could open: most of the SVG gap is svgo's relative paths, which draw the same
+shape, and most of the CSS gap is csso output that also includes real bugs.
+
+Control: a planted bug in `shave_xml_minifier` that skips every `version`
+attribute took the oracle column to 12/13 for SVG and 2/5 for XML, and the XML
+gap from -19 to 0 B.
