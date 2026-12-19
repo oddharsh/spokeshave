@@ -8,6 +8,7 @@ fn run_module(src: &str) -> String {
         kind: SourceKind::Module,
         toplevel: true,
         program: &program,
+        choices: Default::default(),
     };
     minify(src, &opts).expect("minifies")
 }
@@ -73,6 +74,7 @@ fn run_script(src: &str) -> String {
         kind: SourceKind::Script,
         toplevel: false,
         program: &program,
+        choices: Default::default(),
     };
     minify(src, &opts).expect("minifies")
 }

@@ -7,6 +7,9 @@
 // paths the stubs drive, so it can't catch every planted change; the count of
 // caught plants is its measured reach.
 //
+// A file the manifest gives a pick (tasks/js/pick.ts) is minified with it, as
+// the driver replays it.
+//
 //   cargo build --release -p shave_ecma_minifier --example minify_ecma -p shave_ecma_mangler --example mangle
 //   bun tasks/js/compress.ts tasks/corpus/corpus.json
 
@@ -30,11 +33,13 @@ function run(
   example: string,
   path: string,
   module: boolean,
+  variant = 0,
 ): { code: string; micros: number } | { refused: string } {
   const result = Bun.spawnSync([
     join(examples, example),
     path,
     module ? "module" : "script",
+    ...(variant ? [String(variant)] : []),
   ]);
   const stderr = result.stderr.toString().trim();
   if (result.exitCode === 3) return { refused: stderr };
@@ -42,7 +47,12 @@ function run(
   return { code: result.stdout.toString(), micros: Number.parseInt(stderr) };
 }
 
-type Entry = { rel: string; kind: string; source: string };
+type Entry = {
+  rel: string;
+  kind: string;
+  source: string;
+  pick?: { variant: number };
+};
 const manifest: Entry[] = JSON.parse(readFileSync(process.argv[2]!, "utf8"));
 let failed = 0;
 let caught = 0;
@@ -52,7 +62,7 @@ for (const entry of manifest.filter((e) => e.kind === "js")) {
   const source = readFileSync(entry.source, "utf8");
   const module = isModule(source);
   const kind = module ? "module" : "script";
-  const out = run("minify_ecma", entry.source, module);
+  const out = run("minify_ecma", entry.source, module, entry.pick?.variant);
   if ("refused" in out) {
     console.log(`skip ${entry.rel}: ${out.refused}`);
     continue;

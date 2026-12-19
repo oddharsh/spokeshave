@@ -26,6 +26,8 @@ pub struct Options<'a> {
     /// Rename top-level bindings. True for modules.
     pub toplevel: bool,
     pub program: &'a ProgramFacts,
+    /// Passes this file's pick turns off; the default runs them all.
+    pub choices: compress::Choices,
 }
 
 pub fn minify(source: &str, options: &Options<'_>) -> Result<String, Vec<Diagnostic>> {
@@ -36,9 +38,8 @@ pub fn minify(source: &str, options: &Options<'_>) -> Result<String, Vec<Diagnos
 
 /// Minify an AST that has already been parsed and dialect-checked.
 pub fn minify_checked(mut ast: shave_ecma_ast::Ast, source: &str, options: &Options<'_>) -> String {
-    let _ = options;
     let mut text = source.to_owned();
-    let scopes = compress::compress(&mut ast, &mut text).unwrap_or_else(|| shave_ecma_scope::analyze(&ast, &text));
+    let scopes = compress::compress_with(&mut ast, &mut text, options.choices).unwrap_or_else(|| shave_ecma_scope::analyze(&ast, &text));
     let counts = shave_ecma_codegen::ascii_counts(&ast, &text);
     let renames = shave_ecma_mangler::mangle_with_counts(&scopes, &text, counts);
     shave_ecma_codegen::print_renamed(&ast, &text, &renames)

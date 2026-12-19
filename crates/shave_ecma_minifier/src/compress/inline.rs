@@ -106,6 +106,9 @@ impl Compressor<'_> {
                             changed = true;
                             continue;
                         }
+                        if self.choices.keep_functions {
+                            continue;
+                        }
                         let found = self.single_call(facts, name).or_else(|| {
                             let &symbol = facts.declares.get(&name.start)?;
                             let &target = facts.ident_at.get(&facts.single_read[symbol as usize]?.span.start)?;

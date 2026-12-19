@@ -29,6 +29,37 @@ pub struct Compressor<'a> {
     wrap_exits: bool,
     /// Set whenever `wrap_exits` rewrites a function or loop body.
     wrapped_any: bool,
+    choices: Choices,
+}
+
+/// Passes a per-file pick can turn off. Each one saves bytes over the corpus
+/// but can cost brotli on a given file; the default runs them all.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Choices {
+    /// Leave function declarations where they are instead of moving them to
+    /// the end of their body.
+    pub keep_declaration_order: bool,
+    /// Don't move a function called once into its call site.
+    pub keep_functions: bool,
+    /// Don't wrap the statements after an early exit in an `if`.
+    pub keep_exits: bool,
+    /// Don't respell `const` as `let`.
+    pub keep_const: bool,
+}
+
+impl Choices {
+    /// Variants number the 16 combinations, one bit per field in the order
+    /// above; 0 is the default.
+    pub const VARIANTS: u8 = 16;
+
+    pub fn from_variant(variant: u8) -> Option<Self> {
+        (variant < Self::VARIANTS).then_some(Self {
+            keep_declaration_order: variant & 1 != 0,
+            keep_functions: variant & 2 != 0,
+            keep_exits: variant & 4 != 0,
+            keep_const: variant & 8 != 0,
+        })
+    }
 }
 
 /// Rounds of unused-binding removal before giving up on a fixed point; each
@@ -37,12 +68,18 @@ pub struct Compressor<'a> {
 const MAX_ROUNDS: usize = 64;
 
 pub fn compress(ast: &mut Ast, text: &mut String) -> Option<shave_ecma_scope::Scopes> {
-    let mut c = Compressor { ast, text, wrap_exits: false, wrapped_any: false };
+    compress_with(ast, text, Choices::default())
+}
+
+pub fn compress_with(ast: &mut Ast, text: &mut String, choices: Choices) -> Option<shave_ecma_scope::Scopes> {
+    let mut c = Compressor { ast, text, wrap_exits: false, wrapped_any: false, choices };
     c.literals();
     c.bare_keys();
     c.raw_non_ascii();
     let facts = c.facts();
-    c.lets(&facts);
+    if !choices.keep_const {
+        c.lets(&facts);
+    }
     c.drop_new(&facts.scopes);
     drop(facts);
     c.nullish();
@@ -50,7 +87,7 @@ pub fn compress(ast: &mut Ast, text: &mut String) -> Option<shave_ecma_scope::Sc
     c.join_strings();
     c.fold();
     let scopes = c.rounds();
-    c.wrap_exits = true;
+    c.wrap_exits = !choices.keep_exits;
     c.wrapped_any = false;
     c.fold();
     let scopes = if c.wrapped_any { c.rounds() } else { scopes };
@@ -425,7 +462,7 @@ impl Compressor<'_> {
         {
             out.pop();
         }
-        if body != Body::Block {
+        if body != Body::Block && !self.choices.keep_declaration_order {
             // Declarations hoist, so where they sit doesn't matter; together, the
             // statements they separated merge.
             let (declared, rest): (Vec<StmtId>, Vec<StmtId>) = out[floor..].iter().partition(|&&s| matches!(self.ast.stmt(s), Stmt::FnDecl(_)));

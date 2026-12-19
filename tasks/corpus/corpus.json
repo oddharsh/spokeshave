@@ -13,7 +13,10 @@
   "module": true,
   "source": "tasks/corpus/tuned/webmcp.js",
   "parse_module": true,
-  "set": "tuned"
+  "set": "tuned",
+  "pick": {
+   "variant": 2
+  }
  },
  {
   "rel": "nav-run.js",
@@ -21,7 +24,10 @@
   "module": true,
   "source": "tasks/corpus/tuned/nav-run.js",
   "parse_module": true,
-  "set": "tuned"
+  "set": "tuned",
+  "pick": {
+   "variant": 1
+  }
  },
  {
   "rel": "nav-tray.js",
@@ -29,7 +35,10 @@
   "module": true,
   "source": "tasks/corpus/tuned/nav-tray.js",
   "parse_module": true,
-  "set": "tuned"
+  "set": "tuned",
+  "pick": {
+   "variant": 4
+  }
  },
  {
   "rel": "nav-pipes.js",
@@ -93,7 +102,10 @@
   "module": false,
   "source": "tasks/corpus/tuned/lens-nlweb.js",
   "parse_module": false,
-  "set": "tuned"
+  "set": "tuned",
+  "pick": {
+   "variant": 3
+  }
  },
  {
   "rel": "lens-markdown.js",
@@ -125,7 +137,10 @@
   "module": true,
   "source": "tasks/corpus/tuned/tooltip.js",
   "parse_module": true,
-  "set": "tuned"
+  "set": "tuned",
+  "pick": {
+   "variant": 5
+  }
  },
  {
   "rel": "infotip.js",
@@ -133,7 +148,10 @@
   "module": true,
   "source": "tasks/corpus/tuned/infotip.js",
   "parse_module": true,
-  "set": "tuned"
+  "set": "tuned",
+  "pick": {
+   "variant": 4
+  }
  },
  {
   "rel": "garage/md-to-html.js",
@@ -141,7 +159,10 @@
   "module": true,
   "source": "tasks/corpus/tuned/garage/md-to-html.js",
   "parse_module": true,
-  "set": "tuned"
+  "set": "tuned",
+  "pick": {
+   "variant": 7
+  }
  },
  {
   "rel": "garage/av2-decode.js",
@@ -149,7 +170,10 @@
   "module": true,
   "source": "tasks/corpus/tuned/garage/av2-decode.js",
   "parse_module": true,
-  "set": "tuned"
+  "set": "tuned",
+  "pick": {
+   "variant": 2
+  }
  },
  {
   "rel": "dotfiles.js",
@@ -157,7 +181,10 @@
   "module": true,
   "source": "tasks/corpus/tuned/dotfiles.js",
   "parse_module": true,
-  "set": "tuned"
+  "set": "tuned",
+  "pick": {
+   "variant": 3
+  }
  },
  {
   "rel": "nav.js",

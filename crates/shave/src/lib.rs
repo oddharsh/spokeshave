@@ -50,6 +50,18 @@ pub struct Input {
     /// the names phase knows it by.
     #[serde(default)]
     pub staged: Option<String>,
+    /// JS only: the passes tasks/js/pick.ts found this file does better
+    /// without. None runs them all.
+    #[serde(default)]
+    pub pick: Option<Pick>,
+}
+
+/// A per-file choice found offline by tasks/js/pick.ts.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Pick {
+    /// `shave_ecma_minifier::compress::Choices::from_variant` reads it.
+    pub variant: u8,
 }
 
 /// The staged tree a names phase renames across: every file the site's step
@@ -142,7 +154,12 @@ fn minify(file: &Loaded, program: &ProgramFacts) -> Result<String, Vec<Diagnosti
     match file.input.kind {
         Kind::Js => {
             let kind = js_kind(&file.input);
-            let options = shave_ecma_minifier::Options { kind, toplevel: kind == SourceKind::Module, program };
+            let variant = file.input.pick.map_or(0, |pick| pick.variant);
+            let Some(choices) = shave_ecma_minifier::compress::Choices::from_variant(variant) else {
+                let last = shave_ecma_minifier::compress::Choices::VARIANTS - 1;
+                return Err(vec![Diagnostic::new(format!("pick variant must be 0 to {last}, got {variant}; rerun tasks/js/pick.ts"), 0, 0)]);
+            };
+            let options = shave_ecma_minifier::Options { kind, toplevel: kind == SourceKind::Module, program, choices };
             shave_ecma_minifier::minify(source, &options)
         }
         Kind::Css => shave_css_minifier::minify(source, &Default::default()),
