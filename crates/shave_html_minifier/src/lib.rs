@@ -13,12 +13,10 @@
 //! Modes via [`Options`]:
 //! - `Options::default()` is byte-identical to `tools/lib/html-minify.ts`
 //!   (74/74 `HTML_ORACLE=bytes` parity).
-//! - `Options::sota(...)` enables DOM-identical wins verified by Chrome's
-//!   `DOMParser` (`HTML_ORACLE=dom`): omitting attribute-free `<head>`/`<body>`
-//!   start tags, omitting default `<input type="text">`, and minifying inline
-//!   `<style>`, `<script>`, JSON scripts (`application/json`,
-//!   `application/ld+json`), and `style="..."` attributes via the `inline`
-//!   callback.
+//! - `omit_head_body_start_tags` drops attribute-free `<head>`/`<body>` start
+//!   tags, checked DOM-identical by Chrome's `DOMParser` (`HTML_ORACLE=dom`).
+//! - `sota_extras` also hands JSON scripts and `style="..."` attributes to the
+//!   `inline` callback, which always gets `<style>` and JavaScript bodies.
 
 use std::borrow::Cow;
 use std::fmt;
@@ -34,7 +32,8 @@ pub enum InlineKind {
     Script { module: bool },
     /// A `<style>` element body.
     Style,
-    /// A `<script type="application/json">` or `application/ld+json` body.
+    /// A `<script>` body typed `application/json`, `application/ld+json`,
+    /// `importmap`, or `speculationrules`.
     Json,
     /// An inline `style="..."` attribute value (declaration list without braces).
     StyleAttr,
@@ -1425,13 +1424,8 @@ impl<'a> State<'a> {
                         match tag {
                             Slice::Src(a, b) => self.arena.push_str(&src[a as usize..b as usize]),
                             Slice::Arena(a, b) => {
-                                let len = (b - a) as usize;
-                                let old = self.arena.len();
-                                self.arena.reserve(len);
-                                // SAFETY: push bytes from earlier range of same valid UTF-8 String.
                                 let copy: String = self.arena[a as usize..b as usize].to_owned();
                                 self.arena.push_str(&copy);
-                                let _ = old;
                             }
                             _ => {}
                         }
