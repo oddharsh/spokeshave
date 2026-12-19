@@ -22,10 +22,18 @@ import { brotliCompressSync, constants } from "node:zlib";
 import { minify } from "terser";
 import { isModule, isScopeSymbol, terser } from "./terser-internals.ts";
 
+// acorn comes from terser's own tree, so the check parses with the acorn
+// terser uses; that copy ships no types this project can see.
+type Acorn = {
+  parse(
+    text: string,
+    options: { ecmaVersion: "latest"; sourceType: "module" | "script" },
+  ): unknown;
+};
 const require = createRequire(import.meta.url);
 const acorn = require(
   require.resolve("acorn", { paths: [require.resolve("terser")] }),
-) as typeof import("acorn");
+) as Acorn;
 const binary = join(import.meta.dir, "../../target/release/examples/mangle");
 const dir = mkdtempSync(join(tmpdir(), "shave-mangle-"));
 class Refused extends Error {}
