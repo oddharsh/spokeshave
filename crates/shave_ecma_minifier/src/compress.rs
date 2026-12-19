@@ -27,6 +27,8 @@ pub struct Compressor<'a> {
     /// Off at first: the passes between folds look for declarations at the top
     /// of a function, and the wrapping hides them.
     wrap_exits: bool,
+    /// Set whenever `wrap_exits` rewrites a function or loop body.
+    wrapped_any: bool,
 }
 
 /// Rounds of unused-binding removal before giving up on a fixed point; each
@@ -34,22 +36,26 @@ pub struct Compressor<'a> {
 /// brotli over the 27 tuned scripts, 2026-12-15).
 const MAX_ROUNDS: usize = 64;
 
-pub fn compress(ast: &mut Ast, text: &mut String) {
-    let mut c = Compressor { ast, text, wrap_exits: false };
+pub fn compress(ast: &mut Ast, text: &mut String) -> Option<shave_ecma_scope::Scopes> {
+    let mut c = Compressor { ast, text, wrap_exits: false, wrapped_any: false };
     c.literals();
     c.bare_keys();
     c.raw_non_ascii();
-    c.lets();
-    c.drop_new();
+    let facts = c.facts();
+    c.lets(&facts);
+    c.drop_new(&facts.scopes);
+    drop(facts);
     c.nullish();
     c.typeof_undefined();
     c.join_strings();
     c.fold();
-    c.rounds();
+    let scopes = c.rounds();
     c.wrap_exits = true;
+    c.wrapped_any = false;
     c.fold();
-    c.rounds();
+    let scopes = if c.wrapped_any { c.rounds() } else { scopes };
     c.numbers();
+    scopes
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -60,18 +66,62 @@ enum Body {
 }
 
 impl Compressor<'_> {
-    fn rounds(&mut self) {
+    fn rounds(&mut self) -> Option<shave_ecma_scope::Scopes> {
+        let mut facts: Option<inline::Facts> = None;
         for _ in 0..MAX_ROUNDS {
-            let dropped = self.drop_unused();
-            let inlined = self.inline_single_use();
-            let flattened = self.flatten_iifes();
-            let copied = self.copy_constants();
+            let f = facts.get_or_insert_with(|| self.facts());
+            let dropped = self.drop_unused(f);
+            // `drop_unused` only deletes unread declarations, so existing
+            // symbol facts remain sound for `inline_single_use` in this round.
+            let inlined = self.inline_single_use(f);
+            if inlined {
+                facts = None;
+            }
+            let flattened = if facts.is_some() || self.has_iife_candidate() {
+                let f = facts.get_or_insert_with(|| self.facts());
+                let mut hit = self.flatten_iifes(&f.scopes);
+                if hit {
+                    facts = None;
+                }
+                if facts.is_some() || self.has_iife_candidate() {
+                    let f = facts.get_or_insert_with(|| self.facts());
+                    if self.flatten_expr_iifes(f) {
+                        hit = true;
+                        facts = None;
+                    }
+                }
+                hit
+            } else {
+                false
+            };
+            let copied = if facts.is_some() || self.has_short_number_var() {
+                let f = facts.get_or_insert_with(|| self.facts());
+                let hit = self.copy_constants(f);
+                if hit {
+                    facts = None;
+                }
+                hit
+            } else {
+                false
+            };
+            let logic_assigned = if facts.is_some() || self.has_logical_assign_candidate() {
+                let f = facts.get_or_insert_with(|| self.facts());
+                let hit = self.logical_assign(f);
+                if hit {
+                    facts = None;
+                }
+                hit
+            } else {
+                false
+            };
             self.arithmetic();
-            if !(self.join_strings() || flattened || copied || inlined || dropped) {
-                break;
+            if !(self.join_strings() || flattened || copied || logic_assigned || inlined || dropped) {
+                return facts.map(|f| f.scopes);
             }
             self.fold();
+            facts = None;
         }
+        None
     }
 
     /// Fold the program and every function body.
@@ -83,6 +133,7 @@ impl Compressor<'_> {
                 let mut folded = self.list(body, Body::Function);
                 if self.wrap_exits && let Some(shorter) = self.without_tail_jumps(folded, Stmt::Return(None)) {
                     folded = self.list(shorter, Body::Function);
+                    self.wrapped_any = true;
                 }
                 self.ast.fns[index].body = match *self.ast.stmts_of(folded) {
                     // `=>{return x}` to `=>x`; the printer parenthesizes an
@@ -230,6 +281,7 @@ impl Compressor<'_> {
         {
             let shorter = self.list(shorter, Body::Block);
             self.ast.set_stmt(body, Stmt::Block(shorter));
+            self.wrapped_any = true;
         }
         self.unwrap(body)
     }
@@ -356,6 +408,11 @@ impl Compressor<'_> {
                     }
                     continue;
                 }
+                // `if (a) { ... return/throw/break/continue; } else { B }` -> `if (a) { ... } B`
+                Stmt::If(test, cons, Some(alt)) if self.always_exits(cons) && !self.has_top_lexical_decl(alt) => {
+                    self.ast.set_stmt(id, Stmt::If(test, cons, None));
+                    queue.push_front(alt);
+                }
                 Stmt::Return(_) | Stmt::Throw(_) | Stmt::Break | Stmt::Continue => dead = true,
                 _ => {}
             }
@@ -398,6 +455,22 @@ impl Compressor<'_> {
         ids.iter().take_while(|&&id| matches!(self.ast.stmt(id), Stmt::Expr(e) if matches!(self.ast.expr(e), Expr::Str(_)))).count()
     }
 
+    fn always_exits(&self, id: StmtId) -> bool {
+        match self.ast.stmt(id) {
+            Stmt::Return(_) | Stmt::Throw(_) | Stmt::Break | Stmt::Continue => true,
+            Stmt::Block(list) => self.ast.stmts_of(list).last().is_some_and(|&s| self.always_exits(s)),
+            Stmt::If(_, cons, Some(alt)) => self.always_exits(cons) && self.always_exits(alt),
+            _ => false,
+        }
+    }
+
+    fn has_top_lexical_decl(&self, id: StmtId) -> bool {
+        match self.ast.stmt(id) {
+            Stmt::Block(list) => self.ast.stmts_of(list).iter().any(|&s| self.declares_lexically(s)),
+            _ => self.declares_lexically(id),
+        }
+    }
+
     /// Two neighboring statements as one, when a rule applies.
     fn merge(&mut self, prev: StmtId, cur: StmtId) -> Option<StmtId> {
         let stmt = match (self.ast.stmt(prev), self.ast.stmt(cur)) {
@@ -411,6 +484,11 @@ impl Compressor<'_> {
             (Stmt::Expr(a), Stmt::Throw(b)) => Stmt::Throw(self.seq(a, b)),
             (Stmt::Expr(a), Stmt::If(test, cons, alt)) => Stmt::If(self.seq(a, test), cons, alt),
             (Stmt::Expr(a), Stmt::Switch(disc, cases)) => Stmt::Switch(self.seq(a, disc), cases),
+            // `if (a) return; if (b) return;` -> `if (a || b) return;` (same for break/continue/same-leaf return)
+            (Stmt::If(t1, c1, None), Stmt::If(t2, c2, None)) if self.same_jump(c1, c2) => {
+                let test = self.add(Expr::Binary(BinaryOp::Or, t1, t2));
+                Stmt::If(test, c1, None)
+            }
             // `if (a) return x; return y;`
             (Stmt::If(test, cons, None), Stmt::Return(no)) => {
                 let Stmt::Return(yes) = self.ast.stmt(cons) else { return None };
@@ -421,5 +499,13 @@ impl Compressor<'_> {
             _ => return None,
         };
         Some(self.ast.add_stmt(stmt, Span::default()))
+    }
+
+    fn same_jump(&self, a: StmtId, b: StmtId) -> bool {
+        match (self.ast.stmt(a), self.ast.stmt(b)) {
+            (Stmt::Return(None), Stmt::Return(None)) | (Stmt::Break, Stmt::Break) | (Stmt::Continue, Stmt::Continue) => true,
+            (Stmt::Return(Some(x)), Stmt::Return(Some(y))) => self.same_leaf(x, y),
+            _ => false,
+        }
     }
 }

@@ -29,12 +29,17 @@ pub struct Options<'a> {
 }
 
 pub fn minify(source: &str, options: &Options<'_>) -> Result<String, Vec<Diagnostic>> {
-    let mut ast = shave_ecma_parser::parse(source, options.kind == SourceKind::Module)?;
+    let ast = shave_ecma_parser::parse(source, options.kind == SourceKind::Module)?;
     shave_ecma_dialect::check_ast(&ast, source).map_err(|refusal| vec![refusal])?;
+    Ok(minify_checked(ast, source, options))
+}
+
+/// Minify an AST that has already been parsed and dialect-checked.
+pub fn minify_checked(mut ast: shave_ecma_ast::Ast, source: &str, options: &Options<'_>) -> String {
+    let _ = options;
     let mut text = source.to_owned();
-    compress::compress(&mut ast, &mut text);
-    let scopes = shave_ecma_scope::analyze(&ast, &text);
-    let sample = shave_ecma_codegen::print(&ast, &text);
-    let renames = shave_ecma_mangler::mangle(&scopes, &text, &sample);
-    Ok(shave_ecma_codegen::print_renamed(&ast, &text, &renames))
+    let scopes = compress::compress(&mut ast, &mut text).unwrap_or_else(|| shave_ecma_scope::analyze(&ast, &text));
+    let counts = shave_ecma_codegen::ascii_counts(&ast, &text);
+    let renames = shave_ecma_mangler::mangle_with_counts(&scopes, &text, counts);
+    shave_ecma_codegen::print_renamed(&ast, &text, &renames)
 }
