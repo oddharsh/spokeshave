@@ -31,7 +31,7 @@
   var i = 0, box = document.getElementById("cr-cas");
   var steps = function(){ return box.checked ? cas : plain; };
   var stores = document.getElementById("cr-stores"), cap = document.getElementById("cr-step"), ver = document.getElementById("cr-verdict");
-  stores.innerHTML = ROWS.map(function(r){ return '<div class="cr-cell" data-k="' + r[0] + '"><span class="cr-name">' + r[1] + '</span><code></code></div>'; }).join("");
+  stores.innerHTML = ROWS.map(function(r){ return '<div class="ot" data-k="' + r[0] + '"><span class="ae">' + r[1] + '</span><code></code></div>'; }).join("");
   function draw(){
     var t = steps(), now = t[i][1], was = t[Math.max(0, i - 1)][1];
     cap.innerHTML = "<b>Step " + i + " of " + (t.length - 1) + ".</b> " + t[i][0];
@@ -40,9 +40,9 @@
       c.querySelector("code").textContent = now[r[0]] || "nothing";
       c.classList.toggle("moved", i > 0 && now[r[0]] !== was[r[0]]);
     });
-    if (i < t.length - 1) { ver.className = "cr-verdict"; ver.textContent = ""; return; }
+    if (i < t.length - 1) { ver.className = "a1"; ver.textContent = ""; return; }
     var two = now.b1.indexOf("confirmed") === 0 && now.b2.indexOf("pending") === 0;
-    ver.className = "cr-verdict " + (two ? "bad" : "good");
+    ver.className = "a1 " + (two ? "bad" : "good");
     ver.textContent = two
       ? "NoDoubleBooking breaks: b1 is confirmed on s1 and b2 is asking for s1. NoMixedSignals breaks too."
       : "Every property holds: b1 is declined, b2 is the only live booking on s1, and b1 was told one thing.";

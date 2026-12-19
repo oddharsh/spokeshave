@@ -26,12 +26,12 @@
       var r=await fetch("/garage/cf/trace?cb="+Date.now()); var d=await r.json();
       if(!d.ok){ set("tr-out","error: "+d.error); return; }
       var t=Math.max(d.total,1);
-      var html='<div class="tr-root">handleTrace &middot; '+d.total+'ms total</div>';
+      var html='<div class="agg">handleTrace &middot; '+d.total+'ms total</div>';
       d.spans.forEach(function(s){
         var left=(100*s.start/t).toFixed(1), w=Math.max(2,100*s.dur/t).toFixed(1);
-        html+='<div class="tr-row"><div class="tr-name">'+s.name+'</div>'+
-          '<div class="tr-track"><div class="tr-bar" style="left:'+left+'%;width:'+w+'%"></div></div>'+
-          '<div class="tr-dur">'+s.dur+'ms</div></div>';
+        html+='<div class="s50"><div class="af3">'+s.name+'</div>'+
+          '<div class="yy1"><div class="chp" style="left:'+left+'%;width:'+w+'%"></div></div>'+
+          '<div class="jbz">'+s.dur+'ms</div></div>';
       });
       wf.innerHTML=html;
       set("tr-out", d.spans.length+" custom spans · "+(d.available

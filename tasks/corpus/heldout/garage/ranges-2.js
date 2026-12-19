@@ -76,7 +76,7 @@
         '<div><span class="n">' + commas(st.reqs) + '</span><span class="lbl">origin requests</span></div>' +
         '<div><span class="n">' + commas(held) + " / " + commas(st.n) + '</span><span class="lbl">chunks cached</span></div>';
       $("rg-geom").textContent = commas(st.size) + " bytes in " + commas(st.n) + (st.n === 1 ? " chunk" : " chunks") + " of " + human(st.chunk) +
-        (st.n > CELLS ? ", about " + commas(Math.round(st.n / CELLS)) + " chunks per square" : ", one per square") + ".";
+        (st.n > CELLS ? ", about " + commas(Math.round(st.n / CELLS)) + " chunks per square" : ", 1 per square") + ".";
     }
     var READS = {
       head: function(){ read(0, KiB, "Header"); },
@@ -161,8 +161,7 @@
     var four = function(u, o){ return String.fromCharCode(u[o], u[o + 1], u[o + 2], u[o + 3]); };
     var photos = {};
 
-    // A range read that refuses to turn into a 30 MB download: a server that
-    // ignores Range answers 200, and this aborts before reading that body.
+    // Abort before reading the body if the server ignores Range and answers 200.
     async function ranged(url, a, b){
       var ctrl = new AbortController(), t0 = performance.now();
       var r = await fetch(url, { headers: { Range: "bytes=" + a + "-" + b }, cache: "no-store", signal: ctrl.signal });
@@ -254,7 +253,7 @@
           '<div class="leg"><span class="n">' + Math.round(median(full.map(function(r){ return r.ms; }))) + ' ms</span><span class="lbl">full GET to headers, median of ' + ROUNDS + ". " +
           hits + " of " + ROUNDS + " answered cf-cache-status: HIT" + (ages.length ? ", the copy " + commas(Math.max.apply(null, ages)) + " s old" : "") + "</span></div>" +
           '<div class="leg"><span class="n">' + Math.round(median(part.map(function(r){ return r.ms; }))) + ' ms</span><span class="lbl">1 KiB range to headers, median of ' + ROUNDS + ". " +
-          (partTagged ? partTagged + " carried cf-cache-status" : "none carried cf-cache-status, so every one ran the Worker and read R2") + "</span></div>";
+          (partTagged ? partTagged + " of " + ROUNDS + " carried cf-cache-status" : "0 of " + ROUNDS + " carried cf-cache-status, so every one ran the Worker and read R2") + "</span></div>";
       } catch (e) {
         raceEl.textContent = "The race stopped: " + e.message + ".";
       }

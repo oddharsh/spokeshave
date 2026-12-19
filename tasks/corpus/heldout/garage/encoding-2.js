@@ -30,7 +30,7 @@
   }
   var root = document.querySelector(".content") || document.body;
   root.addEventListener("pointerover", function (e) {
-    var img = e.target.closest && e.target.closest(".enc-card img");
+    var img = e.target.closest && e.target.closest(".e0 img");
     if (!img || img === active) return;
     if (!img.naturalWidth) { img.addEventListener("load", function () {}, { once: true }); return; }
     load(img); place(e);
@@ -41,7 +41,7 @@
   }, { passive: true });
   root.addEventListener("pointerout", function (e) {
     var to = e.relatedTarget;
-    if (to && to.closest && to.closest(".enc-card img")) return;  // moving onto another card
+    if (to && to.closest && to.closest(".e0 img")) return;  // moving onto another card
     if (loupe.matches(":popover-open")) loupe.hidePopover();
     active = null;
   });

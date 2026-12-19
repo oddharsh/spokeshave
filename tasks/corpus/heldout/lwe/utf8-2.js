@@ -35,7 +35,7 @@
     var best = Math.min.apply(null, tiles.filter(function (x) { return x.cls !== "na"; }).map(function (x) { return x.n; }));
     tiles.forEach(function (x) { if (x.n === best) x.cls = "win"; });
     totals.innerHTML = tiles.map(function (x) {
-      return '<div class="tcard ' + x.cls + '"><b>' + x.b + '</b><span class="n">' + x.n + '</span><span class="u">' + x.u + '</span></div>';
+      return '<div class="nev ' + x.cls + '"><b>' + x.b + '</b><span class="n">' + x.n + '</span><span class="u">' + x.u + '</span></div>';
     }).join("");
   }
   function escapeHtml(s){return s.replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c];});}

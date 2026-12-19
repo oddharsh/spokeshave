@@ -112,7 +112,7 @@ function parseAvif(buf) {
 /**
  * The module's exports, by name (the C surface is av2-tone's wasm/av2dec.c).
  * */
-
+;
 
 
 

@@ -66,7 +66,7 @@ const FMT_QS=[
    more:()=>`<div class="ladder" id="ladder"><p class="meta">loading the ladder…</p></div>`},
   {q:`where does AV2 fit?`,
    a:`on AVIF's turf. AV2 succeeds AV1, the codec inside every AVIF, and its encoder's default speed leaves two of AV2's own tools off. with them turned back on and measured at matched bytes against this site's AVIF, it won 40 of 40 calls under half a bit per pixel and 37 of 54 above it. on 16 dense crops like this exam's, it won 11 of 32 calls, up from 2. so AV2 now wins on most of this site's photos, and the densest detail is where AVIF still holds.`,
-   more:()=>`<table class="fmtcard" style="margin:8px 0 6px"><thead><tr><th>bits per pixel</th><th>AV2 beat AVIF</th><th>this site's photos</th></tr></thead><tbody>${
+   more:()=>`<table class="f1" style="margin:8px 0 6px"><thead><tr><th>bits per pixel</th><th>AV2 beat AVIF</th><th>this site's photos</th></tr></thead><tbody>${
      AV2_BANDS.map(([b,w,n])=>`<tr><td>${b}</td><td>${w}</td><td>${n} of 162</td></tr>`).join("")}</tbody></table>
      ${winsHTML("av2")}
      <div>two things could widen that. the encoder measured is AV2's reference encoder, and production encoders like SVT-AV1 later moved AV1's dense end; a still-image tune is the first place to look. and it needs a browser that decodes it, under a name that browser can decline: served as AVIF, it draws as a broken image. it does nothing for JPEG XL's turf, with no lossless JPEG transcode and lossless files 29% larger than AV1's. <a href="/garage/av2">the long version</a>.</div>`},
@@ -97,7 +97,7 @@ function poolHTML(){
   const P=DATA.format_pool||[];
   const groups=[...Object.keys(FMT).map(k=>[FMT[k].name,P.filter(r=>r.tier===k)]),
     ...BPP_BANDS.map(([n,lo,hi])=>[n,P.filter(r=>r.tier!=="repack"&&r.bpp>=lo&&r.bpp<hi)]),["every call",P]].filter(([,r])=>r.length);
-  return `<table class="fmtcard" style="margin:8px 0 6px"><thead><tr><th>budget</th><th>calls</th>${PAIRS.map(([a,b])=>`<th>${FMT_NAME[a]} vs ${FMT_NAME[b]}</th>`).join("")}</tr></thead><tbody>${
+  return `<table class="f1" style="margin:8px 0 6px"><thead><tr><th>budget</th><th>calls</th>${PAIRS.map(([a,b])=>`<th>${FMT_NAME[a]} vs ${FMT_NAME[b]}</th>`).join("")}</tr></thead><tbody>${
     groups.map(([n,r])=>`<tr><td>${n}</td><td>${r.length}</td>${PAIRS.map(([a,b])=>`<td>${pairCell(r,a,b)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
@@ -112,10 +112,10 @@ function poolHTML(){
 const LADDER_FMTS=[["jpeg","JPEG"],["avif","AVIF"],["jxl","JPEG XL"]];
 // Each colour written out whole. The build renames custom properties across
 // the tree by find-and-replace (tools/lib/mangle-custom-properties.ts), so a
-// literal var(--f-jxl) follows the rename, and a name finished in a template
+// literal var(--2u) follows the rename, and a name finished in a template
 // literal would not: every curve drew colourless in the built page until this
 // map (gotcha 86).
-const LCOL={jpeg:"var(--f-jpeg)",avif:"var(--f-avif)",jxl:"var(--f-jxl)"};
+const LCOL={jpeg:"var(--uq)",avif:"var(--pc)",jxl:"var(--2u)"};
 const LADDER_SCALES={crop:"1:1 crops",resized:"resized to the 600px square"};
 let LADDER=null;
 // linear in log(bits per pixel) between rungs, null off either end: the same
@@ -140,7 +140,7 @@ function ladderSVG(photos,W){
   const curves=LADDER_FMTS.map(([f])=>pts.map(b=>[b,ladderAt(photos,f,b)]).filter(([,s])=>s!==null));
   const ll=f=>lMed(photos.map(p=>p.lossless[f]*8/p.px));
   // lossless sits on the 100 line; labels step up so three close ones can't collide
-  const marks=[["jxl","JPEG XL","var(--f-jxl)"],["webp","WebP","var(--ink-dim)"],["avif","AVIF","var(--f-avif)"]].map(([f,n,c])=>({f,n,c,b:ll(f)})).sort((a,b)=>a.b-b.b);
+  const marks=[["jxl","JPEG XL","var(--2u)"],["webp","WebP","var(--m)"],["avif","AVIF","var(--pc)"]].map(([f,n,c])=>({f,n,c,b:ll(f)})).sort((a,b)=>a.b-b.b);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="ssimulacra2 against bits per pixel for JPEG, AVIF and JPEG XL, with each format's lossless size on the 100 line">
     ${grid.map(b=>`<line class="grid" x1="${x(b)}" x2="${x(b)}" y1="${T}" y2="${H-B}"/><text class="tick" x="${x(b)}" y="${H-B+13}" text-anchor="middle">${b}</text>`).join("")}
     ${ys.map(s=>`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(s)}" y2="${y(s)}"/><text class="tick" x="${L-5}" y="${y(s)+3}" text-anchor="end">${s}</text>`).join("")}
@@ -152,14 +152,14 @@ function ladderSVG(photos,W){
       // of the three top rungs.
       const [b0,s0]=i===0?c[c.length-1]:c[0];
       return `<polyline class="curve" stroke="${col}" points="${c.map(([b,s])=>`${x(b).toFixed(1)},${y(s).toFixed(1)}`).join(" ")}"/>
-        <text x="${x(b0)+(i===0?-4:4)}" y="${y(s0)+13}" text-anchor="${i===0?"end":"start"}" fill="var(--ink)">${LADDER_FMTS[i][1]}</text>`;}).join("")}
+        <text x="${x(b0)+(i===0?-4:4)}" y="${y(s0)+13}" text-anchor="${i===0?"end":"start"}" fill="var(--f)">${LADDER_FMTS[i][1]}</text>`;}).join("")}
     ${["avif","jxl"].map(f=>{const c=curves[LADDER_FMTS.findIndex(([g])=>g===f)],[b,s]=c[c.length-1],m=marks.find(k=>k.f===f);
-      return `<line class="leap" stroke="${LCOL[f]}" x1="${x(b)}" y1="${y(s)}" x2="${x(m.b)}" y2="${y(100)}"/>`;}).join("")}
+      return `<line class="yl" stroke="${LCOL[f]}" x1="${x(b)}" y1="${y(s)}" x2="${x(m.b)}" y2="${y(100)}"/>`;}).join("")}
     ${marks.map((m,i)=>{const cx=x(m.b),cy=y(100),ly=T-6-i*12;
       return `<line class="grid" x1="${cx}" x2="${cx}" y1="${cy}" y2="${ly+2}" style="opacity:1"/>
-        <path d="M${cx} ${cy-5}L${cx+5} ${cy}L${cx} ${cy+5}L${cx-5} ${cy}Z" fill="${m.f==="webp"?"var(--paper)":m.c}" stroke="${m.f==="webp"?m.c:"var(--paper)"}" stroke-width="${m.f==="webp"?1.5:2}"/>
-        <text x="${cx-4}" y="${ly}" text-anchor="end" fill="var(--ink)">${m.n} lossless, ${m.b.toFixed(1)}</text>`;}).join("")}
-    <line id="lx" class="grid" y1="${T}" y2="${H-B}" style="opacity:0;stroke:var(--ink-dim)"/>
+        <path d="M${cx} ${cy-5}L${cx+5} ${cy}L${cx} ${cy+5}L${cx-5} ${cy}Z" fill="${m.f==="webp"?"var(--al)":m.c}" stroke="${m.f==="webp"?m.c:"var(--al)"}" stroke-width="${m.f==="webp"?1.5:2}"/>
+        <text x="${cx-4}" y="${ly}" text-anchor="end" fill="var(--f)">${m.n} lossless, ${m.b.toFixed(1)}</text>`;}).join("")}
+    <line id="lx" class="grid" y1="${T}" y2="${H-B}" style="opacity:0;stroke:var(--m)"/>
     <rect id="lhit" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/></svg>`;
 }
 function ladderTable(photos){
@@ -171,7 +171,7 @@ function ladderTable(photos){
     return row(`score ${t}`,[cell(j),cell(a),cell(x),"·",...(both.length?[`${Math.round(100*lMed(both.map(([p,q])=>p/q)))}%`,`${both.filter(([p,q])=>p<q).length}/${both.length}`]:["·","·"])]);});
   const llb=f=>lMed(P.map(p=>p.lossless[f]*8/p.px)).toFixed(2);
   rows.push(row("lossless",["·",llb("avif"),llb("jxl"),llb("webp"),`${Math.round(100*lMed(P.map(p=>p.lossless.jxl/p.lossless.avif)))}%`,`${P.filter(p=>p.lossless.jxl<p.lossless.avif).length}/${P.length}`]));
-  return `<table class="fmtcard" style="margin:8px 0 4px"><thead><tr><th>to reach</th><th>JPEG</th><th>AVIF</th><th>JPEG XL</th><th>WebP</th><th>JPEG XL ÷ AVIF</th><th>JPEG XL smaller</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+  return `<table class="f1" style="margin:8px 0 4px"><thead><tr><th>to reach</th><th>JPEG</th><th>AVIF</th><th>JPEG XL</th><th>WebP</th><th>JPEG XL ÷ AVIF</th><th>JPEG XL smaller</th></tr></thead><tbody>${rows.join("")}</tbody></table>
     <p class="meta" style="margin:0">median bits per pixel over the ${P.length} photos. the last two columns go photo by photo: JPEG XL's bytes as a share of AVIF's (the median), and on how many photos JPEG XL came out smaller. a count like "(8 of 11)" means the other photos never got there short of lossless. WebP ran lossless only.</p>`;
 }
 function drawLadder(scale){
@@ -179,13 +179,13 @@ function drawLadder(scale){
   const photos=LADDER.photos.filter(p=>p.scale===scale);
   box.innerHTML=`<div class="row" role="group" aria-label="which photos">${Object.entries(LADDER_SCALES).map(([k,n])=>
       `<button class="xp-button compact" data-lscale="${k}" aria-pressed="${k===scale}">${n}</button>`).join("")}</div>
-    <div class="lkey">${LADDER_FMTS.map(([f,n])=>`<span><i style="background:${LCOL[f]}"></i>${n}</span>`).join("")}<span>dashed: the last step, to lossless</span></div>
-    <div class="lchart"><div class="ltip" hidden></div></div>${ladderTable(photos)}`;
-  const wrap=box.querySelector(".lchart"), W=Math.max(300,Math.min(640,Math.round(wrap.clientWidth)||640));
+    <div class="tm">${LADDER_FMTS.map(([f,n])=>`<span><i style="background:${LCOL[f]}"></i>${n}</span>`).join("")}<span>dashed: the last step, to lossless</span></div>
+    <div class="pr"><div class="z4" hidden></div></div>${ladderTable(photos)}`;
+  const wrap=box.querySelector(".pr"), W=Math.max(300,Math.min(640,Math.round(wrap.clientWidth)||640));
   wrap.insertAdjacentHTML("afterbegin",ladderSVG(photos,W));
   box.querySelectorAll("[data-lscale]").forEach(b=>b.onclick=()=>drawLadder(b.dataset.lscale));
   // the crosshair: every format's median score at the bit rate under the pointer
-  const svg=box.querySelector("svg"), hit=svg.getElementById("lhit"), line=svg.getElementById("lx"), tip=box.querySelector(".ltip");
+  const svg=box.querySelector("svg"), hit=svg.getElementById("lhit"), line=svg.getElementById("lx"), tip=box.querySelector(".z4");
   const move=e=>{const r=svg.getBoundingClientRect(), k=W/r.width, sx=(e.clientX-r.left)*k;
     const b=Math.exp(Math.log(0.1)+(Math.log(16)-Math.log(0.1))*(sx-L_LEFT)/(W-L_LEFT-L_RIGHT)); if(b<0.1||b>16)return out();
     line.setAttribute("x1",sx);line.setAttribute("x2",sx);line.style.opacity=1;
@@ -226,10 +226,10 @@ const exHead=({t,f,rival})=>f==="jxl"
 function winsHTML(f){
   return fmtWins(f).map((ex,i)=>{
     const pair=[ex.t.options.find(o=>fmtOf(o)===ex.f),ex.t.options.find(o=>fmtOf(o)===ex.rival)];
-    return `<div class="fmtex"><p class="meta" style="margin:10px 0 4px">${exHead(ex)}</p>
+    return `<div class="au"><p class="meta" style="margin:10px 0 4px">${exHead(ex)}</p>
       <div class="tiles">${pair.map((o,p)=>`<div class="opt"><div class="tile" data-ex="${f}${i}" data-p="${p}"></div>
         <div class="cap"><span class="lab">${FMT_NAME[fmtOf(o)]}</span>${kb(o.bytes)}<br><span class="m s2">s2 ${o.s2}</span><span class="m bt">bu ${o.butter}</span></div></div>`).join("")}</div>
-      <div class="tiles">${pair.map((_,p)=>`<canvas class="zoompatch" data-ex="${f}${i}" data-p="${p}" width="${ZOOM_PATCH*ZOOM_SCALE}" height="${ZOOM_PATCH*ZOOM_SCALE}"></canvas>`).join("")}</div>
+      <div class="tiles">${pair.map((_,p)=>`<canvas class="xoq" data-ex="${f}${i}" data-p="${p}" width="${ZOOM_PATCH*ZOOM_SCALE}" height="${ZOOM_PATCH*ZOOM_SCALE}"></canvas>`).join("")}</div>
       <p class="meta" style="margin:2px 0 0;text-align:center">the ${ZOOM_PATCH}px patch where the two differ most, at ${ZOOM_SCALE}x</p></div>`;}).join("");
 }
 function wireWins(f){
@@ -249,7 +249,7 @@ function wireWins(f){
         for(let yy=y;yy<y+ZOOM_PATCH;yy+=2)for(let xx=x;xx<x+ZOOM_PATCH;xx+=2){const k=(yy*W+xx)*4;
           s+=Math.abs(px[0][k]-px[1][k])+Math.abs(px[0][k+1]-px[1][k+1])+Math.abs(px[0][k+2]-px[1][k+2]);}
         if(s>best.s)best={s,x,y};}
-      document.querySelectorAll(`.zoompatch[data-ex="${i}"]`).forEach((z,p)=>{const x=z.getContext("2d");x.imageSmoothingEnabled=false;
+      document.querySelectorAll(`.xoq[data-ex="${i}"]`).forEach((z,p)=>{const x=z.getContext("2d");x.imageSmoothingEnabled=false;
         x.drawImage(cvs[p],best.x,best.y,ZOOM_PATCH,ZOOM_PATCH,0,0,z.width,z.height);});
     }).catch(()=>{});
   });
@@ -316,23 +316,23 @@ const UQ=[
 // A showdown asks only the format questions; the full exam asks all of them.
 function quizHTML(showdown){
   let n=0;
-  return `<div class="gb"><span class="gb-legend">check your understanding</span>
-    <p style="margin:0 0 8px;color:var(--ink-dim);font-size:9pt">you judged with your eyes. now the why. <span id="uqscore"></span></p>
+  return `<div class="gb"><span class="k8">check your understanding</span>
+    <p style="margin:0 0 8px;color:var(--m);font-size:9pt">you judged with your eyes. now the why. <span id="uqscore"></span></p>
     <div id="uqbody">${UQ.map((u,qi)=>{
       if(showdown&&!u.fmt)return "";
       const order=rnd(u.opts.map((_,i)=>i));
-      return `<div class="uq" data-q="${qi}"><div class="uq-q">${++n}. ${u.q}</div>`+
-        order.map(oi=>`<button class="uq-opt" data-q="${qi}" data-o="${oi}">${u.opts[oi].t}</button><div class="uq-why" id="why${qi}_${oi}">${u.opts[oi].ok?"✓ ":""}${u.opts[oi].why}</div>`).join("")+
+      return `<div class="uq" data-q="${qi}"><div class="aeb">${++n}. ${u.q}</div>`+
+        order.map(oi=>`<button class="vs9" data-q="${qi}" data-o="${oi}">${u.opts[oi].t}</button><div class="hvy" id="why${qi}_${oi}">${u.opts[oi].ok?"✓ ":""}${u.opts[oi].why}</div>`).join("")+
       `</div>`;}).join("")}</div></div>`;
 }
 function wireQuiz(){
   let answered=0,right=0;
-  document.querySelectorAll(".uq-opt").forEach(btn=>{
+  document.querySelectorAll(".vs9").forEach(btn=>{
     btn.onclick=()=>{
       const qi=+btn.dataset.q,oi=+btn.dataset.o,q=document.querySelector(`.uq[data-q="${qi}"]`);
       if(q.dataset.done)return; q.dataset.done="1";
       answered++; if(UQ[qi].opts[oi].ok)right++;
-      document.querySelectorAll(`.uq-opt[data-q="${qi}"]`).forEach(b=>{const bo=+b.dataset.o;b.setAttribute("disabled","");
+      document.querySelectorAll(`.vs9[data-q="${qi}"]`).forEach(b=>{const bo=+b.dataset.o;b.setAttribute("disabled","");
         if(UQ[qi].opts[bo].ok)b.classList.add("correct"); else if(bo===oi)b.classList.add("wrong");
         document.getElementById(`why${qi}_${bo}`).classList.add("show");});
       document.getElementById("uqscore").textContent=`(${right} of ${answered} right)`;
@@ -378,7 +378,7 @@ function av2Decode(src){
   if(av2Png.has(src))return av2Png.get(src);
   const job=fetch(src).then(r=>{if(!r.ok)throw new Error(`${src}: HTTP ${r.status}`);return r.arrayBuffer();}).then(buf=>new Promise((resolve,reject)=>{
     if(!av2Worker){
-      av2Worker=new Worker("/garage/av2-decode.js",{type:"module"});
+      av2Worker=new Worker("/a/av2-decode.bd53928f.js",{type:"module"});
       av2Worker.onmessage=e=>{const w=av2Waiting[e.data.id];delete av2Waiting[e.data.id];if(e.data.error)w.reject(new Error(e.data.error));else w.resolve(e.data);};
       av2Worker.onerror=()=>{av2Worker.dead=true;for(const id in av2Waiting){av2Waiting[id].reject(new Error("the decoder didn't start"));delete av2Waiting[id];}};
     }
@@ -455,10 +455,10 @@ function screenIntro(){
   // a link to #jxl-vs-avif lands on the same intro with that run as the default button
   const showdownFirst=!state.noJxl&&location.hash===SHOWDOWN_HASH;
   stage.innerHTML=`${INTRO}
-   <div class="gb"><span class="gb-legend">${RUN_SIZE} quick calls</span>
-     <p style="margin:0 0 6px">behind the scenes, every set is judged by two machine metrics too, <b style="color:var(--s2)">ssimulacra2</b> and <b style="color:var(--bt-ink)">butteraugli</b>. they're rival models of human vision, not ground truth, and they <b>disagree</b>. at the end you'll see what your eye is quietly tuned to, which metric it thinks like, and a little grid you can paste anywhere.</p>
+   <div class="gb"><span class="k8">${RUN_SIZE} quick calls</span>
+     <p style="margin:0 0 6px">behind the scenes, every set is judged by two machine metrics too, <b style="color:var(--s2)">ssimulacra2</b> and <b style="color:var(--3u)">butteraugli</b>. they're rival models of human vision, not ground truth, and they <b>disagree</b>. at the end you'll see what your eye is quietly tuned to, which metric it thinks like, and a little grid you can paste anywhere.</p>
    </div>
-   <div class="gb"><span class="gb-legend">or: ${VS()}</span>
+   <div class="gb"><span class="k8">or: ${VS()}</span>
      <p style="margin:0">${state.noJxl
        ?`your browser can't decode JPEG XL yet, so this run is off. Chrome 155+, Firefox 158+, and Safari 17+ can.${state.av2?` the exam still has format calls: AVIF against AV2, which this page decodes for you.`:``}`
        :state.av2
@@ -489,8 +489,8 @@ function screenTrial(){
   sbLeft.textContent=`call ${state.i+1} of ${state.trials.length}`; sbRight.textContent=`pick the best`;
   stage.innerHTML=`
     <div class="row spread" style="margin-bottom:6px"><h2>which looks best?</h2>
-      <span class="chapters">${pips()}</span></div>
-    <div class="gb" style="padding-top:16px"><span class="gb-legend">same photo · ${trial.options.length===2?"two":"three"} ways</span>
+      <span class="ut">${pips()}</span></div>
+    <div class="gb" style="padding-top:16px"><span class="k8">same photo · ${trial.options.length===2?"two":"three"} ways</span>
       <div class="tiles">${order.map((_,pos)=>`<div class="opt"><div class="tile" data-pos="${pos}"><span class="tag">${pos+1}</span></div><div class="cap" id="cap${pos}"></div></div>`).join("")}</div>
       <p class="hint" id="hint">hover to pixel-peep · trust your gut, don't overthink it</p>
     </div><div id="fb"></div>`;
@@ -518,9 +518,9 @@ function onPick(pos,order,trial){
   document.getElementById("hint").style.visibility="hidden";
   tiles.forEach((tile,p)=>{tile.onclick=null;
     const o=trial.options[order[p]];
-    if(p===s2Pos&&p===btPos)tile.classList.add("bothwin");
-    else if(p===s2Pos)tile.classList.add("s2win");
-    else if(p===btPos)tile.classList.add("btwin");
+    if(p===s2Pos&&p===btPos)tile.classList.add("xa");
+    else if(p===s2Pos)tile.classList.add("t6o");
+    else if(p===btPos)tile.classList.add("kt");
     else tile.classList.add("dim");
     if(p===pos)tile.classList.add("pick");
     const cap=document.getElementById("cap"+p);
@@ -534,7 +534,7 @@ function onPick(pos,order,trial){
   let cls,head,extra;
   if(trial.disagree){cls="split";head="⚖ the metrics split here";
     extra = sided==="s2"?` your eye sided with <b style="color:var(--s2)">ssimulacra2</b> (the sharper one).`
-          : sided==="butter"?` your eye sided with <b style="color:var(--bt-ink)">butteraugli</b> (the truer color).`
+          : sided==="butter"?` your eye sided with <b style="color:var(--3u)">butteraugli</b> (the truer color).`
           : ` you picked the one <b>neither</b> metric ranked first. rebel.`;
   } else if(answer){cls=right?"ok":"no";head=right?`✓ ${AXES[trial.axis].right}`:`✕ ${AXES[trial.axis].wrong}`;extra="";
   } else {cls=right?"ok":"no";head=right?"✓ both metrics agree, and so did you":"✕ both metrics picked another one";extra="";}
@@ -573,7 +573,7 @@ function screenResult(){
   if(!dis.length) alignCap=`this run didn't hit any of the calls where the two metrics disagree. play again for a different mix.`;
   else if(!decisive) alignCap=`on the ${dis.length} calls where the metrics split, you never picked either metric's favorite. your eye does its own thing, which is the honest truth about these razor-edge cases.`;
   else if(leaner==="neither") alignCap=`you split evenly (${s2n} vs ${btn}) on the calls where the metrics disagreed. no lean either way, itself a fair verdict: at these margins it's close to a coin flip.`;
-  else alignCap=`on the ${dis.length} calls where <b style="color:var(--s2)">ssimulacra2</b> and <b style="color:var(--bt-ink)">butteraugli</b> disagreed, your eye sided with <b>${leaner}</b> ${leaner==="butteraugli"?btn:s2n} of ${decisive} times${own?` (and went rogue on ${own})`:``}. you weight <b>${leaner==="butteraugli"?"color":"structure"}</b> the way ${leaner} does. fair warning: these are the closest calls in the test, so take it with salt.`;
+  else alignCap=`on the ${dis.length} calls where <b style="color:var(--s2)">ssimulacra2</b> and <b style="color:var(--3u)">butteraugli</b> disagreed, your eye sided with <b>${leaner}</b> ${leaner==="butteraugli"?btn:s2n} of ${decisive} times${own?` (and went rogue on ${own})`:``}. you weight <b>${leaner==="butteraugli"?"color":"structure"}</b> the way ${leaner} does. fair warning: these are the closest calls in the test, so take it with salt.`;
   let colorAha = color===null?"" : color.pct<=45
     ? ` you didn't see the color being thrown away, and almost nobody does: human eyes resolve very little color detail, which is why 4:2:0 is free on most photos.`
     : color.pct>=70 ? ` and you caught chroma subsampling most people miss, so keep 4:2:2 on saturated work.` : ``;
@@ -592,31 +592,31 @@ function screenResult(){
   sbLeft.textContent="← aadhar.sh · prototype"; sbRight.textContent=showdown?VS():decisive?`your eye leans ${leaner}`:`profile`;
   stage.innerHTML=`
     <h1>${showdown?`${FMT_LIST()}, through your eyes`:"your visual system, profiled"}</h1>
-    <div class="score-hero"><div class="pct">${overall}<span style="font-size:15pt">%</span></div>
+    <div class="tqy"><div class="pct">${overall}<span style="font-size:15pt">%</span></div>
       <div class="grade">${grade} · you called the clear ones right ${overall}% of the time</div></div>
-    <div class="gb" id="crowd" hidden><span class="gb-legend">you vs everyone</span><div id="crowdbody"></div></div>
-    ${showdown?showdownHTML(tally):`<div class="gb" style="margin-top:14px"><span class="gb-legend">whose eye do you have?</span>
-      <div class="axiswrap">
-        <div class="axislabels"><span class="l">ssimulacra2<small>structure / detail</small></span><span class="r" style="text-align:right">butteraugli<small>color / masking</small></span></div>
+    <div class="gb" id="crowd" hidden><span class="k8">you vs everyone</span><div id="crowdbody"></div></div>
+    ${showdown?showdownHTML(tally):`<div class="gb" style="margin-top:14px"><span class="k8">whose eye do you have?</span>
+      <div class="je">
+        <div class="m1"><span class="l">ssimulacra2<small>structure / detail</small></span><span class="r" style="text-align:right">butteraugli<small>color / masking</small></span></div>
         <div class="axis" id="axis">${axisSVG(lean,decisive,null)}</div>
-        <p class="axiscap">${alignCap}</p></div></div>
-    <div class="gb"><span class="gb-legend">where your eye is sharp</span>
+        <p class="z6">${alignCap}</p></div></div>
+    <div class="gb"><span class="k8">where your eye is sharp</span>
       ${bar("Sharpness",sharp,"spotting the higher-quality JPEG")}
       ${bar("Color",color,"catching chroma subsampling",true)}
       ${bar("Encoders",enc,"separating real encoders at equal bytes")}
       ${state.noJxl&&!state.av2?"":bar("Formats",fmt,`telling ${FMT_LIST()} apart at equal bytes`)}</div>
     <div class="banner info"><span class="g">the takeaway</span><span>the metrics agree on the obvious calls and only split at the margins, where the differences are near invisible.${colorAha} that margin is exactly where an export preset should live: the setting no human, and barely a metric, can flag.</span></div>`}
-    <div class="gb"><span class="gb-legend">share your run</span>
+    <div class="gb"><span class="k8">share your run</span>
       ${shareGridHTML(marks)}
-      <div class="sharekey">${shareKeyHTML(marks)}</div>
+      <div class="w85">${shareKeyHTML(marks)}</div>
       <div class="row" style="margin-top:10px;justify-content:center">
         <button class="xp-button compact" id="copytext">Copy result</button>
         <button class="xp-button compact" id="copyimg">Copy image</button>
         <a class="xp-button compact" id="dlimg" download="pixel-peeper.png">Save PNG</a>
         <button class="xp-button compact" id="showcard">Preview image</button></div>
       <div id="cardwrap"></div></div>
-    <div class="gb"><span class="gb-legend">what's real, what's next</span>
-      <p style="margin:0">every tile was a genuine encode (zenc · mozjpeg · sips; cjxl · avifenc${state.av2||state.av2Error?" · AVM 1.0.0":""} for the format calls; real 4:2:2 / 4:2:0 on 4:2:2-native files), scored by <b style="color:var(--s2)">ssimulacra2</b> and <b style="color:var(--bt-ink)">butteraugli</b> against the original. encoder and format calls are searched onto <b>one shared byte budget</b>, so neither an encoder nor a format ever wins by being handed a bigger file. the format budgets are all read off what this site ships: its 600px photos' bits per pixel, its AVIF, its JPEG, and that JPEG transcoded losslessly to JPEG XL.${state.noJxl?state.av2?" your browser can't decode JPEG XL yet, so its tiles sat out and the format calls ran AVIF against AV2. Chrome 155+, Firefox 158+, and Safari 17+ add it.":" your browser can't decode JPEG XL yet, so the format calls sat this run out. Chrome 155+, Firefox 158+, and Safari 17+ can.":""}${state.av2Error?` the AV2 decoder couldn't run here (${state.av2Error}), so AV2 sat out the rest of this session.`:""} every finished run joins the pool above, with nothing about who played. next: <b>sharpYUV</b>, a bigger photo set, and the crowd threshold read into an <b>instagram export preset</b>.</p></div>
+    <div class="gb"><span class="k8">what's real, what's next</span>
+      <p style="margin:0">every tile was a genuine encode (zenc · mozjpeg · sips; cjxl · avifenc${state.av2||state.av2Error?" · AVM 1.0.0":""} for the format calls; real 4:2:2 / 4:2:0 on 4:2:2-native files), scored by <b style="color:var(--s2)">ssimulacra2</b> and <b style="color:var(--3u)">butteraugli</b> against the original. encoder and format calls are searched onto <b>one shared byte budget</b>, so neither an encoder nor a format ever wins by being handed a bigger file. the format budgets are all read off what this site ships: its 600px photos' bits per pixel, its AVIF, its JPEG, and that JPEG transcoded losslessly to JPEG XL.${state.noJxl?state.av2?" your browser can't decode JPEG XL yet, so its tiles sat out and the format calls ran AVIF against AV2. Chrome 155+, Firefox 158+, and Safari 17+ add it.":" your browser can't decode JPEG XL yet, so the format calls sat this run out. Chrome 155+, Firefox 158+, and Safari 17+ can.":""}${state.av2Error?` the AV2 decoder couldn't run here (${state.av2Error}), so AV2 sat out the rest of this session.`:""} every finished run joins the pool above, with nothing about who played. next: <b>sharpYUV</b>, a bigger photo set, and the crowd threshold read into an <b>instagram export preset</b>.</p></div>
     ${quizHTML(showdown)}
     <div class="row spread" style="margin-top:14px">
       <small>your grid spoils nothing: no photo, encoder or setting is named</small>
@@ -647,17 +647,17 @@ function showdownHTML(t){
   const rows=t.rows.map((l,i)=>{const w=t.winner(l), mine=fmtOf(l.picked);
     return `<tr><td>${i+1}</td><td>${FMT[l.trial.tier].name}</td><td>${kb(l.trial.budget)}</td><td>${FMT_NAME[mine]}</td><td>${w?FMT_NAME[w]:"split"}</td><td>${l.trial.spread}</td><td>${l.correct===null?"·":l.correct?"✓":"✕"}</td></tr>`;}).join("");
   const turfLine=(f,where)=>t[f].n?`on ${FMT_NAME[f]}'s home ground (${where}) you sided with the metrics ${t[f].hit} of ${t[f].n} times. `:"";
-  return `<div class="gb" style="margin-top:14px"><span class="gb-legend">call by call</span>
-      <table class="fmtcard"><thead><tr><th>#</th><th>budget</th><th>size</th><th>you</th><th>metrics</th><th>gap, s2</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+  return `<div class="gb" style="margin-top:14px"><span class="k8">call by call</span>
+      <table class="f1"><thead><tr><th>#</th><th>budget</th><th>size</th><th>you</th><th>metrics</th><th>gap, s2</th><th></th></tr></thead><tbody>${rows}</tbody></table>
       <p class="meta" style="margin:6px 0 0">every tile in a call was the same size to within 2%. "gap" is how far apart ssimulacra2 scored the best and worst tile, and 3.5 is the least a call needed to make this test.</p></div>
     <div class="banner info"><span class="g">the takeaway</span><span>you picked JPEG XL ${t.pj} times${state.av2?`, AVIF ${t.pa} and AV2 ${t.p2}`:` and AVIF ${t.pa}`}. ${turfLine("avif","tight budgets")}${turfLine("jxl","transcoding a JPEG")}the metrics' winner was AVIF on ${t.ma} of these calls${state.av2?`, JPEG XL on ${t.mj} and AV2 on ${t.m2}${t.ma&&t.mj?". AVIF and JPEG XL splitting is what Chrome's own advice points at: try both":", and a different draw of photos would split them differently"}`:` and JPEG XL on ${t.mj}${t.ma&&t.mj?", which is the split Chrome's own advice points at: try both":", and a different draw of photos would split them"}`}.</span></div>
-    <div class="gb"><span class="gb-legend">so which one ships?</span>
-      <dl class="fmtq">${FMT_QS.filter(x=>!x.when||x.when()).map(x=>`<dt>${x.q}</dt><dd>${x.a}${x.more?x.more():""}</dd>`).join("")}</dl></div>`;
+    <div class="gb"><span class="k8">so which one ships?</span>
+      <dl class="j1">${FMT_QS.filter(x=>!x.when||x.when()).map(x=>`<dt>${x.q}</dt><dd>${x.a}${x.more?x.more():""}</dd>`).join("")}</dl></div>`;
 }
 function bar(label,val,sub,gold){
   const w=val===null?0:val.pct, n=val===null?"n/a":`${val.pct}% of ${val.n}`;
   return `<div class="bar"><div class="lab"><b>${label}</b> <span class="n">${n}</span></div>
-    <div class="track"><div class="fill ${gold?'gold':''}" style="width:${w}%"></div></div><small style="color:var(--ink-dim)">${sub}</small></div>`;}
+    <div class="track"><div class="fill ${gold?'gold':''}" style="width:${w}%"></div></div><small style="color:var(--m)">${sub}</small></div>`;}
 
 /* ---- share ---------------------------------------------------------------
    A paragraph of text is not a share. This is the Wordle shape instead: one
@@ -687,7 +687,7 @@ function shareGridHTML(m){
   // noise, and the counts are the thing a screen reader actually wants.
   const tally=Object.keys(MARK).filter(k=>m.includes(k))
     .map(k=>`${m.filter(v=>v===k).length} ${MARK[k].t}`).join(", ");
-  return `<div class="sharegrid" role="img" aria-label="your ${m.length} calls: ${tally}">`+
+  return `<div class="uoa" role="img" aria-label="your ${m.length} calls: ${tally}">`+
     gridRows(m).map(r=>`<div class="r">${r.map(k=>`<span class="sq ${k}" title="${MARK[k].t}"></span>`).join("")}</div>`).join("")+
     `</div>`;
 }
@@ -706,20 +706,20 @@ const cardFoot=showdown=>(showdown?"real encodes · cjxl · avifenc":"real encod
 function cardHTML(m,overall,grade,clearLine,leanLine,lean,decisive,showdown){
   const L=needleLabels(showdown);
   return `<div class="pc" drawable>
-    <div class="pc-title"><span>${showdown?`Pixel Peeper · ${VS()}`:"Pixel Peeper · compression eye exam"}</span><small>aadhar.sh/pixel-peeper</small></div>
-    <div class="pc-body">
-      <div class="pc-score"><small>your visual system, profiled</small>
-        <div class="pc-pct">${overall}<span>%</span></div>
-        <div class="pc-grade">${grade}</div><div>${clearLine}</div></div>
-      <div class="pc-run"><small>how the calls went</small>${shareGridHTML(m)}<div class="sharekey">${shareKeyHTML(m)}</div></div>
+    <div class="jlp"><span>${showdown?`Pixel Peeper · ${VS()}`:"Pixel Peeper · compression eye exam"}</span><small>aadhar.sh/pixel-peeper</small></div>
+    <div class="i6t">
+      <div class="ol1"><small>your visual system, profiled</small>
+        <div class="stk">${overall}<span>%</span></div>
+        <div class="fug">${grade}</div><div>${clearLine}</div></div>
+      <div class="xxa"><small>how the calls went</small>${shareGridHTML(m)}<div class="w85">${shareKeyHTML(m)}</div></div>
     </div>
-    <div class="pc-axis">
-      <div class="axislabels"><span style="color:${L.cl}">${L.l}</span><span style="color:${L.cr}">${L.r}</span></div>
-      <div class="pc-bar" style="background:linear-gradient(90deg,${L.gl},${L.gr})">${decisive?`<i class="pc-needle" style="left:${11+lean*(1088-22)}px"></i>`:""}</div>
-      <div class="axislabels"><small>${L.ls}</small><small>${L.rs}</small></div>
+    <div class="vj8">
+      <div class="m1"><span style="color:${L.cl}">${L.l}</span><span style="color:${L.cr}">${L.r}</span></div>
+      <div class="mvq" style="background:linear-gradient(90deg,${L.gl},${L.gr})">${decisive?`<i class="yg2" style="left:${11+lean*(1088-22)}px"></i>`:""}</div>
+      <div class="m1"><small>${L.ls}</small><small>${L.rs}</small></div>
     </div>
-    <div class="pc-lean">${leanLine}</div>
-    <div class="pc-foot"><small>${cardFoot(showdown)}</small><b>whose eye do you have?</b></div>
+    <div class="xax">${leanLine}</div>
+    <div class="az5"><small>${cardFoot(showdown)}</small><b>whose eye do you have?</b></div>
   </div>`;
 }
 
@@ -727,7 +727,7 @@ function cardHTML(m,overall,grade,clearLine,leanLine,lean,decisive,showdown){
 // the browser can't, so the caller falls back to drawCard.
 function cardCanvas(html){
   return new Promise((resolve,reject)=>{
-    const hold=document.createElement("div");hold.className="cardhold";hold.setAttribute("aria-hidden","true");
+    const hold=document.createElement("div");hold.className="e4";hold.setAttribute("aria-hidden","true");
     const cv=document.createElement("canvas");cv.width=1200;cv.height=630;cv.setAttribute("content","drawable");
     cv.innerHTML=html;hold.appendChild(cv);document.body.appendChild(hold);
     const fail=e=>{hold.remove();reject(e);};
@@ -865,7 +865,7 @@ function wireShare(m,overall,grade,clearLine,leanLine,lean,decisive,showdown){
     const holder=document.getElementById("cardwrap");
     if(holder.firstChild){holder.innerHTML="";ev.target.textContent="Preview image";return;}
     ev.target.textContent="Hide image";
-    png().then(c=>{c.className="sharecard";c.setAttribute("role","img");
+    png().then(c=>{c.className="ytk";c.setAttribute("role","img");
       c.setAttribute("aria-label",`Pixel Peeper result card: ${overall}%, ${grade}. ${leanLine}`);
       holder.appendChild(c);});
   };
@@ -943,7 +943,7 @@ function drawCrowd(d,run,lean,decisive){
   const note=d.counted===false?` today's pool is full, so this run sits out until tomorrow.`
     :d.counted===null?` this run couldn't be added, so the chart is the pool before it.`:``;
   const L=c.lean, dec=L.s2+L.butter;
-  const crowdLean=dec>=CROWD_MIN?`<p class="axiscap">on the calls where the metrics split, everyone's picks went to <b style="color:var(--bt-ink)">butteraugli</b> ${Math.round(100*L.butter/dec)}% of the time and <b style="color:var(--s2)">ssimulacra2</b> ${Math.round(100*L.s2/dec)}%${L.neither?`, with ${L.neither.toLocaleString()} picks going to neither`:``}.</p>`:``;
+  const crowdLean=dec>=CROWD_MIN?`<p class="z6">on the calls where the metrics split, everyone's picks went to <b style="color:var(--3u)">butteraugli</b> ${Math.round(100*L.butter/dec)}% of the time and <b style="color:var(--s2)">ssimulacra2</b> ${Math.round(100*L.s2/dec)}%${L.neither?`, with ${L.neither.toLocaleString()} picks going to neither`:``}.</p>`:``;
   document.getElementById("crowdbody").innerHTML=`<p style="margin:0 0 4px">${head}${note}</p>
     <svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:auto" role="img" aria-label="scores of ${runs} runs in tenths; ${runs===1?"yours is the only one":`you scored higher than ${pct}%`}">${bars}
       <rect x="${pad}" y="74" width="${W-2*pad}" height="1" fill="#8a866f"/>${ticks}</svg>
@@ -1032,7 +1032,7 @@ function diffGL(){
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   // the decoded bytes as the encoder wrote them, never color-managed on the way in
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-  cv.className="diffmap";cv.setAttribute("role","img");
+  cv.className="i2";cv.setAttribute("role","img");
   cv.addEventListener("webglcontextlost",()=>{DIFF=undefined;});
   const draw=(gain,mode,raw=false)=>{gl.viewport(0,0,cv.width,cv.height);gl.uniform1f(uGain,gain);gl.uniform1i(uMode,mode);gl.uniform1i(uRaw,raw?1:0);gl.drawArrays(gl.TRIANGLES,0,3);};
   // Each side's lead in levels of 255, read back from the shader's own raw
@@ -1055,9 +1055,9 @@ function diffGL(){
 const tileName=(trial,order,p)=>trial.options[order[p]].label.split(" · ")[0];
 function diffHTML(trial,order){
   const n=order.length, pairs=n===2?[[0,1]]:[[0,1],[0,2],[1,2]], nm=p=>tileName(trial,order,p);
-  return `<div class="gb" id="diff"><span class="gb-legend">diff map</span>
-    <div class="diffrow"><div id="diffwrap"></div>
-      <div class="diffctl">
+  return `<div class="gb" id="diff"><span class="k8">diff map</span>
+    <div class="h8"><div id="diffwrap"></div>
+      <div class="ou">
         ${pairs.length>1?`<div class="row seg" role="group" aria-label="compare">${pairs.map(([a,b])=>`<button class="xp-button compact" data-pair="${a},${b}" aria-pressed="false">${nm(a)} vs ${nm(b)}</button>`).join("")}</div>`:""}
         <div class="row seg" role="group" aria-label="show">${DIFF_MODES.map(([t,m])=>`<button class="xp-button compact" data-mode="${m}" aria-pressed="false">${t}</button>`).join("")}</div>
         <p class="meta dkey" id="dkey" style="margin:0"></p>
@@ -1119,7 +1119,7 @@ let DATA=null;
 // boot() draws it again from what the browser and manifest say.
 state.av2=true; screenIntro();
 fetch('/pixel-peeper/crowd.json').then(r=>r.ok?r.json():null).then(c=>{if(c&&!state.crowd)state.crowd=c;}).catch(()=>{});
-Promise.all([fetch('/pixel-peeper/manifest.json').then(r=>r.json()),CAN_JXL]).then(([d,jxl])=>{
+Promise.all([fetch('/a/pixel-peeper-manifest.9645921c.json').then(r=>r.json()),CAN_JXL]).then(([d,jxl])=>{
   // Without JPEG XL a format call loses that tile and stays a call between
   // what's left: AVIF against AV2, which this page decodes itself. Before the
   // manifest carried AV2 that left one tile, so the format calls sat out.

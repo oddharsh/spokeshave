@@ -20,7 +20,6 @@
 // middle, shift) passes straight through to it. Each window is enhanced
 // independently — hence the per-window enhance() below.
 (() => {
-  "use strict";
   var D = document;
 
 
@@ -267,11 +266,11 @@
     if (!("closedBy" in HTMLDialogElement.prototype)) {
       var pressedOutside = false;
 
-      function outside(e            ) {
+      var outside = (e            ) => {
         if (e.target !== box) return false;
         var rect = box.getBoundingClientRect();
         return e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
-      }
+      };
       // A text-selection drag that starts inside must not become a backdrop click.
       box.addEventListener("pointerdown", (e) => {
         pressedOutside = e.button === 0 && outside(e);

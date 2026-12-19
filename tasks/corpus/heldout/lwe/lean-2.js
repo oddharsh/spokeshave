@@ -138,7 +138,7 @@
     document.getElementById("cc-src-r").textContent = "eval = " + want;
 
     document.getElementById("cc-h2").innerHTML =
-      "compiled &middot; <span class=\"mono\">" + prog.length + " instructions</span>";
+      "compiled &middot; <span class=\"b3g\">" + prog.length + " instructions</span>";
     document.getElementById("cc-asm").textContent = prog.join("\n");
     var r2 = document.getElementById("cc-asm-r");
     r2.className = "res " + (agree ? "ok" : "no");

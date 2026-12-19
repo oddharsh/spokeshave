@@ -43,7 +43,7 @@
     if (!traitors.length) { traced = -1; draw(); out.innerHTML = "Nothing to trace: every node is honest ⋔."; return; }
     var leaker = traitors[Math.floor((Date.now() / 137) % traitors.length)];
     traced = leaker; draw();
-    out.innerHTML = "🔍 a leaked share carried watermark <span class=\"mono\">#" + (leaker + 1) + "a9f3</span> → <b>traced to node " + (leaker + 1) + "</b> (the traitor is now identifiable).";
+    out.innerHTML = "🔍 a leaked share carried watermark <span class=\"b3g\">#" + (leaker + 1) + "a9f3</span> → <b>traced to node " + (leaker + 1) + "</b> (the traitor is now identifiable).";
   });
   draw();
 })();

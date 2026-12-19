@@ -42,23 +42,23 @@
     saveNum.textContent = bytes(saved);
 
     if (net > 0) {
-      verdict.className = "hb-verdict hb-lose";
+      verdict.className = "o4 gy";
       verdict.textContent = "htmx costs " + bytes(net) + " more per 1,000 visits.";
     } else if (net < 0) {
-      verdict.className = "hb-verdict hb-win";
+      verdict.className = "o4 sy";
       verdict.textContent = "htmx saves " + bytes(-net) + " per 1,000 visits.";
     } else {
-      verdict.className = "hb-verdict";
+      verdict.className = "o4";
       verdict.textContent = "Exactly break-even.";
     }
 
-    // The booking rate that would pay for the library at this repeat rate. Above
-    // 100% it needs more than one submit per visitor, which a booking form cannot
+    // The submit rate per visit that would pay for the library at this repeat rate. Above
+    // 100% it needs more than 1 submit per visit, which a booking form cannot
     // produce, so the readout says so rather than printing an unreachable number.
     var needed = (1 - r) * LIB / SAVE;
     cross.textContent = needed > 1
-      ? Math.round(needed * 100) + "%, which is more than one submit per visitor"
-      : Math.round(needed * 100) + "%";
+      ? Math.round(needed * 100) + "% of visits (more than 1 submit per visit)"
+      : Math.round(needed * 100) + "% of visits";
   }
 
   book.addEventListener("input", paint);

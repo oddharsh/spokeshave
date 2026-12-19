@@ -1,5 +1,5 @@
 {
-  "site_commit": "551fa07fe298e00f33ba12821542a78b3251649e",
+  "site_commit": "c75c8e0003e75dda467d2d6e9f505492177f15be",
   "files": [
     {
       "file": "tuned/hoist.js",
@@ -7,11 +7,11 @@
     },
     {
       "file": "tuned/webmcp.js",
-      "sha256": "1298d26f261430abd194e7e2cc6864ac9a6e1fbf5135491db9e78a93e84c03a9"
+      "sha256": "342a0254a3db203b97834b12bd38b753bb93ed97ee71a1bbb3a3444421d52431"
     },
     {
       "file": "tuned/nav-run.js",
-      "sha256": "fdd5891224dc5ddb27ff56c8455f976858adb0db0f42c8c46385daa8fe3a5954"
+      "sha256": "0060d68ca173ab45d624151bf81bf141097e0e0bf2cdf671b21e2e198353dfa7"
     },
     {
       "file": "tuned/nav-tray.js",
@@ -43,7 +43,7 @@
     },
     {
       "file": "tuned/lens-tools.js",
-      "sha256": "12940081dce5e128da68b3a1d62ab36bbc170e22ece6a4beaafdbffbaee31755"
+      "sha256": "d73f8893b83a3cb7106bb3283fa547ffd765f135f631389ebebb5dad111fdc4c"
     },
     {
       "file": "tuned/lens-nlweb.js",
@@ -59,7 +59,7 @@
     },
     {
       "file": "tuned/lens.js",
-      "sha256": "3bc0edb91fcb68f6df14bdfbdad8dc22ed47554704fd28e925bf69e5fb1b1196"
+      "sha256": "b1e596b61046eee4d2f594d7ece2a68608d8bdf22e39379305731d44b1b04cb2"
     },
     {
       "file": "tuned/tooltip.js",
@@ -75,19 +75,19 @@
     },
     {
       "file": "tuned/garage/av2-decode.js",
-      "sha256": "5b8dc315fcb3a1309b979fec500056a828d699072110fe906dae2f98a890b6b0"
+      "sha256": "ef5ad25270b8ec62e98d619ed1758e382a09113da8dcd038bcb02045e0c01c37"
     },
     {
       "file": "tuned/dotfiles.js",
-      "sha256": "ed8e2ca48d9983df778851c18469490450974de225a7dbe8760b71140fec8b0b"
+      "sha256": "3f7094af0dc2bc5b5714ee65ef9a6b68bffcf5edaecd2a35ae75107dad118326"
     },
     {
       "file": "tuned/nav.js",
-      "sha256": "38c6921615c9739549e0da844554d09079b6485a5611948dd1457a31f2a4945b"
+      "sha256": "d43a1f4f053070d58df9ae240f9e4fb68a61ccc12031e1d0a6c9c6244af58ca6"
     },
     {
       "file": "tuned/lens-boot.js",
-      "sha256": "a09af956657fbb58409d990b873bb5057f64b9df5381c2ca1bf278a8c9a41003"
+      "sha256": "aec821fd6072dd121415880952171b68962cb88ad5dad5c644797f208e7fab3a"
     },
     {
       "file": "tuned/serendipity.js",
@@ -95,15 +95,15 @@
     },
     {
       "file": "tuned/quiz.js",
-      "sha256": "0d2aa6c8eb91d36f997ae5344e7f469203a775845996d2542ca90bba3a4a3299"
+      "sha256": "e17296f40cd8e94186bf623f7d0256a76a08dacbb6ea3ff4f00dce372ee5e057"
     },
     {
       "file": "tuned/notepad.js",
-      "sha256": "a29e556428b344348315dbf367cbb1c16e67ded1634c100968a874130c778ae9"
+      "sha256": "663b7bdde3ca35b464e731665bfe25fac53ca7f16f04a14c7886afdbf6fe07b8"
     },
     {
       "file": "tuned/photos-view.js",
-      "sha256": "7a80dea22af7725fd1d783a912f441d2a2be74722339598e0e06e05c27d3d0c3"
+      "sha256": "fdef1f221c4fcf442755ac39dae003eec9160be51c3a9ca3b74f404d3fb7bb8d"
     },
     {
       "file": "tuned/lwe/ask.js",
@@ -114,16 +114,8 @@
       "sha256": "02814046a84f00e72bb458485b78bd6b31a285c175c454895194b67e40aa79dc"
     },
     {
-      "file": "tuned/infotip.css",
-      "sha256": "b9954b9e32f78bff965016e9a4acb5b5b048b0a4d30327ab032cc72546a29ba6"
-    },
-    {
-      "file": "tuned/luna.css",
-      "sha256": "a80b87d62f57b0d81ec49dd4b1e6bb210f0491ae194e2764f1dd710ab4e60d43"
-    },
-    {
-      "file": "tuned/lwe-base.css",
-      "sha256": "9f19e14d6a72b034a791d108f6b63f9d149178ff032ca7a6e2f107c42b95de4f"
+      "file": "tuned/tooltip.css",
+      "sha256": "cf50d84d717e36c42867c2389bfd6ad82bf69d4472ddab1d66a827436cd39b16"
     },
     {
       "file": "tuned/nav-run.css",
@@ -134,148 +126,156 @@
       "sha256": "a89ead73069dfaa5d90884baae602960acdc08d4cf5035dcd49910e09ac326aa"
     },
     {
+      "file": "tuned/infotip.css",
+      "sha256": "b9954b9e32f78bff965016e9a4acb5b5b048b0a4d30327ab032cc72546a29ba6"
+    },
+    {
+      "file": "tuned/quiz.css",
+      "sha256": "3c878b43b4769f3e513c48783e5bdfb9a0af65e74bfebc1929ea750ae196c71b"
+    },
+    {
+      "file": "tuned/luna.css",
+      "sha256": "a80b87d62f57b0d81ec49dd4b1e6bb210f0491ae194e2764f1dd710ab4e60d43"
+    },
+    {
+      "file": "tuned/lwe-base.css",
+      "sha256": "9f19e14d6a72b034a791d108f6b63f9d149178ff032ca7a6e2f107c42b95de4f"
+    },
+    {
       "file": "tuned/prose.css",
       "sha256": "9f713180b439340004ac4f0faf365b402932b439abb24daf7ecb732524923e12"
     },
     {
-      "file": "tuned/quiz.css",
-      "sha256": "db9256ba2cae5dc6c5c45834f1dab47c4f4968d9286e7670cec1234ddf19979b"
-    },
-    {
-      "file": "tuned/tooltip.css",
-      "sha256": "cf50d84d717e36c42867c2389bfd6ad82bf69d4472ddab1d66a827436cd39b16"
-    },
-    {
       "file": "tuned/about.html",
-      "sha256": "9ea25c3164412bb318959d69fd746b8140cd178ac8e678fcd02def0a602368f2"
+      "sha256": "548629a569a8ee50f734e0a791c57606c22cfb4ddf0754f14a27361911e38d11"
     },
     {
       "file": "tuned/access/index.html",
-      "sha256": "1f5b224a14f8d4cadcc7ac759e722d6e85c1a2e5847eecd9f2f49adef82460c4"
+      "sha256": "76f9ff9317bbc57f615f93a355f48753d0ecd1f4ca984973a634391431a90972"
     },
     {
       "file": "tuned/around.html",
-      "sha256": "2a02b8ae4747a2dcc9dee81113d1fa2abe0156f25a9c894c9031c91c87510ee9"
+      "sha256": "4f276e2ba311bb79568024ed3a455db4534891aed001d7901ba92a27e3bbb25f"
     },
     {
       "file": "tuned/bot.html",
-      "sha256": "dfff9cc44ba82381a238f3363337e15be9d0923279777ead519b5ddc05e49b4e"
+      "sha256": "d6b8d01d9dccf5bcea69b16ac88efaf81eb2781d875069fde3bb825e808412c7"
     },
     {
       "file": "tuned/coffee.html",
-      "sha256": "64aab6150da71002bb530e9e466de01bd590bfeab5931881a8c81a3f4ec0618d"
+      "sha256": "bcfaef30492116448204b80795280cca8fb23fa2b83602a157c7d7c6b7d636e6"
     },
     {
       "file": "tuned/contact.html",
-      "sha256": "fda2e6ff9a6271cc003c89502bd17fa9297db21fd3b658effa589a0fd4585e88"
+      "sha256": "1bfe244467fc6a13b3be327a0d21b6b1a0d7d952a944b9d92327e9429c94fd13"
     },
     {
       "file": "tuned/developers.html",
-      "sha256": "4bc0686c027b9f5c16e388f5779a1174856116676486d7c8c7fbea62c71c5194"
+      "sha256": "4c64aa3db5ecc6e7927d9d7ee851ab0da24e8f85c372177588bfbbfbe857061e"
     },
     {
       "file": "tuned/dotfiles/index.html",
-      "sha256": "7ae2194411c6b187b86955820aa05f673db0227dd2ace4b872009f10f778541a"
+      "sha256": "2c66708454b3b19d064a9a0cb53b0a0ec93b160c94c40cbe2217e48806ece2bf"
     },
     {
       "file": "tuned/garage/av2.html",
-      "sha256": "30cbff8cb0b7fb1689881416404bd387a250f5341be9fa0df0129860ea13e50e"
+      "sha256": "9e4e95c860ff36938d03d423b67d63ba5ee07287e64380b757f502648e9b76f5"
     },
     {
       "file": "tuned/garage/chunks.html",
-      "sha256": "c969c3c9df4a0b0cf35235e2050b18f958c9a12142d4ae7d3fd852cdddb68651"
+      "sha256": "edb666f012e8012dd5dbaefa0b626f38fba482bb9a26b68ce17188e60471845d"
     },
     {
       "file": "tuned/garage/cloudflare.html",
-      "sha256": "02ab72f54a6f811a9c98aeffd990f5da391ac74a922f25030dca8b57484fc0d3"
+      "sha256": "1230aad28504513f2450a3a3f19f8d32b6a6db3b4313336402882c05e0f060ad"
     },
     {
       "file": "tuned/garage/coffee-races.html",
-      "sha256": "87d66ff2ea666fe84331fb30380accdea38f94169e740dc7aced28da83e77c3c"
+      "sha256": "45114d303c27b9c8933576f1e8b17540ffa52f4780f816250b8db66f5ff0dbf3"
     },
     {
       "file": "tuned/garage/compression.html",
-      "sha256": "ce481c13c32caedd7d7138bf4041e662f3136a8617b033606621a013d12ffafd"
+      "sha256": "0d0c6928f0b485dac7df3a2764e6c4458f26ee0efd27ed5916d0079180326089"
     },
     {
       "file": "tuned/garage/controls.html",
-      "sha256": "7f5b2a9fc6fb9a2201ec5b5c02acc9e32b3553d1965065e526306b53c0121e3f"
+      "sha256": "fb3bcf9bb070c613cc6bd2cbbfa9e4a91feb7c85a454d0909bd3465e55d4e466"
     },
     {
       "file": "tuned/garage/dictionary.html",
-      "sha256": "b40a1de5ee8099b11b123332799c5cbda131d29f6d0cc7d7faa3ea047d3f202e"
+      "sha256": "077ef31b4b93e363b1973f2ef963a12ac4e4db4ecb5481621dd63a8d705f8ca6"
     },
     {
       "file": "tuned/garage/dyno.html",
-      "sha256": "7870d73d15eeebb0e9145c027d0390f4d63fcc3d997a77070dc9a8558c015107"
+      "sha256": "f582563576c3ed52d6ec1b1e721129047c42208b016de2c5f2d1a67e59d91f72"
     },
     {
       "file": "tuned/garage/encoding.html",
-      "sha256": "e796a64325f1c60fde45a5bb4fb1c388cbeab4d07dbbf24eee1e7ab54704b6d2"
+      "sha256": "7be8b142f2c6d36831434eb71187e2b16e2ebdc80ee26ce6d9b4280675d44cd3"
     },
     {
       "file": "tuned/garage/horizon.html",
-      "sha256": "3b918d4decdd3310b9e79eecf32e7a006b72862ccfe762a583b260e69ace19ae"
+      "sha256": "50502c277610db828a59348828d961f45eb8280243ea07a16eb17b100950ebbf"
     },
     {
       "file": "tuned/garage/html-over-js.html",
-      "sha256": "2bab4bef9f6354b369eacd15c1ce36b85754f9e9fd57b30f19a9590b7db9c1a7"
+      "sha256": "5c8b9f8ca9eb8e93c83b82c489a251d84fd7b75ee25bc4cf41d6ebff1512c08e"
     },
     {
       "file": "tuned/garage/htmx.html",
-      "sha256": "294a84a1a4e89f08f2e13c15793fe4c22ed396e50f0329d7afd1f0e3606f2e56"
+      "sha256": "140d9d1e823d7c15128d36a51f8552a0ac4b23099ffcaf865089f236b394d605"
     },
     {
       "file": "tuned/garage/ig-prep.html",
-      "sha256": "d17ba54cb93d0f94a623411a4df94d60a0da643ab710c46d5256cbc20beeb6be"
+      "sha256": "ab39ab9170cd2c8bd01383ac6ad6bf1057e60fd0d799d06fb3d74311b5751219"
     },
     {
       "file": "tuned/garage/index.html",
-      "sha256": "90cd11e832e66f0380f1ef0484bcb8d062c93b1ca9efff1bdfd481cf76e1dd46"
+      "sha256": "b56c2561fd1e1c527aa28784e2feacdb573dbc51ad0d7714b1f831b27ba021b0"
     },
     {
       "file": "tuned/garage/iroh.html",
-      "sha256": "54df6871a15c3d52c6d64fa30f3da157ac696d2f5cf51550bb3d7437570bbcc7"
+      "sha256": "a38332a9e6f37dd146182f855c9225d84fb8c5a01130169a5fa565f421cff779"
     },
     {
       "file": "tuned/garage/masonry.html",
-      "sha256": "a567b6db9ba14d06cddc445b36200aa1a0435115f65bdf4eeead2c43cc2cfc66"
+      "sha256": "8d87e359ae3e937f1988324baa61f7ad9fb4ddf90e7ca98d0020f18eb21966a4"
     },
     {
       "file": "tuned/garage/pqc.html",
-      "sha256": "680e76929e2d50412dec87161b5e44d2b759ed9b8949a06fe1bcd931aa9e8c47"
+      "sha256": "c1d56953f78d45c5577a00e7f89839901f09a0e26566f025f593c8b55ce4f20c"
     },
     {
       "file": "tuned/garage/ranges.html",
-      "sha256": "b4ec40f5a16d36a8b2751fcd97a06fff055ede35b8c552bb0fae22fb143b2179"
+      "sha256": "849b27b84e3c53362d8a65a4abb9194605b612f9e7e5f3300fd9f954700e07c3"
     },
     {
       "file": "tuned/garage/resample.html",
-      "sha256": "3bccef85aa4750405c01a4f2d04a1893bc136fac7577bb023d6aededf46b60bc"
+      "sha256": "29912d9f4c30ea7131bb0c56a45c22005214e56ddac0dc011b9bb2a3744587eb"
     },
     {
       "file": "tuned/garage/round-trip.html",
-      "sha256": "9fdb5475cc5495460853a39cf399407f33712e7e15800220d3b4fced27c6664e"
+      "sha256": "2c5c55d7ce3b0345218bfec556e1bd0d227c4ad79a8712b75f3e2c3ca5f452b5"
     },
     {
       "file": "tuned/garage/safari27.html",
-      "sha256": "d68cdaf18b4b094a718466903d345904ab9cee6484fc673f7dda0b3910b9e38c"
+      "sha256": "69ce97d4bab53d921559f3de6495e69da3f6a1115bab114020c2101cba3965e4"
     },
     {
       "file": "tuned/garage/scroll.html",
-      "sha256": "77bb7a3811e379828a849b59638e00b352c402dd946749f3cb48c343be1184e7"
+      "sha256": "4c0ec3ff55132df37de4479dfb205eab803b7195ff22f3acb5dc6c3dd0043cab"
     },
     {
       "file": "tuned/garage/speculation.html",
-      "sha256": "b6f0bf9fde703bcca16e9727e507f326772e6967c89afc118c0231bae56ce364"
+      "sha256": "e175f2db908693077e9e03c186e65846690d6c8cd89cd9244b84f3b3d01b6dbc"
     },
     {
       "file": "tuned/garage/tooltips.html",
-      "sha256": "f4fda29c359fb5990efc7f4994b2ec2657c73ae9703ddfd19a1f9040f2efd98b"
+      "sha256": "df10dbf28d02918cda0a711f25cafd574d52af1d6afc07024095d6c4ca6912ae"
     },
     {
       "file": "tuned/garage/useragent.html",
-      "sha256": "6bbf6dc5e171b7477a3b838385692b71597944333632a0597b37eb859b034817"
+      "sha256": "3a4c44d805257f542b3c348fa8ce56a33012d6ca739963efd0b043ad2a878354"
     },
     {
       "file": "tuned/garage/vt-b.html",
@@ -283,163 +283,163 @@
     },
     {
       "file": "tuned/garage/vt-check.html",
-      "sha256": "8bc4bb41f3ecae7f17cfc4e345e458db38c6afdaa4fa096be2e210f2ba793e70"
+      "sha256": "02a64326fb25a6cca275c61ccfbee43a12259efd9f38173dcde42b018315c297"
     },
     {
       "file": "tuned/garage/wire.html",
-      "sha256": "282353ae78a8a5465ce50da36ba36ff8882265bbc91d7a243808f817f1440357"
+      "sha256": "1edd1b82d0d16b319301621412ba719d6e8f5e123fc8a899925e27eebc588bc1"
     },
     {
       "file": "tuned/garage/workers.html",
-      "sha256": "5ed8761bb2b0a0a984cfaa0b1bea607b6fdbe244ea94f20ccd47076c2393d010"
+      "sha256": "bc988600b2ab77ce1b586046c695bbd67f8180b6ac1f09af821b51450c01b05e"
     },
     {
       "file": "tuned/guestbook.html",
-      "sha256": "c658bdd1cc5314bda80aff635959c1a428ec7f459999a308b479386db66beb44"
+      "sha256": "d5ce2d330c07cc6d32f90be5afcfb2a163e998db2b0c57ac47ce2543e19beee2"
     },
     {
       "file": "tuned/inbox.html",
-      "sha256": "7c0309cdc182c16214d5b63c4a0379f6bbc174788b513cdd3161055ff8627442"
+      "sha256": "f7e03bace0c6bec145c99f9a9b7dfb579da77ea4341aa3e9f0843ef0ca224855"
     },
     {
       "file": "tuned/index.html",
-      "sha256": "f03f22b08c923fd651ff6642d1f99ec1910bd2bd497dbfd945ba4506a6f1d099"
+      "sha256": "208cd5d58bdae1c7292f7554924a5aebf014681cfc6a40d2098fcbe552e56760"
     },
     {
       "file": "tuned/ledger.html",
-      "sha256": "e2161e75f2bcb19ce611a387f4575b9a35dd5e42c4de914f94382b884eb40d34"
+      "sha256": "6dcd5bc54c415f043338babe1ecab73af6a5ec17cf7440f27c937035c9c27b0a"
     },
     {
       "file": "tuned/lens.html",
-      "sha256": "00b349789da2b231fdfdef000ca1c205b11fb960049d913d92839028123390b1"
+      "sha256": "d4710a6f77164ea5b59348340b653d7c97764a337e89c23e19a711f9906493df"
     },
     {
       "file": "tuned/lens/census.html",
-      "sha256": "cf9fa154b64865bf2d07bf9bab64604475856670c36cdc9190d1a94d8f5227dc"
+      "sha256": "c667f5ac7371ffe174ed1149983be69b9c7b576995663200b983127a6c3aea87"
     },
     {
       "file": "tuned/lwe/dac.html",
-      "sha256": "08334823f4ad05546331d490fe2af432203160ee28858561c95e0668295228c1"
+      "sha256": "6185ac1ff36f20719c399aa6f72c51dff632988b696c259e20da3ab415646a49"
     },
     {
       "file": "tuned/lwe/drivers.html",
-      "sha256": "2c8ce651fc52d61b554f3008b6a93afa7137a8eca621403f1849b973e33883b4"
+      "sha256": "7d6bbdc683cd63142e6dc5a1bbb4b3caf683ffe8c2d2844cb5693df5516ae35b"
     },
     {
       "file": "tuned/lwe/encoding.html",
-      "sha256": "604b1a14904793c3de17971e2c263a3bc874404d28ad6e3103b4fb96267e8e9c"
+      "sha256": "7bf4ea873efe8cf5d8a2267669d3ec6feb20144adaf3f5ed9123f83756294a81"
     },
     {
       "file": "tuned/lwe/fhe.html",
-      "sha256": "bf7333fc789b09079f3499fb77982bb657712da8de77a66afd94dbab24859624"
+      "sha256": "dffc61bd17b50dba2b3fe0c688c47a6653f8d9f4f3942efdf26d88f75f03101b"
     },
     {
       "file": "tuned/lwe/fuse.html",
-      "sha256": "468ebc3aeb2727bd90a0e9c6bf80b8acabd11026a0a0e5802060b90e7cbd6940"
+      "sha256": "0371f73c6e942af9de53eb594008e05151b70db337e00682e3b3fd08dea519e4"
     },
     {
       "file": "tuned/lwe/index.html",
-      "sha256": "2f135824b8c971c8e0f691786c5b8c3bc97f840c492993cc845561fff55dce02"
+      "sha256": "3f5b993f45e9f1e260ace870d3fa5ee34f577f9bf472a980880aea0b8564ec3c"
     },
     {
       "file": "tuned/lwe/knots.html",
-      "sha256": "4c4091e0e670a01fa346c98748c9a76f1055499f5c650a7e6f6a0bb1850a1e71"
+      "sha256": "ebe38c1e02c53d3c1d5d8931b2df701a940c18b64991cecbfe7935933f30fd38"
     },
     {
       "file": "tuned/lwe/lean.html",
-      "sha256": "7ec7aab713ec721dd6e8951f93c8c484af7caa888360e93cab42def719bc6317"
+      "sha256": "b76504bc3501769faa7385aae06313f7887c679c5fd9930c88fc61664aff9576"
     },
     {
       "file": "tuned/lwe/mpc.html",
-      "sha256": "e04640c3418d7d855bb9198153dafcb8cad03ae4a020e898c3ec4c0a2058f3fc"
+      "sha256": "d4b9975f616ec9a77447806953c9ee64c818cdc41847b42a2a10de579d40f8b5"
     },
     {
       "file": "tuned/lwe/pcrypto.html",
-      "sha256": "823dac384487cd4487471bb8235e12078533c06e2cdbb27c6c80d60cc29eab78"
+      "sha256": "d5cfdeb6b785d720b84750b29b69ea4a7aad49f189e436e7fa2e69b47a2b50d9"
     },
     {
       "file": "tuned/lwe/smoothing.html",
-      "sha256": "75acad11a3b689e7d59dec5192956705f273661ba35b9f336757c784c6bd3333"
+      "sha256": "767e8fa4fcf7078f6b5ed1ea258f48e7892c732700df7a7e1b5f2240323343ff"
     },
     {
       "file": "tuned/lwe/tee.html",
-      "sha256": "02abd0f576a1de300c4be8ce49e2b195271317fb066ae205641624c6ee931219"
+      "sha256": "8925f72ed8593b18b40ddf259744d49eb905ecdb32f2be3b8798576cf2530a90"
     },
     {
       "file": "tuned/lwe/utf8.html",
-      "sha256": "86192e8dbd3a5895780a4c287de105e60176cebee60fda37f7f3369527646e7c"
+      "sha256": "edfacf429f51941d84ed4b0c6a19368ae1588d09542d06532ab9bce7c6614389"
     },
     {
       "file": "tuned/lwe/vigenere.html",
-      "sha256": "802d5b4f127cfda3d48f0ced30e41924790d16b51afaad83ae9e5eda9d498fa6"
+      "sha256": "97cde6c183b1ff9f5278d488311d595b5afb5dc134ac4c75f0c1af8b9c8f7e86"
     },
     {
       "file": "tuned/photos.html",
-      "sha256": "a89a749dcab9931622e962a799ee2eb81e520170aa8cb4990fd4070a658605e6"
+      "sha256": "a45d00293ec736b212d1b75fccd1c85a95acfe20899839e3b8e03cd757b14cf1"
     },
     {
       "file": "tuned/pixel-peeper/index.html",
-      "sha256": "0680b945d0a610207029686873862407d5c192ffc36e02cfcf44dbfb9adcbf74"
+      "sha256": "c6c7caeea6db532422cde9fcf6467fcd8537f0c62aa43774ebcc1cb48eb3c978"
     },
     {
       "file": "tuned/privacy.html",
-      "sha256": "dee17fe2261faf3beb715b7b1107a6670349ceb9f563a7c7c685a6ed06aeb380"
+      "sha256": "922d1e31a73019f35345f7e5d4104e7b7b6404f0a4ce136fac4751fd131b292d"
     },
     {
       "file": "tuned/reading.html",
-      "sha256": "570fbdc498455799c719cbf3632163a37a74db0cd5414def769a902ba2e4baad"
+      "sha256": "a789f720dd5d17f3804bca3984a337848e718c409c53cb20e0996ed554424bd2"
     },
     {
       "file": "tuned/restore.html",
-      "sha256": "d454fad65e1322fc3fdd10ba031c014744b3f454b7a95eb8f9390d38da6ed5e2"
+      "sha256": "33f43efbb67f61bcfbab2a7f79a03f1ba4d9cdd80b35b1b68d6c06ef48c2c27b"
     },
     {
       "file": "tuned/run.html",
-      "sha256": "fcfd8104741a9b09570af729f0fd45630c8a262ff0bfff8c55f0850ea7fbfb84"
+      "sha256": "f25ffa8e406e784944fc32277fbc60127811b08a0fbfb36f3edf058f9c87a7fb"
     },
     {
       "file": "tuned/search.html",
-      "sha256": "bf98116dde7eeb008c30b892d934a5fc22cb34e1e6ac33ca26fd2c83cf2526ba"
+      "sha256": "10439c2370e5ccc3973811ac1bd814de27244472624f258082d1b78f24b776ab"
     },
     {
       "file": "tuned/security.html",
-      "sha256": "dad45bc8122ffc8c23785eceb14c81659e9315719b76017b4e0ed3f8b7579b02"
+      "sha256": "d6be98449b20b62d5e5875c3c3c8051aaba942cab5f619b9261df0425369d6f2"
     },
     {
       "file": "tuned/serendipity.html",
-      "sha256": "ddef7bd1badc7bf4c8ed52c612533935139e8900660bead6e0237babc5fad777"
+      "sha256": "18fced07b8339f52f4398d0ae472da56e68b34fcf299df37b362c414a36f4bef"
     },
     {
       "file": "tuned/serendipity/mcp-info.html",
-      "sha256": "e42cd3a6a0722cee94636d68965fbb035314b2597a986297e020efaf45b36cf9"
+      "sha256": "6de3806d00c8ff9b7d0239d6fbcf41735bc35ceffd1a0d10e7117ed226f12b2a"
     },
     {
       "file": "tuned/updates.html",
-      "sha256": "a07cbd6e4df2c96b0fb7fe860084ae8e3a6d44d1e5fb4cef4a020ece8a0a408b"
+      "sha256": "a421a8f80d98b06aa6980bd8f6c8b9d650f93fd324ea29d1a36fbd584c5a5053"
     },
     {
       "file": "tuned/whoareyou.html",
-      "sha256": "809a8fdb9bd0aeb53ea48c009c50dd9073c52db9b120077a3287aa4a596fe0e8"
+      "sha256": "0eb0b75881b30272846c0a8b634d16dbacf6c45ecbf3d20a12b3dff2d948bb08"
     },
     {
       "file": "tuned/writing/big-screens-and-small-screens.html",
-      "sha256": "66f9e689d1da024fc26a1d8de8f5cbe5dfa4f60ae74d3965a1cbe6ca4097d462"
+      "sha256": "1b4564e5c1645accc2e5045cd7cbf5a80f75857622b6193987e9c2b8726a653a"
     },
     {
       "file": "tuned/writing/colophon.html",
-      "sha256": "371981ce4bb7428b4c8ad14702dc0f446e5ef09c53c2cfe2bb783ccb3c0e2635"
+      "sha256": "6f8eb61cf0cd4349423dd061509f259ee1dea4ca100cfe28ad38ac6d93a78f89"
     },
     {
       "file": "tuned/writing/education-in-tech.html",
-      "sha256": "3c0d204f27de70fa639d84db691d45c66ecf4ad2e972a50e8b717b1260cfded7"
+      "sha256": "38a2128d7e6947a2f65bc910c1bfe4bb6fe07f99ad44126e587340d84460f40e"
     },
     {
       "file": "tuned/writing/in-flux.html",
-      "sha256": "6275be7b5d31b627032888baaac2594f09c740bba27ed9cba5e1e45edccaabf1"
+      "sha256": "c5ae56ddb5b1ff48469a9121d839d0ebb90118829aa4b00e7508bee6a6684b79"
     },
     {
       "file": "tuned/writing/index.html",
-      "sha256": "e375a1874a0702094403185157db5eb6705d28fdd9bf7556fdf1e2b45d34dbc5"
+      "sha256": "65b1047cb7b0fb5c1e383650c08fa272831a3a8d6a662b51ada1ad821aed64da"
     },
     {
       "file": "tuned/.well-known/agent-card.json",
@@ -451,15 +451,15 @@
     },
     {
       "file": "tuned/.well-known/ard.json",
-      "sha256": "cfe2212a39cc3a344a618ef7839c0e457da5e08f71bee5b2ee8e169ae007a54a"
+      "sha256": "bd71609368039af79a4e4da1bd7078e67e80e4758d18df7da770c22e95f8a9f6"
     },
     {
       "file": "tuned/.well-known/mcp/serendipity.json",
-      "sha256": "a7cc5e408a34db69d2d5a12134be6571fefc6b428c7d5e947d97903265109b65"
+      "sha256": "9db44d130189dd02940716ecb5776d500510141ffb752237a2438ebf88a58bff"
     },
     {
       "file": "tuned/.well-known/mcp/server-card.json",
-      "sha256": "56a31d3113d75a05d4e3b68a508788bda2e8f08a052482749b430d287518fc8a"
+      "sha256": "eed1ab99edbcdf1ab9382d13c0f477ba97fbc24228a2ca0b4f44148e85acf5bb"
     },
     {
       "file": "tuned/.well-known/poppy.json",
@@ -474,104 +474,104 @@
       "sha256": "9645921c52d1baf8482b84d389487a512f679987a4f053fc96553e8b6bd74620"
     },
     {
-      "file": "tuned/a/quiz-garage-av2.42525489.json",
-      "sha256": "42525489a4fc5107c0f0fb7ec73d1ce4bf6beb35d4a138e41a94f91862f86538"
+      "file": "tuned/a/quiz-garage-av2.42c3561b.json",
+      "sha256": "42c3561ba1edfa12791b820c17b136ed6f847af0c9c462a138bea10810e2ffb9"
     },
     {
-      "file": "tuned/a/quiz-garage-chunks.4885c6cd.json",
-      "sha256": "4885c6cd890a46239da46893222fb2a0928a969cfb8359338a54f4c6505fc7b9"
+      "file": "tuned/a/quiz-garage-chunks.5667f610.json",
+      "sha256": "5667f610a557e66a3a767ae825cf87ec680a8d3b48c9b91984f694017dfaf8a8"
     },
     {
-      "file": "tuned/a/quiz-garage-cloudflare.65d969e3.json",
-      "sha256": "65d969e341ce20b619310688106925138e6e6af1c4004051908b3184fee343f6"
+      "file": "tuned/a/quiz-garage-cloudflare.45319e81.json",
+      "sha256": "45319e81a60d674d952d1a05c55a29275c774458fe14cc6020f6a6a47870f5eb"
     },
     {
-      "file": "tuned/a/quiz-garage-coffee-races.f726d3c9.json",
-      "sha256": "f726d3c9493d239648737e72ab680a6b2798a484c2a2240a58b241167f19d4e6"
+      "file": "tuned/a/quiz-garage-coffee-races.2725a680.json",
+      "sha256": "2725a6803110ab20b848463226499c96ee3d3c1179c811ddc5eb23f04224cd0c"
     },
     {
-      "file": "tuned/a/quiz-garage-compression.5e28c23a.json",
-      "sha256": "5e28c23a6d9ae3317090843026e9478e0a1727b733112f10a4d6d08e348258c5"
+      "file": "tuned/a/quiz-garage-compression.af76a0e4.json",
+      "sha256": "af76a0e49bdd651de3495503742b828fc32c3597d2beca18d6d0e3ef98476b3a"
     },
     {
-      "file": "tuned/a/quiz-garage-controls.7a7c378b.json",
-      "sha256": "7a7c378b6290eb36446d97a5cb99f9f83c866a55d00739215478763eb8fe92e7"
+      "file": "tuned/a/quiz-garage-controls.de0dbd88.json",
+      "sha256": "de0dbd8848b3bb3f4e7abf4eae80e45dc75d2c7b4b133ff68bf51933765bfbe2"
     },
     {
-      "file": "tuned/a/quiz-garage-dictionary.dd12346c.json",
-      "sha256": "dd12346c22c1c635b67f920253d9b75d7cf9f3d0bc8be1704a445063a7623443"
+      "file": "tuned/a/quiz-garage-dictionary.be200875.json",
+      "sha256": "be20087532b1736a4ab32f97799e07f385928dd72381d87293b87777f1761167"
     },
     {
-      "file": "tuned/a/quiz-garage-encoding.101ca83f.json",
-      "sha256": "101ca83f0d20d297966934679ea31bc9f34a3bf2d6b255e30e8ac8d10ac4a223"
+      "file": "tuned/a/quiz-garage-encoding.c5a5a2ba.json",
+      "sha256": "c5a5a2bacf2a82d7b2867d551d7b66c790401c3508216566c2c8aef9969e0da1"
     },
     {
-      "file": "tuned/a/quiz-garage-horizon.3b3d9e32.json",
-      "sha256": "3b3d9e3268a24c0250976beba0a98f284ceea1ce6731f46e00d52ad42a26f2b3"
+      "file": "tuned/a/quiz-garage-horizon.49013d9e.json",
+      "sha256": "49013d9ed668e9026468e7501d04fdbf8c1c93b99d2923bcce45611428d6e420"
     },
     {
-      "file": "tuned/a/quiz-garage-html-over-js.b0f44735.json",
-      "sha256": "b0f447359c38dce807524e7e8f0299e56afcd877142b7fa07fbe70a9dcde7013"
+      "file": "tuned/a/quiz-garage-html-over-js.d1a27744.json",
+      "sha256": "d1a27744de0eba7e013d783babb423de829f3f65862212fe8468e51fc5790946"
     },
     {
-      "file": "tuned/a/quiz-garage-htmx.d392fc8e.json",
-      "sha256": "d392fc8ea089dd7bddf1b467260ca4eb738acc4473c70cd19ff2d6fd4227309f"
+      "file": "tuned/a/quiz-garage-htmx.ced4556b.json",
+      "sha256": "ced4556b9ae19d500557cfa8af677e2994a714d6348cac23fe50475878196ace"
     },
     {
-      "file": "tuned/a/quiz-garage-ig-prep.786eb03c.json",
-      "sha256": "786eb03c94c7021f12035ab56f21117961ee92ac9ad27c0219fc6ecd4004f8d2"
+      "file": "tuned/a/quiz-garage-ig-prep.c7d1ab18.json",
+      "sha256": "c7d1ab181d1f872da9803d539a41937a201346485137faa6f8ce505ae22eb0b3"
     },
     {
-      "file": "tuned/a/quiz-garage-iroh.360e9e58.json",
-      "sha256": "360e9e58c718e45123594ad08c42a7b5f7b9fa98e123cd6607e728df11f9c8a4"
+      "file": "tuned/a/quiz-garage-iroh.59a03e99.json",
+      "sha256": "59a03e994921ac03113d36c5e26709eee4d14e1f53624f8eacc9e425b6b331b2"
     },
     {
-      "file": "tuned/a/quiz-garage-masonry.18d31bd8.json",
-      "sha256": "18d31bd8d6b787a18c6d5685dcd2cf970282f4372f55518a7cd460a12c72ab52"
+      "file": "tuned/a/quiz-garage-masonry.3c596d12.json",
+      "sha256": "3c596d12143b6ef77d09c6c42750e2d77cd5065ddddd376df255feef2dd6f837"
     },
     {
-      "file": "tuned/a/quiz-garage-pqc.1563c450.json",
-      "sha256": "1563c45093db8bf5046c4d333d120be2cecc03ef636bcbe609e21c35ec420695"
+      "file": "tuned/a/quiz-garage-pqc.f81fa26b.json",
+      "sha256": "f81fa26b8d76fe1e6fb9a76511c3fc8ec6e553e8dbdb1d2411147273ed0c0ea9"
     },
     {
-      "file": "tuned/a/quiz-garage-ranges.e9fcc26f.json",
-      "sha256": "e9fcc26f0a169a87f03023645bd52835b2b13cf5cab0d4d99d8651f91cced424"
+      "file": "tuned/a/quiz-garage-ranges.d8876b0a.json",
+      "sha256": "d8876b0a2de071bce3710f4961570eff6ee70aa4a13ec407c803367e1f579062"
     },
     {
-      "file": "tuned/a/quiz-garage-resample.fd661d5b.json",
-      "sha256": "fd661d5ba8712c1dacb4244583cdbba2058dd51cd9f3a987f68da49f8534e556"
+      "file": "tuned/a/quiz-garage-resample.699b8fa1.json",
+      "sha256": "699b8fa12c81f6bb5ac528ca3e4fd0795b25de2ba4cf9b04c5b4f59cba306149"
     },
     {
-      "file": "tuned/a/quiz-garage-round-trip.1aaaac44.json",
-      "sha256": "1aaaac4456efbcfacf7ee31d3494894bcc8c8076dbe95e6e1f91d1bbdc98d50e"
+      "file": "tuned/a/quiz-garage-round-trip.329c6b3e.json",
+      "sha256": "329c6b3ea311c07edebabf109a1d3b7303f1f600ebd3c6f7374142e687c43357"
     },
     {
-      "file": "tuned/a/quiz-garage-safari27.bae68940.json",
-      "sha256": "bae689401f10ae90a34755890113d0bbf14c9ee868daec5f61ad252061f6273d"
+      "file": "tuned/a/quiz-garage-safari27.ac2e016d.json",
+      "sha256": "ac2e016db783a9e27d007babe9e235fbd3a59514d7c43b4493e72278e87e058c"
     },
     {
-      "file": "tuned/a/quiz-garage-scroll.c33e54ea.json",
-      "sha256": "c33e54ea3c9ec0dff5e8cebd30ea7bd7ae9192cc1235d31b5f70ee1e82bdbeaf"
+      "file": "tuned/a/quiz-garage-scroll.c6df80f6.json",
+      "sha256": "c6df80f66c8b49bd94804f0bf6072faa08543884f5bdc8cd605e87bf30c4f8f5"
     },
     {
-      "file": "tuned/a/quiz-garage-speculation.02c3f0bf.json",
-      "sha256": "02c3f0bfd191d4a4514c9a0ef942fc75553fdd70a7497295bc11245e6501bd55"
+      "file": "tuned/a/quiz-garage-speculation.021eaba5.json",
+      "sha256": "021eaba56a981bcead1ef6228d91f73ecbe0083823eaa22ecc7a81f6a8526fac"
     },
     {
-      "file": "tuned/a/quiz-garage-tooltips.1077e3e5.json",
-      "sha256": "1077e3e575ba42f6ff85e2b7690f0509180775a6ae4f1d3e2ffb7908735a5947"
+      "file": "tuned/a/quiz-garage-tooltips.be0fc432.json",
+      "sha256": "be0fc4328b218c44b6ad57b58f32f7d3047770ca1d9c67233894e0b341a034a1"
     },
     {
-      "file": "tuned/a/quiz-garage-useragent.6213052b.json",
-      "sha256": "6213052b429c04844195b8c0790e3b5a39fb3582545bfeac78c99286ef085b4b"
+      "file": "tuned/a/quiz-garage-useragent.c6f64377.json",
+      "sha256": "c6f643778583d370260f22c4bfefe4553caa8cf8286b215389bc74b21418b693"
     },
     {
-      "file": "tuned/a/quiz-garage-wire.a0b9eba9.json",
-      "sha256": "a0b9eba98c632f398a63dcb0875edc82cc8c6653fafae859371660c2ea73b20e"
+      "file": "tuned/a/quiz-garage-wire.b70d2668.json",
+      "sha256": "b70d2668811359baf9f6283b3cac69f004d166f170b3b7e199c75fcd267ef81e"
     },
     {
-      "file": "tuned/a/quiz-garage-workers.0e16185b.json",
-      "sha256": "0e16185b885bf34cf29d63a29ffb65b049d5afca6e9d2ec986ee6a1fa6fdeaba"
+      "file": "tuned/a/quiz-garage-workers.fe087f2d.json",
+      "sha256": "fe087f2da34bd4eb314b9a8aa54aedf49b26f74b500473d467de63c2ad7d955d"
     },
     {
       "file": "tuned/a/quiz-lwe-dac.155d36ef.json",
@@ -1323,7 +1323,7 @@
     },
     {
       "file": "tuned/openapi.json",
-      "sha256": "17e6464c8ccd65cc1d2dce735ef8b1bc42f7c68e4617c8db0a95e5cb09180642"
+      "sha256": "0e6942973ed6755068ad56283cad43d423a8ec6b3898e05748072194de484655"
     },
     {
       "file": "tuned/pixel-peeper/ladder.json",
@@ -1335,11 +1335,11 @@
     },
     {
       "file": "tuned/search-index.json",
-      "sha256": "71aec77bb9df5296a7715786c86200c9034fca6b019e09338899d17f8fb42095"
+      "sha256": "6f0da36b08e3e85512a86999f3e68fed4a49a6c19853702b161c101b1ec6f129"
     },
     {
       "file": "tuned/terms.json",
-      "sha256": "e7fe071d0b1e3ced089c67d04281e97ff55a4099d5a36daf8219af076dee8577"
+      "sha256": "59d07710590ab470a9fed64a10f4ae54148c49bb5c1e07687ffdbaebb2b26385"
     },
     {
       "file": "tuned/writing/posts.json",
@@ -1399,7 +1399,7 @@
     },
     {
       "file": "tuned/garage/feed.xml",
-      "sha256": "ccbdaf50c7347408d7608809b63a282800dea23b1cab3224ff7ea9713835149e"
+      "sha256": "c4a83a5bc637fe1a767720b34ede51eb8614740df83e7c57f3b38df6ac9c5824"
     },
     {
       "file": "tuned/lwe/feed.xml",
@@ -1411,7 +1411,7 @@
     },
     {
       "file": "tuned/sitemap.xml",
-      "sha256": "aaea9f88f97fc97828f91d8989f2342ec50aae8a287284afcc0a463de3d0e002"
+      "sha256": "030b4995fa25d8373197d5aecdcec87f5aeba7bea8859eb7a8fb1b55a614beea"
     },
     {
       "file": "tuned/writing/feed.xml",
@@ -1419,151 +1419,99 @@
     },
     {
       "file": "heldout/access/index-1.js",
-      "sha256": "41594b9f0b351f4068d869ec9c6dab226db7413fd50eec647c0fc437772c61a6"
+      "sha256": "45dedc9b3641c5818bb66b114d624649fcb7018704786c02c345f3435d6f5648"
     },
     {
-      "file": "heldout/garage/av2-1.js",
-      "sha256": "eb9740453e7639c94f8f5456232af44155b4077987ea4b2729a86f7de199f4a7"
+      "file": "heldout/garage/av2-2.js",
+      "sha256": "c06f1ba6613eff4bf4fcc3b3085649910e82d3e3b184704ade0f85ce7d701260"
     },
     {
-      "file": "heldout/garage/chunks-1.js",
-      "sha256": "dba0a1e43dd9722b7164ac7234b5c4ae55afb60ee20e600a2a90014ee446ec96"
+      "file": "heldout/garage/chunks-2.js",
+      "sha256": "13d6f92c71f0f694dd1a39efeeb14838ae122bb156014c74ebe9126ae0c214ec"
     },
     {
-      "file": "heldout/garage/cloudflare-1.js",
-      "sha256": "fcbb0e25681eb336377af4ff6e455ccb650cf840cb81512120e2443814a65067"
+      "file": "heldout/garage/cloudflare-2.js",
+      "sha256": "631e64df7735e166733bf95e91732e91744314291f629b4472f8cd1f98b8cb18"
     },
     {
-      "file": "heldout/garage/coffee-races-1.js",
-      "sha256": "16e6e7a27d4ddfdb2f4ac502b6db6495a9e9ef1233689e7520af914f844ea501"
+      "file": "heldout/garage/coffee-races-2.js",
+      "sha256": "294439f76ff26df6c1288769f6dac563630fd01d49828191d2526d70c5694cc5"
     },
     {
-      "file": "heldout/garage/controls-1.js",
-      "sha256": "4c26d5fa64eaa1d1f99595cc72c9e93c8272bf3f9eee4336cb4069b281bb0cca"
+      "file": "heldout/garage/controls-2.js",
+      "sha256": "ab3af31ba11808e1fe2cdbfc198d02928e7e23411942be712091752cfcb4b793"
     },
     {
-      "file": "heldout/garage/dictionary-1.js",
-      "sha256": "8d30d56033710aa7a65870e054ccb657a6b5ec851fa552821351db6964586e07"
+      "file": "heldout/garage/dictionary-2.js",
+      "sha256": "2694de8ea3533a4dfa0f4d485831b765c1bc96f121b28388ca94d0729a66c30d"
     },
     {
-      "file": "heldout/garage/encoding-1.js",
-      "sha256": "04ff8fda408d14f0dc96bd1228a833ea25cc92eaea38f261287f5eedc89d731c"
+      "file": "heldout/garage/encoding-2.js",
+      "sha256": "5051ba43451c84a684aff36aaa0dcbe1d7e38928f314bfd182d6c553870ac34d"
     },
     {
       "file": "heldout/garage/horizon-1.js",
-      "sha256": "41d1b926b915c775d0ace2982be9e8cd5a75a636851ae474ce2af62c37fcad84"
-    },
-    {
-      "file": "heldout/garage/horizon-2.js",
-      "sha256": "15de564b599a2abcc19ed9219ebba5f14efe2bc81ba1fbf2ec4199cea84b222b"
+      "sha256": "fabf078977cc53ce7e75e805ffc5f190e0ab181eda4202b9a93a6d53fd5303c0"
     },
     {
       "file": "heldout/garage/horizon-3.js",
-      "sha256": "24ce6268cbd9682b9ed50b8cddb4e0f6c8e2ee4155b053e701482b60758b3719"
+      "sha256": "5d82097c8f319760d70b99814ad20ec867dcaadc1feac3f951c03b7aac40cd73"
     },
     {
       "file": "heldout/garage/horizon-4.js",
-      "sha256": "e1f8baaa40b59688d274ac350bd2cdad50a082c36f6cde56ba5328baa77f5ec4"
-    },
-    {
-      "file": "heldout/garage/horizon-5.js",
-      "sha256": "9c613062163b20c0a36a46f5185946cb297013ea68d871b82f7adf9b6852efd6"
-    },
-    {
-      "file": "heldout/garage/horizon-6.js",
-      "sha256": "af8eae61d11d8d63e3c52446936a1205e1c3661415acff9e7159db666b4b7202"
-    },
-    {
-      "file": "heldout/garage/horizon-7.js",
-      "sha256": "433c1cab10e8f4883254fc4e7164f3c294bce651831279fa6773cbb858df3a84"
-    },
-    {
-      "file": "heldout/garage/horizon-8.js",
-      "sha256": "a17874f365b26e65f83f1d421bcb605b231d2bec99945fa6880465ba0abdc624"
-    },
-    {
-      "file": "heldout/garage/horizon-9.js",
-      "sha256": "134e3434d2efe872c1b612928d49f0f34420613afc322b65d20247350a7dfdd2"
-    },
-    {
-      "file": "heldout/garage/horizon-10.js",
-      "sha256": "c4a7c5f706e1e703ae69ad4fed4957a0ecc7ea97f0ae3fafdcf6e4b1d93a0975"
-    },
-    {
-      "file": "heldout/garage/horizon-11.js",
-      "sha256": "731be3ef4cc0fc28d1bad823bd6b2879a9da55e8512b6ba11d5e5b4e6d46fa68"
-    },
-    {
-      "file": "heldout/garage/horizon-12.js",
-      "sha256": "ef8e68f2ae173bc36491338ac76f14e4a789f4f2e8f3570425a95afb518b4ce1"
-    },
-    {
-      "file": "heldout/garage/horizon-13.js",
-      "sha256": "97d2cfd8ac7209e7276ad162bbf3fac688a20220d8bd7486d9b49ce7930f1283"
-    },
-    {
-      "file": "heldout/garage/horizon-14.js",
-      "sha256": "937b537254334d0607e2e952898f33bedf458def4731cd07ada8ba6a34399341"
-    },
-    {
-      "file": "heldout/garage/horizon-15.js",
-      "sha256": "121abe60e2024e72c28be366a821744ab1ab080cad38f92c41fd79ce185d5fb5"
-    },
-    {
-      "file": "heldout/garage/horizon-16.js",
-      "sha256": "d915c9cb575970db4e484738648d70fa351729fd1c07ef7d9afbf525e4292a46"
-    },
-    {
-      "file": "heldout/garage/html-over-js-1.js",
-      "sha256": "beb81b69996d6f769bf97fc710ca08c9772e4a3c75baa9e0bc2558cdad3c731b"
+      "sha256": "4f179c442fd928729d7e4d35296e5d37d029d869e7359e2d7f5bfd6f2949ee00"
     },
     {
       "file": "heldout/garage/html-over-js-2.js",
-      "sha256": "c39e19432dd3a9358a0e34cb7dbf593a3533ebbb1c3468c70147db36d4213da3"
+      "sha256": "beb81b69996d6f769bf97fc710ca08c9772e4a3c75baa9e0bc2558cdad3c731b"
     },
     {
       "file": "heldout/garage/html-over-js-3.js",
-      "sha256": "9a3172d9f678c47d5fb90dc6f2b96e701cdae9bcc785d51f61c5c36b6e4ea0f1"
+      "sha256": "fad9cd61d8815cc12da3a0d6b2b461a4b5800dfd4c8547262335bf288fe658ff"
     },
     {
-      "file": "heldout/garage/htmx-1.js",
-      "sha256": "16ae31105ba480e1fc43611cb3a4af1757977a996363f43b71d779f02e14d734"
+      "file": "heldout/garage/html-over-js-4.js",
+      "sha256": "f12d72851f65c4b4a9f00ebfca00acadb6c8991d8299d191b75fa174e75b05fc"
     },
     {
-      "file": "heldout/garage/iroh-1.js",
+      "file": "heldout/garage/htmx-2.js",
+      "sha256": "b3c89416516da00ba771d54cdb03840014d3ebb97e99ec5ff5d699b500505308"
+    },
+    {
+      "file": "heldout/garage/iroh-2.js",
       "sha256": "359d6dfd135bc4d576bd79486c1cf85df861d92f214780ae5c5f46ee1a07d167"
     },
     {
-      "file": "heldout/garage/masonry-3.js",
+      "file": "heldout/garage/masonry-2.js",
       "sha256": "4ccf012e0d7d9ac8f5d18d694f8122daba60b73c82000f7d3a566f4ef23014f5"
     },
     {
-      "file": "heldout/garage/pqc-1.js",
-      "sha256": "0a506323f69806a1d3f3452144dd983295a89dbebf99fd11412fd96afa234c61"
+      "file": "heldout/garage/pqc-2.js",
+      "sha256": "90d8f0c27091d6fc7eb81f0442c8c432778f8d60dd76a4bc689512581be37013"
     },
     {
-      "file": "heldout/garage/ranges-1.js",
-      "sha256": "907d2463945c0c086aac9196301bc8603def9ce615110c86f5da50cfa9a08508"
+      "file": "heldout/garage/ranges-2.js",
+      "sha256": "cf149584c979125db2cd6491d6bffae6f2b2fad8491a869a00e8fd428bd8a209"
     },
     {
-      "file": "heldout/garage/resample-1.js",
-      "sha256": "ac57bac22d973bca26bc259b4c29397e28d95a2497de76c421480c11d6b0241d"
+      "file": "heldout/garage/resample-2.js",
+      "sha256": "49b403ec5881d6cc5b329b24e9e52b07fd9d1395d4bbf77effec693c71fb932c"
     },
     {
-      "file": "heldout/garage/round-trip-3.js",
-      "sha256": "56b554e5b047fc2c84b914a2df4c444cd6f52f5efecf5b56f71a476d10989708"
+      "file": "heldout/garage/round-trip-4.js",
+      "sha256": "4d34651d4a2ce885e08d5b345110908d87b0b3d0bf9ff3c93ccf7112dabcfcd1"
     },
     {
-      "file": "heldout/garage/safari27-1.js",
+      "file": "heldout/garage/safari27-2.js",
       "sha256": "fa2e0f5a05faec2565c3e4fcbf4b6b10c60b52032e32d4e5f7eb79a0845976ab"
     },
     {
-      "file": "heldout/garage/speculation-1.js",
-      "sha256": "07f87b9ba4fc5cf021e5c6348ab465b095dbd7cc9c2d14991ec3afc8ec2b738c"
+      "file": "heldout/garage/speculation-2.js",
+      "sha256": "88fdaa9f18e3381b9b9b2003c5c6a2d7688217d7e3df329fff18079977ac115d"
     },
     {
-      "file": "heldout/garage/tooltips-1.js",
-      "sha256": "e294d76b7fb82b846bd1cce23a93f0896fe675fc96d5f25d48f533ac92c77fbf"
+      "file": "heldout/garage/tooltips-2.js",
+      "sha256": "d60c04bf1f0ada99ef675053c741eb7fa55382070962cc514c88c8604ce0cee6"
     },
     {
       "file": "heldout/garage/vt-b-2.js",
@@ -1574,12 +1522,12 @@
       "sha256": "0c5ca4e617e251e9066b3cde9adf9b17b62d42a857b84f51f8d1e74280ae2dff"
     },
     {
-      "file": "heldout/garage/wire-1.js",
-      "sha256": "544ccccbfaaab63d20a5124405b87f59ad738b0ae05e4feff13f866000ef7243"
+      "file": "heldout/garage/wire-2.js",
+      "sha256": "564c383f91d36b6ff3205516e3f4ea64fed7a28d16c92ce9e91cb6937d4f2b6f"
     },
     {
-      "file": "heldout/garage/workers-1.js",
-      "sha256": "6245ef6b21b76a3d6a433a8dd7467aabb2f9fb5b3a8d5beb23c7c4003cce9f54"
+      "file": "heldout/garage/workers-2.js",
+      "sha256": "b95b253fb161c3b0f650b8b9cec2c8d51a3dada2eb932992cfaede58f164da3d"
     },
     {
       "file": "heldout/index-3.js",
@@ -1590,68 +1538,64 @@
       "sha256": "a5b2c701e81e8053ff5fa39274d258a59debd9ee40d1607fd380f2d41299b3b7"
     },
     {
-      "file": "heldout/lwe/dac-1.js",
-      "sha256": "4a33737f282384547adac70b4e23c1a8555dba3c67704b1ba0084f0cfe4dbae1"
+      "file": "heldout/lwe/dac-2.js",
+      "sha256": "b417f193d7ad555139f85eb6b3c3da05b1a427a88451719d281870b58fff2904"
     },
     {
-      "file": "heldout/lwe/drivers-2.js",
+      "file": "heldout/lwe/drivers-3.js",
       "sha256": "080c3154c898f4c2d3edaa0db27e3b9862d5b1b849853e39e8b7e72e81ea53a3"
     },
     {
-      "file": "heldout/lwe/encoding-1.js",
-      "sha256": "a8b86a75ce7ec57c4a8555cc9d9fa36aca88a0d8d54f1173c904ff8f05f89964"
+      "file": "heldout/lwe/encoding-2.js",
+      "sha256": "e3df547fed9c8aef42ef7b6ecaa67960f715b4a2a8a49f005dd306f8ca9465dc"
     },
     {
-      "file": "heldout/lwe/fhe-1.js",
+      "file": "heldout/lwe/fhe-2.js",
       "sha256": "1364c5ead27e8051772b0664b78109f3e6775fec2ebb9397ac64a4ec001adab9"
     },
     {
-      "file": "heldout/lwe/fuse-1.js",
+      "file": "heldout/lwe/fuse-2.js",
       "sha256": "39c22bb18c8c308348e190ff4e0e14b4f820db1ca9f5c4596c2aef881f51e85f"
     },
     {
-      "file": "heldout/lwe/knots-2.js",
+      "file": "heldout/lwe/knots-3.js",
       "sha256": "5fe802feffa0864056d3d67bae206c8ea519be04e55f643ee912b45b14f02e0b"
     },
     {
-      "file": "heldout/lwe/lean-1.js",
-      "sha256": "b168ce6953240dad7c2fcfb08b89ceb791e697fdcf741e2c3889cf07aa4f832e"
+      "file": "heldout/lwe/lean-2.js",
+      "sha256": "adbc57ab04de80a7c7d9dc4f89f59cbcbc1d9b583180c127de8b2fc98601ce95"
     },
     {
-      "file": "heldout/lwe/mpc-1.js",
-      "sha256": "6b111c625d8d62be97c640e1fc15c11576878ed3fedc04d14ad5d468897e4ca3"
+      "file": "heldout/lwe/mpc-2.js",
+      "sha256": "9a98331933e87377b4dd2fb3ebe171c265c3236bd98147dd23b3efc5efa3c722"
     },
     {
-      "file": "heldout/lwe/smoothing-1.js",
-      "sha256": "92aa0c5dcfdb455cc94ac6f53905b1f7e8cfd8932a172c8a16c4fbe9f50cc6b4"
+      "file": "heldout/lwe/smoothing-2.js",
+      "sha256": "330019fb9a242f887d320134438d105ba572873e4fc6b59061b81bd3d3d02bb4"
     },
     {
-      "file": "heldout/lwe/utf8-1.js",
-      "sha256": "5e35eaf3ba23957cc6920d782ce7be643ca20b3babc90e2d16740f0b6595d804"
-    },
-    {
-      "file": "heldout/lwe/vigenere-1.js",
-      "sha256": "23e90481b6c10f7e5e96c7aec1a3916e8e90ff2060586fc8c38f37af448f5a0e"
+      "file": "heldout/lwe/utf8-2.js",
+      "sha256": "1d886663406054a7911ffe7142e66b4143837f8a7c06f17d6175a9a1482d180a"
     },
     {
       "file": "heldout/lwe/vigenere-2.js",
-      "sha256": "773d128ef78cd3a40bb083bc73cda572d1fdd75ea715e29cc81aa27f056bf172"
+      "sha256": "bc51757a0e2cf70e46d0dd691a38c9808a0fc32377130007858fc152080fff73"
     },
     {
       "file": "heldout/lwe/vigenere-3.js",
-      "sha256": "91b70e208940ebfb89eb722a4385eaff8754818a8c3f396381c266f9a6f89e2e"
+      "sha256": "2821b1a7b84730cc0c23beb29706196869f80fbc315c8fc2af78d20253dc79f1"
+    },
+    {
+      "file": "heldout/lwe/vigenere-4.js",
+      "sha256": "efb055835b3fbb3ba126964a8aba530e372f580f904a45c0e5456bca75ba366b"
     },
     {
       "file": "heldout/pixel-peeper/index-1.js",
-      "sha256": "60a32283dd94bea21703e2b8c150769313f1ab6e3c88896ff15641d894914c1e"
+      "sha256": "694c5b56b4343bae050e824acc02a3ca677ea8d6212784648937e3af359bd490"
     },
     {
       "file": "heldout/restore-1.js",
-      "sha256": "eca37455f354e2a816b005109f01bdadcd9c522ea497893b7e6c227fc024cc53"
-    },
-    {
-      "file": "heldout/whoareyou-2.js",
-      "sha256": "829707589de2993581625b0ee8c2a03c02948edf4085aaf0c032364cc0365680"
+      "sha256": "56fcd81a70e61f2c8fcc663a207501d96e42f0df65c313cdd624f004c029bdf1"
     }
   ]
 }

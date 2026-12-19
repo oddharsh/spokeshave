@@ -7,7 +7,7 @@
   var doc = document.getElementById("rt-doc"), demo = document.getElementById("rt-demo"), proof = document.getElementById("rt-proof");
   var out = document.getElementById("rt-out"), pick = document.getElementById("rt-page");
   if (!doc || !demo || !proof || !out || !pick || !window.fetch || !window.DOMParser) return;
-  var lib = import("./md-to-html.js");
+  var lib = import("/a/md-to-html.67d2ecca.js");
   var text = function(r){ if (!r.ok) throw new Error(r.url + " answered " + r.status); return r.text(); };
   var ORIGIN = "https://aadhar.sh";
   // Grouped by hand: the first Intl call in a renderer process loads ICU data,
@@ -22,21 +22,21 @@
     var anchor = null;
     doc.querySelectorAll("h2").forEach(function(h){ if (!anchor && /^Take a page on the trip/.test(h.textContent)) anchor = h.nextElementSibling || h; });
     if (anchor) anchor.after(demo); else doc.after(demo);
-    doc.classList.remove("rt-pending");
+    doc.classList.remove("pyn");
     demo.hidden = false;
     var ms = performance.now() - t0;
     var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
     var htmlBytes = nav && nav.decodedBodySize ? nav.decodedBodySize : document.documentElement.outerHTML.length;
     doc.after(proof);
-    proof.textContent = "Measured on this visit: the HTML file was " + commas(htmlBytes) +
-      " bytes, the Markdown was " + commas(new Blob([md]).size) +
-      " bytes, and building this page from the Markdown took " + (ms < 1 ? "under 1" : Math.round(ms)) + " ms.";
+    proof.textContent = "Your browser loaded " + commas(htmlBytes) +
+      " bytes of HTML and " + commas(new Blob([md]).size) +
+      " bytes of Markdown, then built the page in " + (ms < 1 ? "under 1" : Math.round(ms)) + " ms.";
     proof.hidden = false;
     run();
   }).catch(function(e){
-    doc.classList.remove("rt-pending");
+    doc.classList.remove("pyn");
     doc.innerHTML = '<h1>There and back</h1><p></p>';
-    doc.querySelector("p").textContent = "This page is written in Markdown, and the Markdown did not load (" + e.message + "). It lives at /garage/round-trip.md.";
+    doc.querySelector("p").textContent = "This page builds from /garage/round-trip.md, but the file didn't load (" + e.message + ").";
   });
 
   var fmt = function(n){ return commas(n) + " B"; };
@@ -47,14 +47,14 @@
     a.forEach(function(w){ if (bag[w]) { hit++; bag[w]--; } });
     return a.length ? hit / a.length : 1;
   };
-  var leg = function(n, lbl){ return '<div class="rt-leg"><span class="n">' + n + '</span><span class="lbl">' + lbl + '</span></div>'; };
+  var leg = function(n, lbl){ return '<div class="bvc"><span class="n">' + n + '</span><span class="lbl">' + lbl + '</span></div>'; };
   function run(){
     var path = pick.value;
-    out.textContent = "fetching " + path + " and " + path + ".md";
+    out.textContent = "Fetching " + path + " and " + path + ".md...";
     Promise.all([fetch(path).then(text), fetch(path + ".md").then(function(r){ return r.ok ? r.text() : ""; }), lib])
       .then(function(got){
         var html = got[0], md = got[1], rebuilt = got[2].mdToHtml(md, { origin: ORIGIN });
-        if (!md) { out.textContent = path + " has no twin to rebuild"; return; }
+        if (!md) { out.textContent = path + " has no Markdown twin to rebuild."; return; }
         var page = new DOMParser().parseFromString(html, "text/html");
         // A page that renders from its own Markdown ships a frame, so its HTML
         // has no words to keep and the count would measure the frame.
@@ -65,21 +65,21 @@
           .filter(function(d){ return d[1]; }).map(function(d){ return d[1] + " " + d[0] + (d[1] === 1 ? "" : "s"); });
         content.querySelectorAll("script,style,button,input,select,textarea,label,noscript,template,svg,canvas,#luq,.title-bar,.status").forEach(function(e){ e.remove(); });
         var frag = new DOMParser().parseFromString(rebuilt, "text/html").body;
-        var kept = frame ? "HTML rebuilt here: all of this page's words" : "HTML rebuilt here, " + (recall(words(content.textContent), words(frag.textContent)) * 100).toFixed(1) + "% of words kept";
-        out.innerHTML = '<div class="rt-legs">' +
-          leg(fmt(new Blob([html]).size), frame ? "HTML as served, a frame with no page in it" : "HTML, as served") +
-          leg(fmt(new Blob([md]).size), frame ? "Markdown, the source" : "Markdown twin") +
+        var kept = frame ? "Rebuilt HTML (100% of this page's words)" : "Rebuilt HTML (" + (recall(words(content.textContent), words(frag.textContent)) * 100).toFixed(1) + "% of words kept)";
+        out.innerHTML = '<div class="j71">' +
+          leg(fmt(new Blob([html]).size), frame ? "HTML shell (prose loads from Markdown)" : "Served HTML") +
+          leg(fmt(new Blob([md]).size), frame ? "Markdown source" : "Markdown twin") +
           leg(fmt(new Blob([rebuilt]).size), kept) +
-          '</div><div class="rt-panes"><div><div class="rt-pane"><pre></pre></div><p class="rt-cap">the twin, as an agent reads it</p></div>' +
-          '<div><div class="rt-pane prose rt-rebuilt"></div><p class="rt-cap">the twin, rebuilt as HTML</p></div></div>' +
-          '<p class="rt-drop"></p>';
+          '</div><div class="pw3"><div><div class="nc2"><pre></pre></div><p class="bsc">Markdown twin (what agents read)</p></div>' +
+          '<div><div class="nc2 prose fov"></div><p class="bsc">Rebuilt HTML</p></div></div>' +
+          '<p class="lci"></p>';
         out.querySelector("pre").textContent = md;
-        out.querySelector(".rt-rebuilt").innerHTML = rebuilt;
-        out.querySelector(".rt-drop").textContent = dropped.length
-          ? "Left behind on the way down: " + dropped.join(", ") + "."
-          : "Nothing interactive on this page, so nothing was left behind on the way down.";
+        out.querySelector(".fov").innerHTML = rebuilt;
+        out.querySelector(".lci").textContent = dropped.length
+          ? "Dropped in conversion: " + dropped.join(", ") + "."
+          : "This page has 0 scripts, buttons, form controls, canvases, or SVGs to drop.";
       })
-      .catch(function(e){ out.textContent = "the trip failed: " + e.message; });
+      .catch(function(e){ out.textContent = "Round trip failed: " + e.message; });
   }
   pick.addEventListener("change", run);
 })();

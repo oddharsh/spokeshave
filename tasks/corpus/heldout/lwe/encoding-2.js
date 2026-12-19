@@ -9,7 +9,7 @@ function initWhenNear(id, fn, margin      ) {
   observer.observe(target);
 }
 
-initWhenNear("demo-bpp", function(){var PX=400*266,body=document.getElementById('bpp-body');if(!body)return;var rows                                                            =[{k:'PNG',f:'lossless',u:'/garage/enc/c-png.png'},{k:'JPEG',f:'baseline q82',u:'/garage/enc/c-sips82.jpg'},{k:'jpegli',f:'q82',u:'/garage/enc/c-jl82.jpg'},{k:'zenjpeg',f:'q84 · shipped',u:'/garage/enc/c-zc84.jpg'},{k:'WebP',f:'q80',u:'/garage/enc/c-wp80.webp'},{k:'AVIF',f:'q63',u:'/garage/enc/c-av63.avif'}];void Promise.all(rows.map(function(r){return fetch(r.u+'?v=2').then(function(x){return x.blob()}).then(function(b){r.bytes=b.size;return r}).catch(function(){r.bytes=null;return r})})).then(function(rs){var png=(rs[0].bytes)||1;var lossy=rs.slice(1).map(function(r){return r.bytes}).filter(function(n){return n!=null});var min=lossy.length?Math.min.apply(null,lossy):0;body.innerHTML=rs.map(function(r){if(r.bytes==null)return'';var kb=(r.bytes/1024).toFixed(1),bpp=(r.bytes/PX).toFixed(2),pct=Math.round(r.bytes/png*100);var w=(r.bytes===min)?' class="win"':'';return'<tr'+w+'><td><b>'+r.k+'</b> <span class="dim">'+r.f+'</span></td><td class="mono">'+kb+' KB</td><td class="mono">'+bpp+'</td><td class="mono">'+pct+'%</td></tr>'}).join('')})}, 100);
+initWhenNear("demo-bpp", function(){var PX=400*266,body=document.getElementById('bpp-body');if(!body)return;var rows                                                            =[{k:'PNG',f:'lossless',u:'/garage/enc/c-png.png'},{k:'JPEG',f:'baseline q82',u:'/garage/enc/c-sips82.jpg'},{k:'jpegli',f:'q82',u:'/garage/enc/c-jl82.jpg'},{k:'zenjpeg',f:'q84 · shipped',u:'/garage/enc/c-zc84.jpg'},{k:'WebP',f:'q80',u:'/garage/enc/c-wp80.webp'},{k:'AVIF',f:'q63',u:'/garage/enc/c-av63.avif'}];void Promise.all(rows.map(function(r){return fetch(r.u+'?v=2').then(function(x){return x.blob()}).then(function(b){r.bytes=b.size;return r}).catch(function(){r.bytes=null;return r})})).then(function(rs){var png=(rs[0].bytes)||1;var lossy=rs.slice(1).map(function(r){return r.bytes}).filter(function(n){return n!=null});var min=lossy.length?Math.min.apply(null,lossy):0;body.innerHTML=rs.map(function(r){if(r.bytes==null)return'';var kb=(r.bytes/1024).toFixed(1),bpp=(r.bytes/PX).toFixed(2),pct=Math.round(r.bytes/png*100);var w=(r.bytes===min)?' class="win"':'';return'<tr'+w+'><td><b>'+r.k+'</b> <span class="dim">'+r.f+'</span></td><td class="b3g">'+kb+' KB</td><td class="b3g">'+bpp+'</td><td class="b3g">'+pct+'%</td></tr>'}).join('')})}, 100);
 
 // ── Demo: chroma subsampling (4:4:4 vs 4:2:2 vs 4:2:0) ────────────────
 // The eye resolves brightness (luma) far better than color (chroma), so codecs
@@ -244,9 +244,9 @@ function progressiveDemo(id        ) {
         if (cut < f.length) { bytes = new Uint8Array(cut + 2); bytes.set(f.subarray(0, cut)); bytes[cut] = 0xff; bytes[cut + 1] = 0xd9; }
         const t = ++ticket[k];
         createImageBitmap(new Blob([bytes], { type: "image/jpeg" })).then(function (bm) {
-          if (t === ticket[k]) { ctx.drawImage(bm, 0, 0, cv.width, cv.height); p.classList.remove("pj-none"); }
+          if (t === ticket[k]) { ctx.drawImage(bm, 0, 0, cv.width, cv.height); p.classList.remove("mvi"); }
           bm.close();
-        }, function () { if (t === ticket[k]) p.classList.add("pj-none"); });
+        }, function () { if (t === ticket[k]) p.classList.add("mvi"); });
       });
       table();
     }
@@ -255,8 +255,8 @@ function progressiveDemo(id        ) {
       body.textContent = "";
       sc.forEach(function (s, j) {
         const tr = document.createElement("tr");
-        tr.className = n >= s.end ? "pj-done" : n > s.data ? "pj-part" : "pj-wait";
-        if (j === info[k].gate && sc.length > 1) tr.className += " pj-gate";
+        tr.className = n >= s.end ? "l1c" : n > s.data ? "py5" : "uct";
+        if (j === info[k].gate && sc.length > 1) tr.className += " kla";
         [String(j + 1), s.comps.join(" "), scanLabel(s), Math.round(s.at / files[k].length * 100) + "%"].forEach(function (t) {
           const td = document.createElement("td");
           td.textContent = t;
@@ -283,7 +283,7 @@ function progressiveDemo(id        ) {
       btn.addEventListener("click", function () { range.value = btn.getAttribute("data-pj-jump") || "0"; paint(); });
     });
     paint();
-  }).catch(function () { root.classList.add("pj-failed"); });
+  }).catch(function () { root.classList.add("sh1"); });
 }
 
 initWhenNear("demo-progressive", function () { progressiveDemo("pj-lwe"); });

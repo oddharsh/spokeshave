@@ -96,7 +96,7 @@
     const g = Array.isArray(h.g) ? `<polyline class="g" points="${points(h.g)}"/>` : "";
     const b = Array.isArray(h.b) ? `<polyline class="b" points="${points(h.b)}"/>` : "";
 
-    return `<svg class="hist-svg" viewBox="0 0 ${n - 1} 32" preserveAspectRatio="none">${luma}${r}${g}${b}</svg>`;
+    return `<svg class="az" viewBox="0 0 ${n - 1} 32" preserveAspectRatio="none">${luma}${r}${g}${b}</svg>`;
   };
 
   // focal length is stored as the 35mm-equivalent (FocalLengthIn35mmFormat
@@ -119,7 +119,7 @@
   // indicator.
   const flashBolt = (raw) => {
     if (!raw || !/\bFired\b|\bOn\b/i.test(raw)) return "";
-    return `<span class="flash-bolt" title="${raw.replace(/"/g, "&quot;")}"><svg viewBox="0 0 12 16" width="11" height="14"><path d="M10 1 L4 1 L2 9 L6 9 L3 15 L11 7 L7 7 Z" fill="currentColor"/></svg></span>`;
+    return `<span class="bkp" title="${raw.replace(/"/g, "&quot;")}"><svg viewBox="0 0 12 16" width="11" height="14"><path d="M10 1 L4 1 L2 9 L6 9 L3 15 L11 7 L7 7 Z" fill="currentColor"/></svg></span>`;
   };
 
   // Fuji LCD: build readout from real data-* attrs. data-histogram is
@@ -147,12 +147,12 @@
       <div class="histogram">${renderHistogramSvg(HIST[a.stem])}</div>
       <div class="body">
         <div class="stem">${a.stem}.jpg ${flashBolt(a.flash)}</div>
-        <div class="meta-line">${fmtDate(a.date)} &middot; ${a.dims}</div>
-        ${lensLine ? `<div class="meta-line">${lensLine}</div>` : ""}
+        <div class="mw">${fmtDate(a.date)} &middot; ${a.dims}</div>
+        ${lensLine ? `<div class="mw">${lensLine}</div>` : ""}
         <div class="exposure">S.S.${a.ss}  ${a.aper}  ISO${a.iso}</div>
         <div class="ev-comp">&boxbox; ${a.ev} EV</div>
-        <div class="recipe-grid">${cells}</div>
-        <div class="footer-row"><span>1/2</span><span>&blacktriangle; NEXT</span><span>DISP BACK</span></div>
+        <div class="ve4">${cells}</div>
+        <div class="av"><span>1/2</span><span>&blacktriangle; NEXT</span><span>DISP BACK</span></div>
       </div>
     `;
   };
@@ -192,11 +192,11 @@
      .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
     return `
       <div class="header"><span>${a.stem}.jpg</span>${flashBolt(a.flash)}</div>
-      <div class="histogram-frame">${renderHistogramSvg(HIST[a.stem])}</div>
+      <div class="wnn">${renderHistogramSvg(HIST[a.stem])}</div>
       <div class="body">
         <div class="exposure">${a.ss}  ${a.aper}  ISO ${a.iso}</div>
-        <div class="meta-strip">${a.ev} EV &middot; ${a.dims}</div>
-        <dl class="recipe-rows">${rows}</dl>
+        <div class="e8">${a.ev} EV &middot; ${a.dims}</div>
+        <dl class="b4">${rows}</dl>
       </div>
       <div class="footer"><span>${fmtDate(a.date)}</span><span>EXIF</span></div>
     `;
@@ -227,9 +227,9 @@
   const renderBalloon = (slot) => {
     const title  = slot.querySelector(".title")?.textContent || "";
     const artist = slot.querySelector(".artist")?.textContent || "";
-    return `<div class="bln-title">${esc(title)}</div>` +
-           `<div class="bln-artist">${esc(artist)}</div>` +
-           `<div class="bln-meta">in the aadhar.sh rotation</div>`;
+    return `<div class="qq">${esc(title)}</div>` +
+           `<div class="qs">${esc(artist)}</div>` +
+           `<div class="su">in the aadhar.sh rotation</div>`;
   };
 
   attach({

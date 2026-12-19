@@ -9,9 +9,9 @@
     Promise.all([ok(a), ok(b), ok(c)]).then(function(r){
       var picked = c.currentSrc && c.currentSrc.indexOf("demo-av2") >= 0 ? "the AV2 source" : "the WebP fallback";
       var s = "AV1: <b>" + (r[0] ? "drew" : "broken") + "</b>. AV2: <b>" + (r[1] ? "drew" : "broken") + "</b>. With a fallback, your browser chose " + picked + ", which <b>" + (r[2] ? "drew" : "broke") + "</b>.";
-      if (r[1]) s += " Your browser decodes AV2, which none did when this was written.";
-      else if (!r[2] && picked === "the AV2 source") s += " That's the trap: the type matched, the decode failed, and the fallback never loaded.";
-      else if (!r[0]) s += " This browser doesn't decode AVIF at all, so the fallback did its job.";
+      if (r[1]) s += " Your browser decodes AV2, which wasn't supported when I wrote this page.";
+      else if (!r[2] && picked === "the AV2 source") s += " Your browser matched image/avif, failed to decode the file, and didn't load the fallback.";
+      else if (!r[0]) s += " Your browser doesn't decode AVIF, so it loaded the WebP fallback.";
       out.innerHTML = s;
     });
   }
@@ -27,15 +27,15 @@
 
   // The figures: a click flips AV1 and AV2 in place, and the source sits behind
   // its own hold button, so a quick back and forth never passes through it.
-  var figs = document.querySelectorAll(".av2-fig");
+  var figs = document.querySelectorAll(".y4");
   for (var i = 0; i < figs.length; i++) (function(fig){
-    var imgs = fig.querySelectorAll(".av2-stack img"), k = 1, held = false;
+    var imgs = fig.querySelectorAll(".ef img"), k = 1, held = false;
     if (imgs.length !== 3) return;
-    var tag = document.createElement("p"); tag.className = "av2-tag";
+    var tag = document.createElement("p"); tag.className = "vf";
     var btn = document.createElement("button"); btn.type = "button"; btn.className = "xp-button compact"; btn.textContent = "Hold to see the source";
     var show = function(){ var n = held ? 0 : k; for (var j = 0; j < 3; j++) imgs[j].className = j === n ? "on" : ""; tag.textContent = imgs[n].getAttribute("data-label") + (held ? "" : " (click to flip AV1 and AV2)"); };
-    fig.classList.add("flip"); fig.insertBefore(tag, fig.firstChild); fig.querySelector(".av2-stack").after(btn); show();
-    fig.querySelector(".av2-stack").addEventListener("click", function(){ k = 3 - k; show(); });
+    fig.classList.add("flip"); fig.insertBefore(tag, fig.firstChild); fig.querySelector(".ef").after(btn); show();
+    fig.querySelector(".ef").addEventListener("click", function(){ k = 3 - k; show(); });
     hold(btn, function(on){ held = on; show(); });
     // A lazy image that is display:none is never near the viewport, so the two
     // hidden frames would never fetch and the first flip would show a blank.
@@ -56,7 +56,7 @@
     if (typeof Worker === "undefined" || typeof WebAssembly === "undefined") { run.textContent = "This browser has no WebAssembly or no workers, so the decoder can't run here."; return; }
     go.disabled = true;
     run.textContent = "Fetching the decoder...";
-    var worker = new Worker("/garage/av2-decode.js", { type: "module" }), waiting = {}, next = 0, queue = Promise.resolve();
+    var worker = new Worker("/a/av2-decode.bd53928f.js", { type: "module" }), waiting = {}, next = 0, queue = Promise.resolve();
     worker.onmessage = function(e){ var p = waiting[e.data.id]; delete waiting[e.data.id]; if (e.data.error) p.reject(new Error(e.data.error)); else p.resolve(e.data); };
     worker.onerror = function(){ run.textContent = "The decoder failed to start in this browser."; go.disabled = false; };
     // one at a time: the worker is one thread, and a queue reads clearer in the times
@@ -71,8 +71,8 @@
 
     // The viewer: AV1 and AV2 for one sample, flipped in one frame or side by
     // side in two that pan together. The source is a hold, never a flip state.
-    var v = document.getElementById("av2v"), stage = v.querySelector(".av2v-stage"), cap = v.querySelector(".av2v-cap");
-    var picks = v.querySelectorAll(".av2v-pick"), panes = v.querySelectorAll(".av2v-pane"), ports = v.querySelectorAll(".av2v-port");
+    var v = document.getElementById("av2v"), stage = v.querySelector(".gd"), cap = v.querySelector(".u5");
+    var picks = v.querySelectorAll(".hq"), panes = v.querySelectorAll(".e5"), ports = v.querySelectorAll(".pg");
     var st = { view: "flip", zoom: "1", flip: "av2", held: false, wantSrc: false, pick: null }, pending = {}, done = {};
     // one decode per sample, however often it is picked; a failure can retry
     var get = function(btn){
@@ -98,14 +98,14 @@
         if (s === "av2" && !done[p.getAttribute("data-stem")]) t += ", decoding...";
         if (st.view === "flip" && !st.held) t += " (click or Space to flip)";
         pane.setAttribute("data-show", s);
-        pane.querySelector(".av2v-label").textContent = t;
+        pane.querySelector(".v2").textContent = t;
       });
     };
     // Keep the same point centred when the zoom or the frame width changes.
     var setZoom = function(z){
       var ref = ports[0], cx = (ref.scrollLeft + ref.clientWidth / 2) / ref.scrollWidth, cy = (ref.scrollTop + ref.clientHeight / 2) / ref.scrollHeight;
       st.zoom = z; press("data-zoom", z);
-      each(v.querySelectorAll(".av2v-layer"), function(l){ l.style.width = z === "fit" ? "100%" : 600 * Number(z) + "px"; });
+      each(v.querySelectorAll(".g0"), function(l){ l.style.width = z === "fit" ? "100%" : 600 * Number(z) + "px"; });
       each(ports, function(port){ port.scrollLeft = cx * port.scrollWidth - port.clientWidth / 2; port.scrollTop = cy * port.scrollHeight - port.clientHeight / 2; });
     };
     var select = function(btn){
@@ -131,7 +131,7 @@
       st.wantSrc = true;
       each(panes, function(pane){
         var img = pane.querySelector(".src");
-        if (!img) { img = document.createElement("img"); img.className = "src"; img.width = img.height = 600; img.decoding = "async"; pane.querySelector(".av2v-layer").appendChild(img); }
+        if (!img) { img = document.createElement("img"); img.className = "src"; img.width = img.height = 600; img.decoding = "async"; pane.querySelector(".g0").appendChild(img); }
         if (img.getAttribute("src") !== url(st.pick, "src")) { img.src = url(st.pick, "src"); img.alt = st.pick.getAttribute("data-alt"); }
       });
     };

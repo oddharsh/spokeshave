@@ -37,7 +37,7 @@
              '<span class="n">' + v.toFixed(2) + '</span><br><span class="lbl">' + label + '</span></div>';
     };
     el.innerHTML = cell(canvasMean, "canvas drawImage") + cell(linMean, "averaged over light") +
-      '<div class="cell" style="text-align:left;max-width:16em"><span class="lbl">The correct answer is 187.5. ' +
-      'Your browser reports ' + canvasMean.toFixed(2) + ', which is the average of the codes rather than of the light.</span></div>';
+      '<div class="cell" style="text-align:left;max-width:16em"><span class="lbl">The exact answer is 187.5 (188 after 8-bit rounding). ' +
+      'Your browser reports ' + canvasMean.toFixed(2) + ' because canvas averages gamma-encoded sRGB codes.</span></div>';
   }
 })();

@@ -2,7 +2,7 @@
  {
   "rel": "hoist.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/hoist.js",
   "parse_module": true,
   "set": "tuned"
@@ -10,7 +10,7 @@
  {
   "rel": "webmcp.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/webmcp.js",
   "parse_module": true,
   "set": "tuned"
@@ -18,7 +18,7 @@
  {
   "rel": "nav-run.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/nav-run.js",
   "parse_module": true,
   "set": "tuned"
@@ -26,7 +26,7 @@
  {
   "rel": "nav-tray.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/nav-tray.js",
   "parse_module": true,
   "set": "tuned"
@@ -34,7 +34,7 @@
  {
   "rel": "nav-pipes.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/nav-pipes.js",
   "parse_module": true,
   "set": "tuned"
@@ -42,7 +42,7 @@
  {
   "rel": "nav-tips.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/nav-tips.js",
   "parse_module": true,
   "set": "tuned"
@@ -106,7 +106,7 @@
  {
   "rel": "lens-webmcp.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/lens-webmcp.js",
   "parse_module": true,
   "set": "tuned"
@@ -114,7 +114,7 @@
  {
   "rel": "lens.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/lens.js",
   "parse_module": false,
   "set": "tuned"
@@ -122,7 +122,7 @@
  {
   "rel": "tooltip.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/tooltip.js",
   "parse_module": true,
   "set": "tuned"
@@ -130,7 +130,7 @@
  {
   "rel": "infotip.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/infotip.js",
   "parse_module": true,
   "set": "tuned"
@@ -170,7 +170,7 @@
  {
   "rel": "lens-boot.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/lens-boot.js",
   "parse_module": false,
   "set": "tuned"
@@ -178,7 +178,7 @@
  {
   "rel": "serendipity.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/serendipity.js",
   "parse_module": false,
   "set": "tuned"
@@ -186,7 +186,7 @@
  {
   "rel": "quiz.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/quiz.js",
   "parse_module": false,
   "set": "tuned"
@@ -194,7 +194,7 @@
  {
   "rel": "notepad.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/notepad.js",
   "parse_module": false,
   "set": "tuned"
@@ -202,7 +202,7 @@
  {
   "rel": "photos-view.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/photos-view.js",
   "parse_module": false,
   "set": "tuned"
@@ -210,7 +210,7 @@
  {
   "rel": "lwe/ask.js",
   "kind": "js",
-  "module": false,
+  "module": true,
   "source": "tasks/corpus/tuned/lwe/ask.js",
   "parse_module": false,
   "set": "tuned"
@@ -223,23 +223,9 @@
   "set": "tuned"
  },
  {
-  "rel": "infotip.css",
+  "rel": "tooltip.css",
   "kind": "css",
-  "source": "tasks/corpus/tuned/infotip.css",
-  "parse_module": false,
-  "set": "tuned"
- },
- {
-  "rel": "luna.css",
-  "kind": "css",
-  "source": "tasks/corpus/tuned/luna.css",
-  "parse_module": false,
-  "set": "tuned"
- },
- {
-  "rel": "lwe-base.css",
-  "kind": "css",
-  "source": "tasks/corpus/tuned/lwe-base.css",
+  "source": "tasks/corpus/tuned/tooltip.css",
   "parse_module": false,
   "set": "tuned"
  },
@@ -258,9 +244,9 @@
   "set": "tuned"
  },
  {
-  "rel": "prose.css",
+  "rel": "infotip.css",
   "kind": "css",
-  "source": "tasks/corpus/tuned/prose.css",
+  "source": "tasks/corpus/tuned/infotip.css",
   "parse_module": false,
   "set": "tuned"
  },
@@ -272,9 +258,23 @@
   "set": "tuned"
  },
  {
-  "rel": "tooltip.css",
+  "rel": "luna.css",
   "kind": "css",
-  "source": "tasks/corpus/tuned/tooltip.css",
+  "source": "tasks/corpus/tuned/luna.css",
+  "parse_module": false,
+  "set": "tuned"
+ },
+ {
+  "rel": "lwe-base.css",
+  "kind": "css",
+  "source": "tasks/corpus/tuned/lwe-base.css",
+  "parse_module": false,
+  "set": "tuned"
+ },
+ {
+  "rel": "prose.css",
+  "kind": "css",
+  "source": "tasks/corpus/tuned/prose.css",
   "parse_module": false,
   "set": "tuned"
  },
@@ -853,177 +853,177 @@
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-av2.42525489.json",
+  "rel": "a/quiz-garage-av2.42c3561b.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-av2.42525489.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-av2.42c3561b.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-chunks.4885c6cd.json",
+  "rel": "a/quiz-garage-chunks.5667f610.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-chunks.4885c6cd.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-chunks.5667f610.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-cloudflare.65d969e3.json",
+  "rel": "a/quiz-garage-cloudflare.45319e81.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-cloudflare.65d969e3.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-cloudflare.45319e81.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-coffee-races.f726d3c9.json",
+  "rel": "a/quiz-garage-coffee-races.2725a680.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-coffee-races.f726d3c9.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-coffee-races.2725a680.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-compression.5e28c23a.json",
+  "rel": "a/quiz-garage-compression.af76a0e4.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-compression.5e28c23a.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-compression.af76a0e4.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-controls.7a7c378b.json",
+  "rel": "a/quiz-garage-controls.de0dbd88.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-controls.7a7c378b.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-controls.de0dbd88.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-dictionary.dd12346c.json",
+  "rel": "a/quiz-garage-dictionary.be200875.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-dictionary.dd12346c.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-dictionary.be200875.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-encoding.101ca83f.json",
+  "rel": "a/quiz-garage-encoding.c5a5a2ba.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-encoding.101ca83f.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-encoding.c5a5a2ba.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-horizon.3b3d9e32.json",
+  "rel": "a/quiz-garage-horizon.49013d9e.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-horizon.3b3d9e32.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-horizon.49013d9e.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-html-over-js.b0f44735.json",
+  "rel": "a/quiz-garage-html-over-js.d1a27744.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-html-over-js.b0f44735.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-html-over-js.d1a27744.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-htmx.d392fc8e.json",
+  "rel": "a/quiz-garage-htmx.ced4556b.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-htmx.d392fc8e.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-htmx.ced4556b.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-ig-prep.786eb03c.json",
+  "rel": "a/quiz-garage-ig-prep.c7d1ab18.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-ig-prep.786eb03c.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-ig-prep.c7d1ab18.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-iroh.360e9e58.json",
+  "rel": "a/quiz-garage-iroh.59a03e99.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-iroh.360e9e58.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-iroh.59a03e99.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-masonry.18d31bd8.json",
+  "rel": "a/quiz-garage-masonry.3c596d12.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-masonry.18d31bd8.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-masonry.3c596d12.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-pqc.1563c450.json",
+  "rel": "a/quiz-garage-pqc.f81fa26b.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-pqc.1563c450.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-pqc.f81fa26b.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-ranges.e9fcc26f.json",
+  "rel": "a/quiz-garage-ranges.d8876b0a.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-ranges.e9fcc26f.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-ranges.d8876b0a.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-resample.fd661d5b.json",
+  "rel": "a/quiz-garage-resample.699b8fa1.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-resample.fd661d5b.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-resample.699b8fa1.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-round-trip.1aaaac44.json",
+  "rel": "a/quiz-garage-round-trip.329c6b3e.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-round-trip.1aaaac44.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-round-trip.329c6b3e.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-safari27.bae68940.json",
+  "rel": "a/quiz-garage-safari27.ac2e016d.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-safari27.bae68940.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-safari27.ac2e016d.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-scroll.c33e54ea.json",
+  "rel": "a/quiz-garage-scroll.c6df80f6.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-scroll.c33e54ea.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-scroll.c6df80f6.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-speculation.02c3f0bf.json",
+  "rel": "a/quiz-garage-speculation.021eaba5.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-speculation.02c3f0bf.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-speculation.021eaba5.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-tooltips.1077e3e5.json",
+  "rel": "a/quiz-garage-tooltips.be0fc432.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-tooltips.1077e3e5.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-tooltips.be0fc432.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-useragent.6213052b.json",
+  "rel": "a/quiz-garage-useragent.c6f64377.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-useragent.6213052b.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-useragent.c6f64377.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-wire.a0b9eba9.json",
+  "rel": "a/quiz-garage-wire.b70d2668.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-wire.a0b9eba9.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-wire.b70d2668.json",
   "parse_module": false,
   "set": "tuned"
  },
  {
-  "rel": "a/quiz-garage-workers.0e16185b.json",
+  "rel": "a/quiz-garage-workers.fe087f2d.json",
   "kind": "json",
-  "source": "tasks/corpus/tuned/a/quiz-garage-workers.0e16185b.json",
+  "source": "tasks/corpus/tuned/a/quiz-garage-workers.fe087f2d.json",
   "parse_module": false,
   "set": "tuned"
  },
@@ -2513,58 +2513,58 @@
   "set": "study"
  },
  {
-  "rel": "heldout/garage/av2-1.js",
+  "rel": "heldout/garage/av2-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/av2-1.js",
+  "source": "tasks/corpus/heldout/garage/av2-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/garage/chunks-1.js",
+  "rel": "heldout/garage/chunks-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/chunks-1.js",
+  "source": "tasks/corpus/heldout/garage/chunks-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/garage/cloudflare-1.js",
+  "rel": "heldout/garage/cloudflare-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/cloudflare-1.js",
+  "source": "tasks/corpus/heldout/garage/cloudflare-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/garage/coffee-races-1.js",
+  "rel": "heldout/garage/coffee-races-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/coffee-races-1.js",
+  "source": "tasks/corpus/heldout/garage/coffee-races-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/garage/controls-1.js",
+  "rel": "heldout/garage/controls-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/controls-1.js",
+  "source": "tasks/corpus/heldout/garage/controls-2.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/garage/dictionary-1.js",
+  "rel": "heldout/garage/dictionary-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/dictionary-1.js",
+  "source": "tasks/corpus/heldout/garage/dictionary-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/garage/encoding-1.js",
+  "rel": "heldout/garage/encoding-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/encoding-1.js",
+  "source": "tasks/corpus/heldout/garage/encoding-2.js",
   "parse_module": false,
   "set": "study"
  },
@@ -2573,14 +2573,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-1.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-2.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-2.js",
   "parse_module": false,
   "set": "study"
  },
@@ -2601,110 +2593,6 @@
   "set": "study"
  },
  {
-  "rel": "heldout/garage/horizon-5.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-5.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-6.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-6.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-7.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-7.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-8.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-8.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-9.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-9.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-10.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-10.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-11.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-11.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-12.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-12.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-13.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-13.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-14.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-14.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-15.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-15.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/horizon-16.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/horizon-16.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
-  "rel": "heldout/garage/html-over-js-1.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/garage/html-over-js-1.js",
-  "parse_module": false,
-  "set": "study"
- },
- {
   "rel": "heldout/garage/html-over-js-2.js",
   "kind": "js",
   "module": false,
@@ -2721,82 +2609,90 @@
   "set": "study"
  },
  {
-  "rel": "heldout/garage/htmx-1.js",
+  "rel": "heldout/garage/html-over-js-4.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/htmx-1.js",
+  "source": "tasks/corpus/heldout/garage/html-over-js-4.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/garage/iroh-1.js",
+  "rel": "heldout/garage/htmx-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/iroh-1.js",
+  "source": "tasks/corpus/heldout/garage/htmx-2.js",
+  "parse_module": false,
+  "set": "study"
+ },
+ {
+  "rel": "heldout/garage/iroh-2.js",
+  "kind": "js",
+  "module": false,
+  "source": "tasks/corpus/heldout/garage/iroh-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/garage/masonry-3.js",
+  "rel": "heldout/garage/masonry-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/masonry-3.js",
+  "source": "tasks/corpus/heldout/garage/masonry-2.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/garage/pqc-1.js",
+  "rel": "heldout/garage/pqc-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/pqc-1.js",
+  "source": "tasks/corpus/heldout/garage/pqc-2.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/garage/ranges-1.js",
+  "rel": "heldout/garage/ranges-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/ranges-1.js",
+  "source": "tasks/corpus/heldout/garage/ranges-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/garage/resample-1.js",
+  "rel": "heldout/garage/resample-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/resample-1.js",
+  "source": "tasks/corpus/heldout/garage/resample-2.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/garage/round-trip-3.js",
+  "rel": "heldout/garage/round-trip-4.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/round-trip-3.js",
+  "source": "tasks/corpus/heldout/garage/round-trip-4.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/garage/safari27-1.js",
+  "rel": "heldout/garage/safari27-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/safari27-1.js",
+  "source": "tasks/corpus/heldout/garage/safari27-2.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/garage/speculation-1.js",
+  "rel": "heldout/garage/speculation-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/speculation-1.js",
+  "source": "tasks/corpus/heldout/garage/speculation-2.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/garage/tooltips-1.js",
+  "rel": "heldout/garage/tooltips-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/tooltips-1.js",
+  "source": "tasks/corpus/heldout/garage/tooltips-2.js",
   "parse_module": false,
   "set": "study"
  },
@@ -2817,18 +2713,18 @@
   "set": "study"
  },
  {
-  "rel": "heldout/garage/wire-1.js",
+  "rel": "heldout/garage/wire-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/wire-1.js",
+  "source": "tasks/corpus/heldout/garage/wire-2.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/garage/workers-1.js",
+  "rel": "heldout/garage/workers-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/garage/workers-1.js",
+  "source": "tasks/corpus/heldout/garage/workers-2.js",
   "parse_module": false,
   "set": "study"
  },
@@ -2849,92 +2745,84 @@
   "set": "heldout"
  },
  {
-  "rel": "heldout/lwe/dac-1.js",
+  "rel": "heldout/lwe/dac-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/lwe/dac-1.js",
+  "source": "tasks/corpus/heldout/lwe/dac-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/lwe/drivers-2.js",
+  "rel": "heldout/lwe/drivers-3.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/lwe/drivers-2.js",
+  "source": "tasks/corpus/heldout/lwe/drivers-3.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/lwe/encoding-1.js",
+  "rel": "heldout/lwe/encoding-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/lwe/encoding-1.js",
+  "source": "tasks/corpus/heldout/lwe/encoding-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/lwe/fhe-1.js",
+  "rel": "heldout/lwe/fhe-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/lwe/fhe-1.js",
+  "source": "tasks/corpus/heldout/lwe/fhe-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/lwe/fuse-1.js",
+  "rel": "heldout/lwe/fuse-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/lwe/fuse-1.js",
+  "source": "tasks/corpus/heldout/lwe/fuse-2.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/lwe/knots-2.js",
+  "rel": "heldout/lwe/knots-3.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/lwe/knots-2.js",
+  "source": "tasks/corpus/heldout/lwe/knots-3.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/lwe/lean-1.js",
+  "rel": "heldout/lwe/lean-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/lwe/lean-1.js",
+  "source": "tasks/corpus/heldout/lwe/lean-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/lwe/mpc-1.js",
+  "rel": "heldout/lwe/mpc-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/lwe/mpc-1.js",
+  "source": "tasks/corpus/heldout/lwe/mpc-2.js",
   "parse_module": false,
   "set": "study"
  },
  {
-  "rel": "heldout/lwe/smoothing-1.js",
+  "rel": "heldout/lwe/smoothing-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/lwe/smoothing-1.js",
+  "source": "tasks/corpus/heldout/lwe/smoothing-2.js",
   "parse_module": false,
   "set": "heldout"
  },
  {
-  "rel": "heldout/lwe/utf8-1.js",
+  "rel": "heldout/lwe/utf8-2.js",
   "kind": "js",
   "module": false,
-  "source": "tasks/corpus/heldout/lwe/utf8-1.js",
+  "source": "tasks/corpus/heldout/lwe/utf8-2.js",
   "parse_module": false,
   "set": "heldout"
- },
- {
-  "rel": "heldout/lwe/vigenere-1.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/lwe/vigenere-1.js",
-  "parse_module": false,
-  "set": "study"
  },
  {
   "rel": "heldout/lwe/vigenere-2.js",
@@ -2953,6 +2841,14 @@
   "set": "study"
  },
  {
+  "rel": "heldout/lwe/vigenere-4.js",
+  "kind": "js",
+  "module": false,
+  "source": "tasks/corpus/heldout/lwe/vigenere-4.js",
+  "parse_module": false,
+  "set": "study"
+ },
+ {
   "rel": "heldout/pixel-peeper/index-1.js",
   "kind": "js",
   "module": false,
@@ -2967,13 +2863,5 @@
   "source": "tasks/corpus/heldout/restore-1.js",
   "parse_module": false,
   "set": "heldout"
- },
- {
-  "rel": "heldout/whoareyou-2.js",
-  "kind": "js",
-  "module": false,
-  "source": "tasks/corpus/heldout/whoareyou-2.js",
-  "parse_module": false,
-  "set": "study"
  }
 ]

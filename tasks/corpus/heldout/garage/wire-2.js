@@ -6,7 +6,7 @@
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>]/g, function(c){ return c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&gt;"; }); }
   if (btn) btn.addEventListener("click", async function(){
     btn.disabled = true;
-    out.innerHTML = "<p class=\"note\" style=\"margin:6px 0\">two GETs each against /reading and /ledger/lines.html&hellip;</p>";
+    out.innerHTML = "<p class=\"note\" style=\"margin:6px 0\">2 GETs each against /reading and /ledger/lines.html&hellip;</p>";
     var rows = "";
     for (var path of ["/reading", "/ledger/lines.html"]) {
       var vals = [];
@@ -20,7 +20,7 @@
       rows += "<tr><td class=\"m\">" + esc(path) + "</td><td class=\"m\">" + esc(vals[0]) + "</td><td class=\"m\">" + esc(vals[1]) + "</td></tr>";
     }
     out.innerHTML = "<table class=\"cmp\"><thead><tr><th>path</th><th>1st GET</th><th>2nd GET</th></tr></thead><tbody>" + rows + "</tbody></table>" +
-      "<p class=\"note\" style=\"margin:6px 0 0\">On a hit the worker never re-rendered the page; the colo answered. The header is set by the site's <code>cachedRender</code> wrapper, so <code>(none)</code> means a route outside the cache layer.</p>";
+      "<p class=\"note\" style=\"margin:6px 0 0\">On a hit, the colo answered without re-rendering in the Worker. The <code>cachedRender</code> wrapper sets <code>x-edge-cache</code>, so <code>(none)</code> marks a route outside that cache layer.</p>";
     btn.disabled = false;
   });
 })();

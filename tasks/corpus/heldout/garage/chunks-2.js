@@ -7,9 +7,9 @@
     "A resto-mod keeps the soul and swaps the guts: a 1973 air-cooled body over " +
     "a modern flat-six, period dials lit by hidden LEDs. This site is the same " +
     "idea applied to a personal homepage, a 2003 Outlook-Express shell over a " +
-    "2026 edge runtime. Content-addressing is the quiet engine underneath: every " +
-    "photo is named by what it is, not where it lives, so the cache can trust it " +
-    "forever and an edit only touches what actually changed.";
+    "2026 edge runtime. Content-addressing names every photo by its bytes, so " +
+    "the cache keeps it as long as those bytes match and an edit only re-sends " +
+    "what changed.";
 
   // deterministic 256-entry gear table (xorshift32), no Math.random (stable build)
   var GEAR = (function () {
@@ -93,7 +93,7 @@
     var changed = 0, dbytes = 0;
     chunks.forEach(function (c) { if (!v1set.has(c.hash)) { changed++; dbytes += c.len; } });
     var pct = totalBytes ? Math.round((dbytes / totalBytes) * 100) : 0;
-    var cls = pct > 50 ? "delta-bad" : "delta-good";
+    var cls = pct > 50 ? "fz" : "kb";
     return chunks.length + " chunks · " + (chunks.length - changed) + " shared · " +
       "<span class='" + cls + "'>re-send " + dbytes + " B (" + pct + "%)</span>";
   }
@@ -172,7 +172,7 @@
     var avg = Math.round(buf.length / cd.length);
     fileS.innerHTML = "<b>" + esc(file.name) + "</b> · " + (buf.length / 1024).toFixed(1) + " KB · " +
       cd.length + " chunks (avg " + avg + " B) · " + unique + " unique" +
-      (dupBytes ? " · <span class='delta-good'>dedup saves " + (dupBytes / 1024).toFixed(1) + " KB</span>" : "") +
+      (dupBytes ? " · <span class='kb'>dedup saves " + (dupBytes / 1024).toFixed(1) + " KB</span>" : "") +
       (cd.length > 80 ? " · showing first 80" : "");
   }
 

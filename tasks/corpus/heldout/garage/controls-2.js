@@ -44,15 +44,15 @@
     {
       name: "The taskbar floor agrees across copies",
       cite: "build step 5",
-      drift: "#1369: luna.css and the homepage spell the floor through var(--taskbar-h)",
+      drift: "#1369: luna.css and the homepage spell the floor through var(--9)",
       fix: "#1408: resolve var() through each document, and fail when a copy has no floor",
       expect: "disagrees",
       run: function(s, planted){
-        var tok = "calc(100dvh - var(--taskbar-h))", lit = "calc(100dvh - 30px)";
+        var tok = "calc(100dvh - var(--9))", lit = "calc(100dvh - 30px)";
         var copies = [["luna.css", s.drift ? tok : lit], ["index.html", s.drift ? tok : lit], ["cal/src/templates.ts", planted ? "calc(100dvh - 28px)" : lit]];
         var found = [], missing = [];
         copies.forEach(function(c){
-          var css = s.fix ? c[1].replace("var(--taskbar-h)", "30px") : c[1];
+          var css = s.fix ? c[1].replace("var(--9)", "30px") : c[1];
           var m = /calc\(100dvh - (\d+)px\)/.exec(css);
           if (m) found.push(c[0] + " " + m[1] + "px"); else missing.push(c[0]);
         });
@@ -86,7 +86,7 @@
   var state = PRESETS.before.map(function(p){ return { drift: !!p.drift, fix: !!p.fix, bare: false }; });
   var esc = function(t){ return String(t).replace(/[&<>]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); };
   var box = function(i, k, label){ return '<label><input type="checkbox" data-i="' + i + '" data-k="' + k + '"' + (state[i][k] ? " checked" : "") + "> " + esc(label) + "</label>"; };
-  var line = function(label, r){ return '<div class="gc-run"><span class="gc-lbl">' + label + '</span><span class="gc-res ' + (r.fail ? "fail" : "pass") + '">' + (r.fail ? "FAIL" : "PASS") + "</span><code>" + esc(r.says) + "</code></div>"; };
+  var line = function(label, r){ return '<div class="hv"><span class="gq">' + label + '</span><span class="x7 ' + (r.fail ? "fail" : "pass") + '">' + (r.fail ? "FAIL" : "PASS") + "</span><code>" + esc(r.says) + "</code></div>"; };
   function verdict(g, base, planted){
     if (base.fail) return ["red", "RED ON A GOOD TREE", "The harness stops here, since a check that's already red proves nothing. On this bench that's the floor doing its job: the change that blinds the check fails the build it lands in."];
     if (!planted.fail) return ["blind", "BLIND", "It passed with the defect in place. validate shows the good tree, so nobody sees this."];
@@ -98,10 +98,10 @@
     rows.innerHTML = GUARDS.map(function(g, i){
       var s = state[i], base = g.run(s, false), planted = g.run(s, true), v = verdict(g, base, planted);
       n[v[0]]++; if (!base.fail) green++;
-      return '<div class="gc-guard"><div class="gc-head"><b>' + esc(g.name) + '</b><span class="gc-cite">' + esc(g.cite) + "</span></div>" +
+      return '<div class="ne"><div class="w6"><b>' + esc(g.name) + '</b><span class="pb">' + esc(g.cite) + "</span></div>" +
         box(i, "drift", g.drift) + box(i, "fix", g.fix) + (g.bare ? box(i, "bare", "plant it as bare code, outside a string") : "") +
-        '<div class="gc-runs">' + line("good tree", base) + line("planted", planted) + "</div>" +
-        '<p class="gc-verdict"><span class="gc-chip ' + v[0] + '">' + v[1] + "</span>" + esc(v[2]) + "</p></div>";
+        '<div class="ji">' + line("good tree", base) + line("planted", planted) + "</div>" +
+        '<p class="o1"><span class="oo ' + v[0] + '">' + v[1] + "</span>" + esc(v[2]) + "</p></div>";
     }).join("");
     sum.textContent = "good tree: " + green + " of 4 pass. planted: " + n.caught + " caught, " + n.blind + " blind, " + n.wrong + " wrong reason" + (n.red ? ", " + n.red + " red before planting" : "") + ".";
   }

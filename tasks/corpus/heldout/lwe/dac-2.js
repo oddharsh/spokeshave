@@ -158,7 +158,7 @@ var DACAudio = (function(){
   var N = 6, MAX = (1 << N) - 1, code = 1 << (N - 1);
   var dir = [0.7, -0.9, 0.4, -0.6, 0.85, -0.3]; // fixed error direction per bit (index = bit i, LSB..MSB)
   var html = '';
-  for (var b = N - 1; b >= 0; b--) html += '<button class="dac-bit" type="button" data-b="' + b + '" aria-pressed="false">b' + b + '<span>Vref/' + Math.pow(2, N - b) + '</span></button>';
+  for (var b = N - 1; b >= 0; b--) html += '<button class="ly" type="button" data-b="' + b + '" aria-pressed="false">b' + b + '<span>Vref/' + Math.pow(2, N - b) + '</span></button>';
   wrap.innerHTML = html;
   function weights(t) { var w = []; for (var i = 0; i < N; i++) w[i] = (Math.pow(2, i) / Math.pow(2, N)) * (1 + dir[i] * t); return w; }
   function vout(c, w) { var v = 0; for (var i = 0; i < N; i++) if (c & (1 << i)) v += w[i]; return v; }
@@ -166,7 +166,7 @@ var DACAudio = (function(){
     var t = (+tol.value) / 100; if (tolL) tolL.textContent = (+tol.value).toFixed(1) + '%';
     var w = weights(t);
     if (out) out.textContent = 'Vout = ' + vout(code, w).toFixed(3) + ' Vref   (code ' + code + ' of ' + MAX + ')';
-    var btns = wrap.querySelectorAll('.dac-bit');
+    var btns = wrap.querySelectorAll('.ly');
     for (var k = 0; k < btns.length; k++) { var bb = +btns[k].getAttribute('data-b'); btns[k].setAttribute('aria-pressed', (code & (1 << bb)) ? 'true' : 'false'); }
     if (!xctx) return;
     var W = xdim.w, H = xdim.h; xctx.clearRect(0, 0, W, H);
@@ -186,7 +186,7 @@ var DACAudio = (function(){
       return DACAudio.curve(function(x){ var cd = Math.round((x + 1) / 2 * MAX); if (cd < 0) cd = 0; if (cd > MAX) cd = MAX; return vout(cd, w) / vfull * 2 - 1; });
     }, 0.2);
   });
-  wrap.addEventListener('click', function(e) { var b = e.target.closest && e.target.closest('.dac-bit'); if (!b) return; code ^= (1 << +b.getAttribute('data-b')); render(); });
+  wrap.addEventListener('click', function(e) { var b = e.target.closest && e.target.closest('.ly'); if (!b) return; code ^= (1 << +b.getAttribute('data-b')); render(); });
   if (tol) tol.addEventListener('input', function(){ render(); lVoice.retune(); });
   render();
 })();
@@ -318,7 +318,7 @@ var DACAudio = (function(){
     var s = actx.createBufferSource(); s.buffer = buf; s.connect(actx.destination); s.start();
   }
   bits.addEventListener('input', render);
-  var grid = document.querySelector('.mu-grid');
+  var grid = document.querySelector('.kh');
   if (grid) grid.addEventListener('click', function(ev){ var b = ev.target.closest && ev.target.closest('[data-topo]'); if (b) play(b.getAttribute('data-topo') === 'ds'); });
   render();
 })();
@@ -340,7 +340,7 @@ var DACAudio = (function(){
   var xferC = document.getElementById('tubeXfer'), waveC = document.getElementById('tubeWave'), specC = document.getElementById('tubeSpec');
   var xc = xferC && xferC.getContext('2d'), wc = waveC && waveC.getContext('2d'), sc = specC && specC.getContext('2d');
   var xd = xc ? hd(xferC, xc) : { w: 0, h: 0 }, wd = wc ? hd(waveC, wc) : { w: 0, h: 0 }, sd = sc ? hd(specC, sc) : { w: 0, h: 0 };
-  var modeBtns = document.querySelectorAll('.tmode'), playBtn = document.getElementById('tubePlay');
+  var modeBtns = document.querySelectorAll('.fq3'), playBtn = document.getElementById('tubePlay');
   var mode = 'tube', A = 0.9, N = 600, K0 = 6;
   function clampv(v){ return v > 1 ? 1 : v < -1 ? -1 : v; }
   function shape(x, drive){

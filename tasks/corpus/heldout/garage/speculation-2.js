@@ -19,7 +19,7 @@
       var link = el && el.closest("[data-sp]");
       if (link) {
         var k = link.getAttribute("data-sp");
-        if (!(k in guessed)) { guessed[k] = now(); link.classList.add("sp-guessed"); }
+        if (!(k in guessed)) { guessed[k] = now(); link.classList.add("dnl"); }
         return;
       }
     }
@@ -65,9 +65,9 @@
     var scale = Math.max.apply(null, leads.concat(1));
     out.replaceChildren(head,
       row("moderate (today)", leads[0], scale), row("predictor", leads[1], scale), row("50 ms hover", leads[2], scale),
-      row("combo, HTML", leads[3], scale, " sp-html"), row("combo, render", leads[4], scale));
+      row("combo, HTML", leads[3], scale, " kld"), row("combo, render", leads[4], scale));
     guessed = {}; entered = {}; down = 0;
-    var tagged = pad.querySelectorAll(".sp-guessed");
-    for (var j = 0; j < tagged.length; j++) tagged[j].classList.remove("sp-guessed");
+    var tagged = pad.querySelectorAll(".dnl");
+    for (var j = 0; j < tagged.length; j++) tagged[j].classList.remove("dnl");
   });
 })();

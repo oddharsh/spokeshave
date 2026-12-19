@@ -14,12 +14,12 @@
     { n: "SLH-DSA-128f", bytes: 22784, sign: 132.34 }
   ];
   var NOTE = {
-    bytes: "Base64'd signature as it sits in the Signature header. Most servers cap total request headers near 8KB, which rules out both hash-based rows.",
-    sign: "Log scale. The blue bars are single-threaded JavaScript; the amber one is the same ML-DSA-44 native in Cloudflare's runtime, 72x faster on the same M3 Max at the same 3,228 bytes."
+    bytes: "Base64-encoded signature size inside the Signature header. Common HTTP servers cap total request headers at 8KB, so both hash-based rows fail.",
+    sign: "Log scale. Blue bars show single-threaded JavaScript on an M3 Max. The amber bar shows native ML-DSA-44 in workerd on the same machine: 72x faster at 3,228 bytes."
   };
   var host = document.getElementById("pqc-demo");
   if (!host) return;
-  var list = host.querySelector(".pqc-bars"), read = host.querySelector(".pqc-read");
+  var list = host.querySelector(".wcy"), read = host.querySelector(".j2k");
   var metric = "bytes";
 
   // Grouped by hand: the first Intl call in a renderer process loads ICU data,
@@ -50,10 +50,10 @@
     }).join("");
     read.textContent = NOTE[metric];
   }
-  [].forEach.call(host.querySelectorAll(".pqc-toggle button"), function (b) {
+  [].forEach.call(host.querySelectorAll(".qbw button"), function (b) {
     b.addEventListener("click", function () {
       metric = b.getAttribute("data-metric");
-      [].forEach.call(host.querySelectorAll(".pqc-toggle button"), function (o) {
+      [].forEach.call(host.querySelectorAll(".qbw button"), function (o) {
         o.classList.toggle("on", o === b);
       });
       render();
@@ -64,7 +64,7 @@
   // Chrome puts ML-DSA in WebCrypto behind chrome://flags/#webcrypto-pqc. If the
   // reader has it on, let their hardware answer "how much of 8.58ms was the JIT?"
   // rather than asserting a speedup this page never measured.
-  var nativeBox = host.querySelector(".pqc-native");
+  var nativeBox = host.querySelector(".ein");
   var BASE = new TextEncoder().encode(
     '"@authority": example.com\n"signature-agent": "https://aadhar.sh/"\n' +
     '"@signature-params": ("@authority" "signature-agent");created=1785186311;' +
@@ -73,9 +73,9 @@
   function show(msg) { nativeBox.hidden = false; nativeBox.innerHTML = msg; }
 
   crypto.subtle.generateKey({ name: "ML-DSA-44" }, true, ["sign", "verify"]).then(function (key) {
-    show('<button type="button" class="xp-button compact pqc-run">Run ML-DSA-44 natively, here</button>' +
-         '<span class="pqc-native-note">Your browser has native ML-DSA. 200 signatures, on your hardware.</span>');
-    nativeBox.querySelector(".pqc-run").addEventListener("click", function (e) {
+    show('<button type="button" class="xp-button compact r29">Run native ML-DSA-44 benchmark</button>' +
+         '<span class="nla">Your browser supports native ML-DSA. Click to time 200 signatures on your hardware.</span>');
+    nativeBox.querySelector(".r29").addEventListener("click", function (e) {
       e.target.disabled = true;
       e.target.textContent = "signing\u2026";
       // yield first so the button repaints before the main thread is busy
@@ -93,27 +93,27 @@
               sign: ms, native: true,
             });
             metric = "sign";
-            [].forEach.call(host.querySelectorAll(".pqc-toggle button"), function (o) {
+            [].forEach.call(host.querySelectorAll(".qbw button"), function (o) {
               o.classList.toggle("on", o.getAttribute("data-metric") === "sign");
             });
             render();
-            show('<span class="pqc-native-note"><b>' + (ms < 0.1 ? ms.toPrecision(2) : ms.toFixed(2)) +
-                 "ms</b> per signature natively, versus 8.58ms in JavaScript: about <b>" +
-                 Math.round(8.58 / ms) + "x</b>. Same " + commas(sigs[0].byteLength) +
-                 " bytes on the wire, because that part is FIPS 204 and no implementation gets to improve it.</span>");
+            show('<span class="nla"><b>' + (ms < 0.1 ? ms.toPrecision(2) : ms.toFixed(2)) +
+                 "ms</b> per native signature vs. 8.58ms in JavaScript (about <b>" +
+                 Math.round(8.58 / ms) + "x</b> faster). Wire size stays at " + commas(sigs[0].byteLength) +
+                 " raw bytes because FIPS 204 fixes it.</span>");
           });
-        }).catch(function () { show('<span class="pqc-native-note">The native run failed partway.</span>'); });
+        }).catch(function () { show('<span class="nla">The native run failed partway.</span>'); });
       }, 30);
     });
   }).catch(function () {
-    show('<span class="pqc-native-note">Your browser has no native ML-DSA. Chrome hides it behind ' +
-         '<code>chrome://flags/#webcrypto-pqc</code>; turn it on and reload to benchmark the native ' +
-         'implementation against the JavaScript number above.</span>');
+    show('<span class="nla">Your browser doesn\'t have native ML-DSA enabled. Chrome gates it behind ' +
+         '<code>chrome://flags/#webcrypto-pqc</code>; enable that flag and reload to compare native speed ' +
+         'against JavaScript.</span>');
   });
 
   // Read the site's own key directory so the page cannot drift from the key
   // the bot actually signs with.
-  var live = document.querySelector("#pqc-live .pqc-live-body");
+  var live = document.querySelector("#pqc-live .aru");
   if (!live) return;
   fetch("/.well-known/http-message-signatures-directory").then(function (r) {
     return r.json();
@@ -122,7 +122,7 @@
     var ed = (dir.keys || []).filter(function (k) { return k.crv === "Ed25519"; })[0];
     if (!akp) {
       live.innerHTML = (ed ? "<b>" + ed.kid + "</b> &middot; kty " + ed.crv + " &middot; <b>32 bytes</b>, and the only key this bot signs with.<br>" : "") +
-        "<span style='font-family:var(--font-ui)'>No AKP key: the ML-DSA label was retired on 2026-08-15. See below.</span>";
+        "<span style='font-family:var(--d)'>No AKP key: the ML-DSA label was retired on 2026-08-15. See below.</span>";
       return;
     }
     var raw = atob(akp.pub.replace(/-/g, "+").replace(/_/g, "/"));
@@ -130,9 +130,9 @@
       "<b>" + akp.kid + "</b> &middot; kty " + akp.kty + " &middot; alg " + akp.alg +
       " &middot; <b>" + commas(raw.length) + " bytes</b> of public key" +
       (ed ? "<br><b>" + ed.kid + "</b> &middot; kty " + ed.crv + " &middot; <b>32 bytes</b>, and the one your verifier should use" : "") +
-      "<br>" + akp.pub.slice(0, 96) + "&hellip; <span style='font-family:var(--font-ui)'>(" +
+      "<br>" + akp.pub.slice(0, 96) + "&hellip; <span style='font-family:var(--d)'>(" +
       commas(akp.pub.length) + " base64url chars)</span>";
   }).catch(function () {
-    live.textContent = "Could not read the key directory from here.";
+    live.textContent = "Couldn't read the key directory from here.";
   });
 })();

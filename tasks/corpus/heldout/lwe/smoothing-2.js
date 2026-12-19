@@ -138,7 +138,7 @@ initWhenNear("demo-dial", function() {
     var more = Math.round((ink(rv) / ink(r0) - 1) * 100);
     out.innerHTML = v === 0
       ? "<b>0:</b> plain area coverage, with no growth. Slide right to see what any other value adds."
-      : "<b>" + v + ":</b> every stem grows by <span class=\"mono\">" + g.toFixed(2) + " px</span> at " + px + " pixels per em, for <span class=\"mono\">+" + more + "%</span> ink over 0. In the magnifier, full <span class=\"fs-mark\">orange</span> is the biggest gain, <span class=\"mono\">+" + Math.round(peak * 100) + "%</span> of one pixel. "
+      : "<b>" + v + ":</b> every stem grows by <span class=\"b3g\">" + g.toFixed(2) + " px</span> at " + px + " pixels per em, for <span class=\"b3g\">+" + more + "%</span> ink over 0. In the magnifier, full <span class=\"p6\">orange</span> is the biggest gain, <span class=\"b3g\">+" + Math.round(peak * 100) + "%</span> of one pixel. "
         + (v === 1 ? "Slide to 2 or 3: on macOS 27.2 they draw the same bytes as 1." : "Same bitmap as 1. The old light, medium and strong names survive only in the key's history.");
   }
   [val, fam, size, pol, sc].forEach(function(el) { el.addEventListener("input", render); });
@@ -189,7 +189,7 @@ initWhenNear("demo-grid", function() {
     }
     offL.textContent = "+" + dx.toFixed(2) + " px";
     var name = { mono: "1-bit", grey: "greyscale", lcd: "subpixel" }[m];
-    out.innerHTML = "<b>" + name + "</b>, " + PX + " px Georgia: <span class=\"mono\">" + colored + "</span> of " + W * H + " pixels carry color. "
+    out.innerHTML = "<b>" + name + "</b>, " + PX + " px Georgia: <span class=\"b3g\">" + colored + "</span> of " + W * H + " pixels carry color. "
       + (m === "mono" ? "Each pixel is in or out, so the curve becomes stairs." : m === "grey" ? "Edge pixels turn grey in proportion to how much the letter covers them." : "Each third of a pixel gets its own coverage, so edges land three times more precisely. " + (stripes.checked ? "Each bar is one stripe at its own level, and the uneven bars are the color it costs." : "Tick the stripes to see the color it costs."));
   }
   [mode, glyph, off, stripes].forEach(function(el) { el.addEventListener("input", render); });
@@ -243,7 +243,7 @@ initWhenNear("demo-stem", function() {
     });
     posL.textContent = "+" + (+pos.value).toFixed(2) + " px";
     widL.textContent = w.toFixed(2) + " px";
-    out.innerHTML = ROWS.map(function(r, i) { return "<span class=\"st-n\">" + r.name + ":</span> <span class=\"mono\">" + notes[i] + "</span>"; }).join("<br>");
+    out.innerHTML = ROWS.map(function(r, i) { return "<span class=\"st-n\">" + r.name + ":</span> <span class=\"b3g\">" + notes[i] + "</span>"; }).join("<br>");
   }
   [pos, wid].forEach(function(el) { el.addEventListener("input", render); });
   render();
@@ -296,7 +296,7 @@ initWhenNear("demo-ppi", function() {
       ? (ppi < 150 ? "1x with no subpixel stripes and no hinting: every stem is a grey smear one or two pixels wide. This is where AppleFontSmoothing 0 earns its keep." : "Native at 1x on a dense panel: sharp, and very small.")
       : factor === 1 ? "Exact 2x. Text is rasterized at panel resolution and nothing resamples it afterwards. This is the case macOS is built for."
       : "Drawn at 2x, then scaled by " + factor.toFixed(3) + " to fit. Every glyph gets filtered twice, once by the rasterizer and once by the scaler.";
-    out.innerHTML = "<table class=\"pp-tbl\">" + rows.map(function(r) { return "<tr><td>" + r[0] + "</td><td class=\"mono\">" + r[1] + "</td></tr>"; }).join("") + "</table><p class=\"pp-v\">" + verdict + "</p>";
+    out.innerHTML = "<table class=\"uy8\">" + rows.map(function(r) { return "<tr><td>" + r[0] + "</td><td class=\"b3g\">" + r[1] + "</td></tr>"; }).join("") + "</table><p class=\"bca\">" + verdict + "</p>";
   }
   pre.addEventListener("input", function() { fillModes(); render(); });
   mode.addEventListener("input", render);
