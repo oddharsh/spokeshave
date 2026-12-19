@@ -147,5 +147,52 @@ fn refuses_hook_output_that_opens_a_comment_or_closes_style() {
         "the inline hook's output for a <style> body contains \"</style\", which would end the element early; fix the hook or leave this block out"
     );
     // a style body may hold "<!--" (CSS ignores it) and a script body "</style"
-    assert_eq!(minify("<style>X</style><script>Y</script>", &options).unwrap(), "<style><!--</style><script></STYLE</script>");
+    assert_eq!(
+        minify("<style>X</style><script>Y</script>", &options).unwrap(),
+        "<style><!--</style><script></STYLE</script>"
+    );
+}
+
+#[test]
+fn trims_space_beside_block_siblings_only() {
+    let minified = |s: &str| minify(s, &Options::default()).unwrap();
+    // a closed dialog isn't drawn, and a button is inline, so their spaces stay
+    assert_eq!(
+        minified("<span>a <div>b</div> c <dialog>d</dialog> e <button>f</button> g</span>"),
+        "<span>a<div>b</div>c <dialog>d</dialog> e <button>f</button> g</span>"
+    );
+    // an omitted </p> still counts as a block sibling's end
+    assert_eq!(
+        minified("<p>x</p> <section>y</section> z"),
+        "<p>x<section>y</section>z"
+    );
+}
+
+#[test]
+fn omits_table_end_tags_before_row_groups() {
+    let minified = |s: &str| minify(s, &Options::default()).unwrap();
+    assert_eq!(
+        minified(
+            "<table><thead><tr><th>h</th></tr></thead><tbody><tr><td>1</td></tr></tbody><tfoot><tr><td>f</td></tr></tfoot></table>"
+        ),
+        "<table><thead><tr><th>h<tbody><tr><td>1<tfoot><tr><td>f</table>"
+    );
+    assert_eq!(
+        minified(
+            "<table><tr><td>a</td><tr><th>b</th></tr><tbody><tr><td>c</td></tr></tbody></table>"
+        ),
+        "<table><tr><td>a<tr><th>b<tbody><tr><td>c</table>"
+    );
+}
+
+#[test]
+fn decodes_the_site_named_references() {
+    assert_eq!(
+        minify(
+            "<p>&dagger;&Dagger;&check;&reg;&trade;&laquo;&raquo;&eacute;&agrave;&ccedil;&uuml;&ouml;&auml;&szlig;&ntilde;&frac12;&sup3;&infin;&ne;&asymp;&bull;&colon;</p>",
+            &Options::default()
+        )
+        .unwrap(),
+        "<p>\u{2020}\u{2021}\u{2713}\u{ae}\u{2122}\u{ab}\u{bb}\u{e9}\u{e0}\u{e7}\u{fc}\u{f6}\u{e4}\u{df}\u{f1}\u{bd}\u{b3}\u{221e}\u{2260}\u{2248}\u{2022}:"
+    );
 }
