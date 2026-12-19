@@ -49,7 +49,7 @@ pub struct Options<'a> {
     /// parser infers it. Checked by the DOM mode of `tasks/oracle/html.ts`.
     pub omit_head_body_start_tags: bool,
     /// Also minify JSON `<script>` bodies and `style="..."` attributes via
-    /// `inline`, and drop default `type="text"` on `<input>` (DOM-identical).
+    /// `inline`.
     pub sota_extras: bool,
     /// Called on every inline block. `None` keeps raw bodies less outer whitespace.
     pub inline: Option<InlineMinify<'a>>,
@@ -1108,9 +1108,6 @@ fn write_attributes<'a>(
             && let Some(default) = default_value(tag, &name)
             && lower_eq(v, default)
         {
-            continue;
-        }
-        if options.sota_extras && tag == "input" && name == "type" && value.as_deref().is_some_and(|v| lower_eq(v, "text")) {
             continue;
         }
         if value.as_deref() == Some("")

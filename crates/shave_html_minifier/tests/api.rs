@@ -78,7 +78,7 @@ fn inline_callback_errors_fail_the_page() {
 }
 
 #[test]
-fn sota_extras_handles_json_style_attr_and_input_text() {
+fn sota_extras_handles_json_and_style_attr_and_keeps_input_text() {
     let seen = RefCell::new(Vec::new());
     let hook = |kind: InlineKind, body: &str| {
         seen.borrow_mut().push((kind, body.to_owned()));
@@ -96,7 +96,7 @@ fn sota_extras_handles_json_style_attr_and_input_text() {
     .unwrap();
     assert_eq!(
         out,
-        "<!doctype html><html><title>t</title><p style=color:red;>hi</p><input name=q><script type=application/ld+json>{\"a\":1}</script>"
+        "<!doctype html><html><title>t</title><p style=color:red;>hi</p><input name=q type=text><script type=application/ld+json>{\"a\":1}</script>"
     );
     assert_eq!(
         *seen.borrow(),
