@@ -292,7 +292,7 @@ function renameEach(
   live: Binding[],
   globals: Set<string>,
   state: { size: number; quality: number },
-  wide: boolean,
+  wide: boolean | "alphabet",
 ) {
   const byScope = new Map<any, Binding[]>();
   for (const b of all)
@@ -315,15 +315,18 @@ function renameEach(
         context.set(keyOf(o), new Map()).get(keyOf(o))!;
       names.set(b.name, (names.get(b.name) ?? 0) + 1);
     }
-  const common = [...new Set(live.map((b) => b.name))]
-    .filter((n) => !globals.has(n) && !RESERVED.has(n))
-    .slice(0, wide ? 14 : 4);
+  const common =
+    wide === "alphabet"
+      ? [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ$_"]
+      : [...new Set(live.map((b) => b.name))]
+          .filter((n) => !globals.has(n) && !RESERVED.has(n))
+          .slice(0, wide ? 14 : 4);
   const order = [...live].sort(
     (a, b) =>
       b.occurrences.length - a.occurrences.length ||
       a.occurrences[0]!.start - b.occurrences[0]!.start,
   );
-  const limit = wide ? 12000 : 4000;
+  const limit = wide === "alphabet" ? 30000 : wide ? 12000 : 4000;
   let evaluations = 0;
   for (let pass = 0; pass < 2 && evaluations < limit; pass++) {
     let improved = false;
@@ -370,7 +373,7 @@ export type RenameResult = {
 export function renameForBrotli(
   code: string,
   options: RenameOptions,
-  wide = false,
+  wide: boolean | "alphabet" = false,
 ): RenameResult {
   const { all, live, globals } = analyse(code, options);
   // Large files score with q9 during the search to bound its time; the result

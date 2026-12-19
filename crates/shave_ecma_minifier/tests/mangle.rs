@@ -77,3 +77,44 @@ fn compacts_matching_exits_and_preserves_observable_catches() {
     assert!(run("try{a()}catch(error){b(error)}").contains("catch("));
     assert!(run("try{a()}catch({message}){b()}").contains("catch({"));
 }
+
+fn compact(source: &str) -> String {
+    use shave_ecma_minifier::{Checked, compress::Choices};
+    Checked::parse(source.to_owned(), SourceKind::Script)
+        .unwrap()
+        .emit(
+            0,
+            Choices {
+                compact_expressions: true,
+                ..Default::default()
+            },
+            None,
+            None,
+        )
+        .unwrap()
+}
+
+#[test]
+fn template_boundaries_keep_escapes_and_coercion_order() {
+    assert_eq!(compact("f(`a${x()}`+`b${y()}`)"), "f(`a${x()}b${y()}`);");
+    for s in [r"f(`$`+`{x}`)", r"f(`\0`+`1`)", "f(x+`a`+`${y()}`)", "f(tag`a`+`b`)"] {
+        assert_eq!(compact(s), format!("{s};"));
+    }
+    assert_eq!(compact("f(typeof x==='string',x==='s')"), "f(typeof x=='string',x==='s');");
+}
+
+#[test]
+fn immediate_calls_preserve_receivers_and_missing_parameter_semantics() {
+    assert_eq!(compact("f((()=>new Set(xs))())"), "f(new Set(xs));");
+    assert_eq!(compact("f((x=>x?g(x):undefined)())"), "f((()=>void 0)());");
+    for s in [
+        "f((x=>x?g(x):undefined)(...xs))",
+        "f(((x=h())=>x?g(x):undefined)())",
+        "f((x=>{x=h();return x?g(x):undefined})())",
+    ] {
+        assert!(compact(s).contains("?g("));
+    }
+    assert!(compact("f((function(){return this})())").contains("function()"));
+    assert!(compact("f((()=>obj.method)()())").contains("=>obj.method"));
+    assert!(compact("f((async()=>new Set(xs))())").contains("async"));
+}

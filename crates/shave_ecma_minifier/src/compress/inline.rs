@@ -656,3 +656,109 @@ pub(super) enum Node {
     Expr(ExprId),
     Stmt(StmtId),
 }
+
+impl Compressor<'_> {
+    // A directly called arrow has no arguments object or observable length.
+    // Missing simple parameters start undefined. Only fold tests when every
+    // read resolves to that binding and there are no writes or redeclarations.
+    pub(super) fn compact_calls(&mut self) {
+        let mut pending: Vec<_> = self.ast.stmts_of(self.ast.body).iter().copied().map(Node::Stmt).collect();
+        let mut missing = Vec::new();
+        while let Some(node) = pending.pop() {
+            match node {
+                Node::Stmt(s) => self.push_stmt_children(s, &mut pending),
+                Node::Expr(e) => {
+                    let expr = self.ast.expr(e);
+                    self.push_children(expr, &mut pending);
+                    let Expr::Call { callee, args, .. } = expr else { continue };
+                    // Only the call observes this anonymous function. The
+                    // dialect rejects arguments, and simple parameters have
+                    // no initializers that could capture this or new.target.
+                    if let Expr::Fn(f) = self.ast.expr(callee) {
+                        let fun = self.ast.function(f);
+                        // Sloppy functions can repeat a parameter. Arrows cannot.
+                        let mut seen = FxHashSet::default();
+                        if fun.name.is_none()
+                            && !fun.is_async
+                            && self.ast.exprs_of(fun.params).iter().all(|&e| {
+                                matches!(self.ast.expr(e), Expr::Ident(s) if seen.insert(s.text(self.text)))
+                            })
+                            && !self.uses_this(f)
+                        {
+                            self.ast.fns[f.index()].is_arrow = true;
+                            self.ast.set_expr(callee, Expr::Arrow(f));
+                        }
+                    }
+                    let Expr::Arrow(f) = self.ast.expr(callee) else { continue };
+                    let params = self.ast.exprs_of(self.ast.function(f).params);
+                    let actual = self.ast.exprs_of(args);
+                    // An expression returning a constructor result cannot
+                    // expose a reference or change the receiver at the call.
+                    let fun = self.ast.function(f);
+                    if params.is_empty()
+                        && actual.is_empty()
+                        && !fun.is_async
+                        && let FnBody::Expr(body) = fun.body
+                        && let new @ Expr::New { .. } = self.ast.expr(body)
+                    {
+                        self.ast.set_expr(e, new);
+                        continue;
+                    }
+                    if params.len() > actual.len()
+                        && actual.iter().all(|&e| !matches!(self.ast.expr(e), Expr::Spread(_)))
+                        && params.iter().all(|&e| matches!(self.ast.expr(e), Expr::Ident(_)))
+                    {
+                        missing.push((f, actual.len()));
+                    }
+                }
+            }
+        }
+        if missing.is_empty() {
+            return;
+        }
+        let facts = self.facts(shave_ecma_scope::analyze(self.ast, self.text));
+        let mut absent = FxHashSet::default();
+        for &(f, n) in &missing {
+            for &p in &self.ast.exprs_of(self.ast.function(f).params)[n..] {
+                let Expr::Ident(s) = self.ast.expr(p) else { unreachable!() };
+                absent.insert(facts.declares[&s.start]);
+            }
+        }
+        let tests: FxHashSet<_> = facts
+            .scopes
+            .occurrences
+            .iter()
+            .filter(|o| absent.contains(&o.symbol) && facts.steady.contains(&o.span.start))
+            .map(|o| o.span.start)
+            .collect();
+        for i in 0..self.ast.exprs.len() {
+            if let Expr::Cond(test, _, alt) = self.ast.exprs[i]
+                && let Expr::Ident(s) = self.ast.expr(test)
+                && tests.contains(&s.start)
+                && let Expr::Ident(u) = self.ast.expr(alt)
+                && u.text(self.text) == "undefined"
+                && facts.scopes.unresolved.iter().any(|o| o.span == u)
+            {
+                let zero = self.synth("0");
+                self.ast.exprs[i] = Expr::Unary(UnaryOp::Void, self.add(Expr::Num(zero)));
+            }
+        }
+        let scopes = shave_ecma_scope::analyze(self.ast, self.text);
+        let used: FxHashSet<_> = scopes.occurrences.iter().filter(|o| !o.is_decl).map(|o| o.symbol).collect();
+        let needed: FxHashSet<_> = scopes
+            .occurrences
+            .iter()
+            .filter(|o| o.is_decl && used.contains(&o.symbol))
+            .map(|o| o.span.start)
+            .collect();
+        for (f, n) in missing {
+            let mut params = self.ast.exprs_of(self.ast.function(f).params).to_vec();
+            while params.len() > n
+                && matches!(self.ast.expr(*params.last().unwrap()), Expr::Ident(s) if !needed.contains(&s.start))
+            {
+                params.pop();
+            }
+            self.ast.fns[f.index()].params = self.ast.push_exprs(&params);
+        }
+    }
+}

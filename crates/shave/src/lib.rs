@@ -101,6 +101,7 @@ pub struct Timings {
 pub struct Pick {
     pub seed: u32,
     pub variant: u8,
+    pub compact_expressions: bool,
     pub allocation: Option<Allocation>,
     pub sort_by_name: bool,
     pub omit_head_body_start_tags: bool,
@@ -124,6 +125,7 @@ impl Pick {
             keep_exits: self.variant & 4 != 0,
             keep_const: self.variant & 8 != 0,
             compact_guards: self.variant & 16 != 0,
+            compact_expressions: self.compact_expressions,
         })
     }
 }
@@ -172,7 +174,7 @@ fn merge(loaded: &[Loaded]) -> ProgramFacts {
 fn minify(kind: Kind, prepared: Prepared, program: &ProgramFacts, pick: &Pick) -> Result<String, Vec<Diagnostic>> {
     let source = match prepared {
         Prepared::Js(js) => {
-            if pick.variant == 0 && pick.allocation.is_none() {
+            if pick.variant == 0 && !pick.compact_expressions && pick.allocation.is_none() {
                 return Ok(js.finish(program, pick.seed));
             }
             return js.emit(pick.seed, pick.choices()?, pick.allocation.as_ref().map(|a| a.names.as_slice()), None);

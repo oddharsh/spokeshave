@@ -8,10 +8,17 @@ import { brotli, STARTS } from "./js/permute.ts";
 import type { Entry } from "./oracle/types.ts";
 
 const [manifest, destination, search, publicDir] = process.argv.slice(2);
-const deep = search === "--deep-js";
-if (!manifest || !destination || (search && !deep) || process.argv.length > 6)
+const wire = search === "--wire-js";
+const deep = wire || search === "--deep-js";
+if (
+  !manifest ||
+  !destination ||
+  (search && !deep) ||
+  process.argv.length > 6 ||
+  (wire && (!publicDir || !process.env.SITE))
+)
   throw new Error(
-    "usage: bun tasks/pick.ts corpus.json picks.json [--deep-js [prior-shave-public-dir]]",
+    "usage: bun tasks/pick.ts corpus.json picks.json [--deep-js [prior-shave-public-dir] | --wire-js public-dir]",
   );
 type Pick =
   | { seed: number }
@@ -31,7 +38,7 @@ for (const entry of entries) {
   )
     throw new Error(`invalid or duplicate path: ${entry.rel}`);
   paths.add(entry.rel);
-  delete entry.pick;
+  if (!wire) delete entry.pick;
 }
 // An older executable silently ignores the new manifest fields.
 const build = Bun.spawnSync(
@@ -62,6 +69,7 @@ function run(rows: Entry[]) {
 const read = (e: Entry) => readFileSync(join(out, e.rel), "utf8");
 try {
   run(entries);
+  if (wire) for (const entry of entries) expected.set(entry.rel, read(entry));
   for (const kind of ["js", "html"]) {
     const files = entries.filter((e) => e.kind === kind);
     if (!files.length) continue;
@@ -69,7 +77,7 @@ try {
     const sizes = base.map(brotli);
     const total = () => sizes.reduce((a, b) => a + b, 0);
     const before = total();
-    for (let i = 1; i < (kind === "js" ? STARTS : 4); i++) {
+    for (let i = 1; !wire && i < (kind === "js" ? STARTS : 4); i++) {
       const pick =
         kind === "js"
           ? { seed: i }
@@ -104,7 +112,13 @@ try {
           const job = Bun.spawn(
             [process.execPath, join(import.meta.dir, "js/train.ts")],
             {
-              stdin: Buffer.from(JSON.stringify({ file, publicDir })),
+              stdin: Buffer.from(
+                JSON.stringify({
+                  file,
+                  publicDir,
+                  wire,
+                }),
+              ),
               stdout: "pipe",
               stderr: "pipe",
             },
@@ -115,9 +129,13 @@ try {
             new Response(job.stderr).text(),
           ]);
           if (status !== 0) throw new Error(`${file.rel}: ${stderr}`);
+          if (stderr) console.error(stderr.trim());
           const { pick, code, replacesInvalidSeed } = JSON.parse(stdout);
           const size = brotli(code);
-          if (size >= sizes[i]! && !replacesInvalidSeed) continue;
+          if (
+            wire ? code === base[i] : size >= sizes[i]! && !replacesInvalidSeed
+          )
+            continue;
           const { compare } = await import("../src/oracle.ts");
           const source = readFileSync(file.source, "utf8");
           const mode = file.module ? "module" : "script";
@@ -143,7 +161,10 @@ try {
   // Verify picks together, with the complete set of cross-file facts.
   run(entries);
   for (const entry of entries) {
-    if (entry.pick && read(entry) !== expected.get(entry.rel))
+    if (
+      (entry.pick || expected.has(entry.rel)) &&
+      read(entry) !== expected.get(entry.rel)
+    )
       throw new Error(`${entry.rel}: replay differs from the scored output`);
   }
   writeFileSync(destination, JSON.stringify(entries, null, 1) + "\n", {

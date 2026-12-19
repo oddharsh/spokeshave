@@ -43,6 +43,7 @@ pub struct Choices {
     pub keep_exits: bool,
     pub keep_const: bool,
     pub compact_guards: bool,
+    pub compact_expressions: bool,
 }
 
 pub fn compress(ast: &mut Ast, text: &mut String) {
@@ -67,6 +68,10 @@ pub fn compress_with(ast: &mut Ast, text: &mut String, choices: Choices) {
     c.fold();
     c.rounds();
     c.numbers();
+    if choices.compact_expressions {
+        c.compact_values();
+        c.compact_calls();
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

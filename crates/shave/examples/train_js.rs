@@ -13,7 +13,7 @@ fn main() {
         let source_hash = shave_names::custom_properties::fnv1a(&source);
         let js = Checked::parse(source, if module { SourceKind::Module } else { SourceKind::Script }).expect("dialect");
         let mut names = Vec::new();
-        let code = js.emit(pick.seed, pick.choices().expect("variant"), None, Some(&mut names)).expect("minify");
+        let code = js.emit(pick.seed, pick.choices().expect("variant"), pick.allocation.as_ref().map(|a| a.names.as_slice()), Some(&mut names)).expect("minify");
         println!("{}", serde_json::json!({ "source_hash": source_hash, "names": names, "code": code }));
     }
 }

@@ -125,3 +125,61 @@ after two warmups on the 363 inputs, median driver wall times were 34.19 ms
 for seed replay and 33.90 ms for refined replay. Treat wall time as a tie.
 Median paired user CPU fell 4.7% and improved in 38 pairs. These timings
 exclude search and the surrounding site build.
+
+## Require a win for every built script
+
+Build the refined replay as above in a separate site checkout. Leave SITE
+pointing at the reference build. Both paths below are absolute public
+directories, first from the refined build and then from the new replay.
+
+```sh
+bun tasks/pick.ts "$out/refined.json" "$out/wire.json" --wire-js "$refined_public"
+target/release/examples/site "$out/wire.json" "$out/wire"
+HTML_ORACLE=dom bun tasks/oracle.ts "$out/corpus.json" "$out/wire"
+# After rebuilding the isolated site with the wire replay
+bun tasks/js/check-wire.ts "$out/wire.json" "$wire_public"
+```
+
+The search leaves strict wins alone. On a loss or tie it tries renaming
+against the served bytes, including the full one-character alphabet. It
+can restart with shuffled names or new compressor choices. Three winners
+used the optional expression rewrites. They include joining untagged
+templates, shortening equality between known strings and simplifying
+immediately invoked functions. The VM and exact replay checks still apply.
+
+Search estimates the effect of banners, rewritten literals and import
+hashes from the previous build. Only the compiler choices and validated
+names go into replay. A changed dependency can shift another file's size.
+For example, nav.js saved 10 bytes after a projected 18. The final check
+requires a matching hashed Brotli twin for every script, decompresses it
+and fails on any tie or regression. Rerun search with the new manifest and
+public directory if the rebuilt site misses a target.
+
+On the same site revision, both searches reproduced the same manifest.
+The extra offline step took 41–48 seconds. Before site rewriting the JS
+total moved from 99,828 to 99,820 B. The 32 built assets moved from 101,550
+to 101,268 B, saving 388 B against the portfolio. All 32 were strictly
+smaller. Five won by a single byte, so rerun the gate after any input
+or encoder change. The same eight browser visits and 146 readings matched,
+with the same Lens backend limitation.
+
+| Previous loss or tie | Site .br | New .br | Saved |
+| -------------------- | -------: | ------: | ----: |
+| nav-pipes.js         |     5413 |    5378 |    35 |
+| tooltip.js           |     2870 |    2869 |     1 |
+| lens-tools.js        |     5119 |    5111 |     8 |
+| lens-readiness.js    |     5013 |    5012 |     1 |
+| lens-delta.js        |     2616 |    2611 |     5 |
+| garage/av2-decode.js |     1691 |    1690 |     1 |
+| nav-tray.js          |     2127 |    2122 |     5 |
+| dotfiles.js          |     1470 |    1469 |     1 |
+| photos-view.js       |     3516 |    3503 |    13 |
+| nav.js               |     5493 |    5483 |    10 |
+| lens-vs.js           |     1191 |    1186 |     5 |
+
+Against refined replay at `0454e56`, 100 alternating pairs on all 363 inputs
+after two warmups gave median driver wall times of 36.77 and 36.65 ms.
+The median paired wall change was +0.32% (49 wins) and user CPU changed
+by −0.12% (51 wins). Treat both as ties. JS analysis plus minification
+across threads fell 1.6% on a paired basis. The first shorter timing run
+overlapped Chrome, so the 100 pairs were run after browser checks finished.

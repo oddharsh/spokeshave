@@ -158,8 +158,8 @@ pub fn replay(scopes: &Scopes, source: &str, names: &[String]) -> Result<Renames
         return Err("binding count changed");
     }
     let reserved = reserved(scopes, source);
-    let live = live_scopes(scopes);
     let mut used = FxHashMap::default();
+    used.reserve(scopes.occurrences.len());
     for (symbol, name) in names.iter().enumerate() {
         if scopes.symbol_pinned[symbol] {
             if !name.is_empty() {
@@ -173,18 +173,31 @@ pub fn replay(scopes: &Scopes, source: &str, names: &[String]) -> Result<Renames
         {
             return Err("invalid or reserved name");
         }
-        for &scope in &live[symbol] {
-            if let Some(previous) = used.insert((scope, name.as_str()), symbol)
-                && previous != symbol
-            {
-                return Err("overlapping live scopes");
-            }
-        }
     }
     let mut renames = Renames::default();
+    renames.reserve(scopes.occurrences.len());
     for o in &scopes.occurrences {
-        let name = &names[o.symbol as usize];
-        if !name.is_empty() && name != o.span.text(source) {
+        let symbol = o.symbol as usize;
+        let name = &names[symbol];
+        if name.is_empty() {
+            continue;
+        }
+        // Replay already knows the color. Claim each live scope directly
+        // and stop at the first path we already checked for this symbol.
+        let mut scope = o.scope;
+        loop {
+            if let Some(previous) = used.insert((scope, name.as_str()), symbol) {
+                if previous != symbol {
+                    return Err("overlapping live scopes");
+                }
+                break;
+            }
+            if scope == scopes.symbol_scope[symbol] {
+                break;
+            }
+            scope = scopes.parent[scope as usize];
+        }
+        if name != o.span.text(source) {
             renames.insert(o.span.start, name.clone());
         }
     }

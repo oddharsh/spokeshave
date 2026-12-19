@@ -118,6 +118,72 @@ fn ends_in_null_escape(inner: &str) -> bool {
     backslashes % 2 == 0
 }
 
+impl Compressor<'_> {
+    pub(super) fn compact_values(&mut self) {
+        for i in 0..self.ast.exprs.len() {
+            match self.ast.exprs[i] {
+                // Both operands are strings. No abstract equality coercion.
+                Expr::Binary(op @ (BinaryOp::StrictEq | BinaryOp::StrictNotEq), a, b)
+                    if matches!(
+                        (self.ast.expr(a), self.ast.expr(b)),
+                        (Expr::Unary(UnaryOp::Typeof, _), Expr::Str(_)) | (Expr::Str(_), Expr::Unary(UnaryOp::Typeof, _))
+                    ) =>
+                {
+                    self.ast.exprs[i] = Expr::Binary(
+                        if op == BinaryOp::StrictEq {
+                            BinaryOp::Eq
+                        } else {
+                            BinaryOp::NotEq
+                        },
+                        a,
+                        b,
+                    );
+                }
+                Expr::Binary(BinaryOp::Add, left, right) if let Expr::Template { quasis: b, exprs: y } = self.ast.expr(right) => {
+                    // (x + template) + template also concatenates strings.
+                    let (prefix, first_template) = match self.ast.expr(left) {
+                        Expr::Binary(BinaryOp::Add, x, t) => (Some(x), t),
+                        _ => (None, left),
+                    };
+                    let Expr::Template { quasis: a, exprs: x } = self.ast.expr(first_template) else {
+                        continue;
+                    };
+                    // Conversion of x may have side effects before evaluation of y.
+                    if prefix.is_some() && !self.ast.exprs_of(y).is_empty() {
+                        continue;
+                    }
+                    let mut parts = self.ast.spans_of(a).to_vec();
+                    let tail = parts.last().unwrap().text(self.text);
+                    let (first, rest) = self.ast.spans_of(b).split_first().unwrap();
+                    let head = first.text(self.text);
+                    // Preserve substitutions, escapes and CRLF normalization at the seam.
+                    if tail.ends_with('$') && head.starts_with('{')
+                        || tail.ends_with('\r') && head.starts_with('\n')
+                        || ends_in_null_escape(tail) && head.starts_with(|c: char| c.is_ascii_digit())
+                    {
+                        continue;
+                    }
+                    let joined = format!("{tail}{head}");
+                    let seam = parts.len() - 1;
+                    parts.extend_from_slice(rest);
+                    parts[seam] = self.synth(&joined);
+                    let values = [self.ast.exprs_of(x), self.ast.exprs_of(y)].concat();
+                    let template = Expr::Template {
+                        quasis: self.ast.push_spans(&parts),
+                        exprs: self.ast.push_exprs(&values),
+                    };
+                    self.ast.exprs[i] = if let Some(x) = prefix {
+                        Expr::Binary(BinaryOp::Add, x, self.add(template))
+                    } else {
+                        template
+                    };
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
