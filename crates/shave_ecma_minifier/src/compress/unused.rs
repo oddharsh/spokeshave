@@ -11,18 +11,15 @@ use super::*;
 
 impl Compressor<'_> {
     /// One round; true when something was dropped.
-    pub(super) fn drop_unused(&mut self) -> bool {
-        let scopes = shave_ecma_scope::analyze(self.ast, self.text);
-        let mut reads = vec![0u32; scopes.symbol_scope.len()];
-        let mut declared_at = FxHashMap::default();
-        for o in &scopes.occurrences {
-            if o.is_decl {
-                declared_at.insert(o.span.start, o.symbol);
-            } else {
-                reads[o.symbol as usize] += 1;
-            }
-        }
+    pub(super) fn drop_unused(&mut self, facts: &super::inline::Facts) -> bool {
+        let scopes = &facts.scopes;
+        let reads = &facts.reads;
+        let declared_at = &facts.declares;
         let unread = |span: Span| declared_at.get(&span.start).is_some_and(|&s| reads[s as usize] == 0 && !scopes.symbol_pinned[s as usize]);
+        // Fast bail-out when every non-pinned symbol has at least one read.
+        if !(0..scopes.symbol_scope.len()).any(|s| reads[s] == 0 && !scopes.symbol_pinned[s]) {
+            return false;
+        }
 
         // A `for` head's declaration can't become an empty statement.
         let mut heads = FxHashSet::default();

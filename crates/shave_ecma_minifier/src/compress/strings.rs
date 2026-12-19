@@ -18,17 +18,30 @@ const MAX_PASSES: usize = 64;
 
 impl Compressor<'_> {
     pub(super) fn join_strings(&mut self) -> bool {
-        let statements: FxHashSet<ExprId> = self.ast.stmts.iter().filter_map(|&s| if let Stmt::Expr(e) = s { Some(e) } else { None }).collect();
+        let mut statements: Option<FxHashSet<ExprId>> = None;
         let mut changed = false;
         for _ in 0..MAX_PASSES {
             let mut joined = false;
             for index in 0..self.ast.exprs.len() {
                 let id = ExprId(index as u32);
-                if statements.contains(&id) {
+                let Expr::Binary(BinaryOp::Add, left, right) = self.ast.expr(id) else { continue };
+                let (l, r) = (self.ast.expr(left), self.ast.expr(right));
+                let candidate = matches!(
+                    (l, r),
+                    (Expr::Str(_), Expr::Str(_))
+                        | (Expr::Binary(BinaryOp::Add, _, _), Expr::Str(_))
+                        | (Expr::Str(_), Expr::Binary(BinaryOp::Add, _, _))
+                );
+                if !candidate {
                     continue;
                 }
-                let Expr::Binary(BinaryOp::Add, left, right) = self.ast.expr(id) else { continue };
-                let folded = match (self.ast.expr(left), self.ast.expr(right)) {
+                let stmts = statements.get_or_insert_with(|| {
+                    self.ast.stmts.iter().filter_map(|&s| if let Stmt::Expr(e) = s { Some(e) } else { None }).collect()
+                });
+                if stmts.contains(&id) {
+                    continue;
+                }
+                let folded = match (l, r) {
                     (Expr::Str(a), Expr::Str(b)) => self.join(a, b).map(Expr::Str),
                     // `(x + "a") + "b"`
                     (Expr::Binary(BinaryOp::Add, x, inner), Expr::Str(b)) => match self.ast.expr(inner) {

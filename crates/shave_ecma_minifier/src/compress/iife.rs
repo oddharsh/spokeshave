@@ -13,19 +13,237 @@
 
 use shave_ecma_scope::{NO_SCOPE, Scopes};
 
-use super::inline::Node;
+use super::inline::{Facts, Node, Reach};
 use super::*;
 
 impl Compressor<'_> {
-    pub(super) fn flatten_iifes(&mut self) -> bool {
-        let scopes = shave_ecma_scope::analyze(self.ast, self.text);
+    /// Quick pre-check before rebuilding `Facts` solely for `flatten_iifes`.
+    pub(super) fn has_iife_candidate(&self) -> bool {
+        self.ast.exprs.iter().any(|&e| {
+            matches!(
+                e,
+                Expr::Call { callee, optional: false, .. }
+                    if matches!(self.ast.expr(callee), Expr::Fn(_) | Expr::Arrow(_))
+            )
+        })
+    }
+
+    /// Beta-reduce expression-position single-return IIFEs:
+    /// - `(function(){return E})()` / `(() => E)()` -> `E`
+    /// - `(function(p1, ...){return E})(a1, ...)` when every parameter is
+    ///   unwritten and each argument is either an unused pure expression, a
+    ///   short constant, an unshadowed steady local identifier, or (for a
+    ///   single-param, single-read IIFE) immediately evaluated at the read.
+    pub(super) fn flatten_expr_iifes(&mut self, facts: &Facts) -> bool {
+        let scopes = &facts.scopes;
+        let mut reads_of: Option<Vec<Vec<shave_ecma_scope::Occurrence>>> = None;
+        let mut unresolved_starts: Option<FxHashSet<u32>> = None;
+        let mut touched_scopes: Vec<u32> = Vec::new();
+        let mut changed = false;
+
+        for index in 0..self.ast.exprs.len() {
+            let Expr::Call { callee, args, optional: false } = self.ast.exprs[index] else { continue };
+            let (Expr::Fn(f) | Expr::Arrow(f)) = self.ast.expr(callee) else { continue };
+            let inner = scopes.fn_scope[f.index()];
+            if inner == NO_SCOPE {
+                continue;
+            }
+            if touched_scopes
+                .iter()
+                .any(|&s| Self::is_descendant(scopes, inner, s) || Self::is_descendant(scopes, s, inner))
+            {
+                continue;
+            }
+            let function = *self.ast.function(f);
+            if function.is_async || function.name.is_some() || (!function.is_arrow && self.uses_this(f)) {
+                continue;
+            }
+            let ret_expr = match function.body {
+                FnBody::Expr(e) => e,
+                FnBody::Block(body) => match *self.ast.stmts_of(body) {
+                    [only] => match self.ast.stmt(only) {
+                        Stmt::Return(Some(e)) => e,
+                        _ => continue,
+                    },
+                    _ => continue,
+                },
+            };
+            // Avoid creating a directive if this call sits alone in a statement,
+            // or binding `this` when the call result is itself called/tagged.
+            if matches!(self.ast.expr(ret_expr), Expr::Str(_)) {
+                continue;
+            }
+            if facts.callees[index] {
+                continue;
+            }
+            let params = self.ast.exprs_of(function.params).to_vec();
+            let args = self.ast.exprs_of(args).to_vec();
+            if params.len() != args.len() {
+                continue;
+            }
+            if args.iter().any(|&a| matches!(self.ast.expr(a), Expr::Spread(_))) {
+                continue;
+            }
+            if params.is_empty() {
+                self.ast.exprs[index] = self.ast.expr(ret_expr);
+                self.ast.set_expr(callee, Expr::Null);
+                touched_scopes.push(inner);
+                changed = true;
+                continue;
+            }
+
+            // Collect parameter symbols; require distinct plain identifiers, none written.
+            let mut param_syms: Vec<u32> = Vec::with_capacity(params.len());
+            let mut valid_params = true;
+            for &p in &params {
+                let Expr::Ident(p_span) = self.ast.expr(p) else {
+                    valid_params = false;
+                    break;
+                };
+                let Some(&sym) = facts.declares.get(&p_span.start) else {
+                    valid_params = false;
+                    break;
+                };
+                if facts.symbol_written[sym as usize] || param_syms.contains(&sym) {
+                    valid_params = false;
+                    break;
+                }
+                param_syms.push(sym);
+            }
+            if !valid_params {
+                continue;
+            }
+
+            let reads_map = reads_of.get_or_insert_with(|| {
+                let mut r: Vec<Vec<shave_ecma_scope::Occurrence>> = vec![Vec::new(); scopes.symbol_scope.len()];
+                for o in &scopes.occurrences {
+                    if !o.is_decl {
+                        r[o.symbol as usize].push(*o);
+                    }
+                }
+                r
+            });
+
+            // Plan substitutions for every param before mutating anything.
+            enum Sub {
+                Drop,
+                Constant(Expr),
+                SteadyIdent(Span),
+                SingleExpr(ExprId, ExprId),
+            }
+            let mut plan: Vec<(Vec<ExprId>, Sub)> = Vec::with_capacity(params.len());
+            let mut all_ok = true;
+            for (&sym, &arg) in param_syms.iter().zip(args.iter()) {
+                let occs = &reads_map[sym as usize];
+                if occs.is_empty() {
+                    if self.is_pure(arg) {
+                        plan.push((Vec::new(), Sub::Drop));
+                        continue;
+                    }
+                    all_ok = false;
+                    break;
+                }
+                let Some(targets) = occs.iter().map(|o| facts.ident_at.get(&o.span.start).copied()).collect::<Option<Vec<ExprId>>>() else {
+                    all_ok = false;
+                    break;
+                };
+                if targets.iter().any(|t| facts.shorthand_values[t.index()]) {
+                    all_ok = false;
+                    break;
+                }
+                let arg_expr = self.ast.expr(arg);
+                if self.is_constant(arg) {
+                    let short_enough = targets.len() == 1
+                        || match arg_expr {
+                            Expr::Str(s) | Expr::Num(s) | Expr::BigInt(s) => s.text(self.text).len() <= 6,
+                            _ => true,
+                        };
+                    if short_enough {
+                        plan.push((targets, Sub::Constant(arg_expr)));
+                        continue;
+                    }
+                }
+                if let Expr::Ident(a_span) = arg_expr
+                    && facts.steady.contains(&a_span.start)
+                {
+                    let a_name = a_span.text(self.text);
+                    let shadowed = occs.iter().any(|o| {
+                        let mut sc = o.scope;
+                        while sc != inner && sc != NO_SCOPE {
+                            if (0..scopes.symbol_scope.len()).any(|s| scopes.symbol_scope[s] == sc && scopes.symbol_decl[s].text(self.text) == a_name) {
+                                return true;
+                            }
+                            sc = scopes.parent[sc as usize];
+                        }
+                        false
+                    });
+                    if !shadowed {
+                        plan.push((targets, Sub::SteadyIdent(a_span)));
+                        continue;
+                    }
+                }
+                // Single-param, single-read, immediately evaluated argument.
+                if params.len() == 1 && occs.len() == 1 && occs[0].scope == inner {
+                    let target = targets[0];
+                    let unsafe_call_this = facts.callees[target.index()]
+                        && matches!(arg_expr, Expr::Member { .. } | Expr::Index { .. } | Expr::Chain(_));
+                    let unresolved_arg = if let Expr::Ident(a_span) = arg_expr {
+                        let u = unresolved_starts.get_or_insert_with(|| scopes.unresolved.iter().map(|u| u.span.start).collect());
+                        u.contains(&a_span.start)
+                    } else {
+                        false
+                    };
+                    if !unsafe_call_this && !unresolved_arg && self.reach(ret_expr, target, &facts.steady) == Reach::Found {
+                        plan.push((targets, Sub::SingleExpr(target, arg)));
+                        continue;
+                    }
+                }
+                all_ok = false;
+                break;
+            }
+            if !all_ok {
+                continue;
+            }
+
+            // Apply every planned substitution, then replace the call with `ret_expr`.
+            for (targets, sub) in plan {
+                match sub {
+                    Sub::Drop => {}
+                    Sub::Constant(expr) => {
+                        for t in targets {
+                            self.ast.set_expr(t, expr);
+                        }
+                    }
+                    Sub::SteadyIdent(a_span) => {
+                        let name = a_span.text(self.text).to_owned();
+                        for t in targets {
+                            let fresh = self.synth(&name);
+                            self.ast.set_expr(t, Expr::Ident(fresh));
+                        }
+                    }
+                    Sub::SingleExpr(target, arg) => {
+                        let expr = self.ast.expr(arg);
+                        self.ast.set_expr(target, expr);
+                        self.ast.set_expr(arg, Expr::Null);
+                    }
+                }
+            }
+            self.ast.exprs[index] = self.ast.expr(ret_expr);
+            self.ast.set_expr(callee, Expr::Null);
+            touched_scopes.push(inner);
+            changed = true;
+        }
+        changed
+    }
+
+    pub(super) fn flatten_iifes(&mut self, scopes: &Scopes) -> bool {
         // Functions whose scope this round already changed: their scope facts
         // are stale, so they don't move again until the next round.
         let mut touched: FxHashSet<usize> = FxHashSet::default();
         let mut changed = false;
         if self.ast.is_module {
             assert_eq!(scopes.parent[0], NO_SCOPE, "scope 0 is the program");
-            if let Some(list) = self.flatten_in(self.ast.body, 0, &scopes, &mut touched) {
+            if let Some(list) = self.flatten_in(self.ast.body, 0, scopes, &mut touched) {
                 self.ast.body = list;
                 changed = true;
             }
@@ -36,7 +254,7 @@ impl Compressor<'_> {
                 continue;
             }
             let FnBody::Block(body) = self.ast.fns[index].body else { continue };
-            if let Some(list) = self.flatten_in(body, home, &scopes, &mut touched) {
+            if let Some(list) = self.flatten_in(body, home, scopes, &mut touched) {
                 self.ast.fns[index].body = FnBody::Block(list);
                 touched.insert(index);
                 changed = true;
