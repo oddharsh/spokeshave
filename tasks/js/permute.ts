@@ -43,11 +43,30 @@ export function permutedSizes(code: string): number[] {
   });
 }
 
-/** Mean and standard error of `a[k] - b[k]` over the permutations. */
-export function meanDifference(a: number[], b: number[]) {
-  const deltas = a.map((x, k) => x - b[k]!);
-  const mean = deltas.reduce((s, d) => s + d, 0) / deltas.length;
-  const variance =
-    deltas.reduce((s, d) => s + (d - mean) ** 2, 0) / (deltas.length - 1);
-  return { mean, error: Math.sqrt(variance / deltas.length) };
+// renameForBrotli is a greedy search, and where it ends depends on the names it
+// starts from. On 2026-12-18 its result over 16 starting namings had a standard
+// deviation of 28.0 B on tuned, 13.5 on study and 18.0 on held out, while the
+// permutations alone put about 5 B on a difference. Each start is the same
+// program with its names shuffled (shuffleNames), and start 0 is the
+// minifier's own naming.
+export const STARTS = 16;
+
+/** A file's mean size over the permutations. */
+export const meanSize = (code: string) =>
+  permutedSizes(code).reduce((sum, size) => sum + size, 0) / PERMUTATIONS;
+
+/**
+ * Mean and standard error of `a - b`, each one total per start. A start's
+ * seed shuffles two programs differently, so the samples are independent.
+ */
+export function startsDifference(a: number[], b: number[]) {
+  const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+  const variance = (xs: number[]) =>
+    xs.length < 2
+      ? 0
+      : xs.reduce((s, x) => s + (x - mean(xs)) ** 2, 0) / (xs.length - 1);
+  return {
+    mean: mean(a) - mean(b),
+    error: Math.sqrt(variance(a) / a.length + variance(b) / b.length),
+  };
 }
