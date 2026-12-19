@@ -8,6 +8,7 @@ pub mod parser;
 mod value;
 
 use std::borrow::Cow;
+use std::sync::OnceLock;
 
 pub use shave_diagnostics::Diagnostic;
 
@@ -15,10 +16,7 @@ use crate::minify::{CustomMedia, Printer};
 use crate::parser::{Kind, tokenizer::tokenize};
 
 /// The site's `@custom-media` definitions, copied from the site's
-/// `src/styles/custom-media.css` (2026-12-07). The site's build appends that
-/// file to every stylesheet and lets Lightning CSS expand the names, so the
-/// oracle's reference expands them from the live file: a drift here fails
-/// the oracle, and an undefined name fails `minify`.
+/// `src/styles/custom-media.css` (2026-12-07).
 pub const SITE_CUSTOM_MEDIA: &str = "\
 @custom-media --p3 (color-gamut: p3);
 @custom-media --reduced-motion (prefers-reduced-motion: reduce);
@@ -32,14 +30,34 @@ pub const SITE_CUSTOM_MEDIA: &str = "\
 pub struct Options {
     /// `@custom-media` statements to expand `@media (--name)` with.
     pub custom_media: Cow<'static, str>,
+    /// Enable spec-exact transforms that Lightning CSS cannot normalize through
+    /// (`linear-gradient(180deg, ...)` and `0%`/`100%` stop pruning inside
+    /// `var()`-bearing gradients, `oklch(100% 0 0)` -> `#fff`, `oklch(0% 0 0)` -> `#000`).
+    pub beyond_lightning: bool,
+}
+
+impl Options {
+    pub fn sota() -> Self {
+        Self {
+            custom_media: Cow::Borrowed(SITE_CUSTOM_MEDIA),
+            beyond_lightning: true,
+        }
+    }
 }
 
 impl Default for Options {
     fn default() -> Self {
         Self {
             custom_media: Cow::Borrowed(SITE_CUSTOM_MEDIA),
+            beyond_lightning: false,
         }
     }
+}
+
+static DEFAULT_CUSTOM_MEDIA: OnceLock<Vec<CustomMedia<'static>>> = OnceLock::new();
+
+fn default_custom_media() -> &'static [CustomMedia<'static>] {
+    DEFAULT_CUSTOM_MEDIA.get_or_init(|| custom_media(SITE_CUSTOM_MEDIA).expect("SITE_CUSTOM_MEDIA is valid"))
 }
 
 /// Parse `@custom-media --name (query);` statements. Each query must be one
@@ -50,32 +68,15 @@ fn custom_media(source: &str) -> Result<Vec<CustomMedia<'_>>, Diagnostic> {
     let mut statement = Vec::new();
     for t in tokens {
         if t.kind == Kind::Semicolon {
-            let significant: Vec<_> = statement
-                .drain(..)
-                .filter(|t: &parser::Token| t.kind != Kind::Whitespace)
-                .collect();
+            let significant: Vec<_> = statement.drain(..).filter(|t: &parser::Token| t.kind != Kind::Whitespace).collect();
             let [at, name, query @ ..] = &significant[..] else {
-                return Err(Diagnostic::new(
-                    "empty @custom-media statement",
-                    t.start,
-                    t.end,
-                ));
+                return Err(Diagnostic::new("empty @custom-media statement", t.start, t.end));
             };
             let single = query.first().is_some_and(|q| q.kind == Kind::LeftParen)
                 && query.last().is_some_and(|q| q.kind == Kind::RightParen)
-                && query[1..query.len() - 1].iter().all(|q| {
-                    !matches!(q.kind, Kind::LeftParen | Kind::RightParen | Kind::Function)
-                });
-            if !(at.kind == Kind::AtKeyword
-                && at.text == "custom-media"
-                && name.text.starts_with("--")
-                && single)
-            {
-                return Err(Diagnostic::new(
-                    "custom media must be `@custom-media --name (feature);`",
-                    at.start,
-                    t.end,
-                ));
+                && query[1..query.len() - 1].iter().all(|q| !matches!(q.kind, Kind::LeftParen | Kind::RightParen | Kind::Function));
+            if !(at.kind == Kind::AtKeyword && at.text == "custom-media" && name.text.starts_with("--") && single) {
+                return Err(Diagnostic::new("custom media must be `@custom-media --name (feature);`", at.start, t.end));
             }
             definitions.push(CustomMedia {
                 name: name.text,
@@ -92,11 +93,22 @@ fn custom_media(source: &str) -> Result<Vec<CustomMedia<'_>>, Diagnostic> {
 }
 
 pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>> {
-    let media = custom_media(&options.custom_media).map_err(|d| vec![d])?;
-    let rules = parser::parse(source).map_err(|d| vec![d])?;
+    let custom_owned: Vec<CustomMedia<'_>>;
+    let media: &[CustomMedia<'_>] = if options.custom_media.as_ref() == SITE_CUSTOM_MEDIA {
+        default_custom_media()
+    } else {
+        custom_owned = custom_media(&options.custom_media).map_err(|d| vec![d])?;
+        &custom_owned
+    };
+    let sheet = parser::parse_indexed(source).map_err(|d| vec![d])?;
     let mut out = String::with_capacity(source.len() / 2);
-    Printer { media: &media }
-        .rules(&rules, &mut out)
-        .map_err(|d| vec![d])?;
+    Printer {
+        tokens: &sheet.tokens,
+        media,
+        beyond_lightning: options.beyond_lightning,
+        pieces: Vec::with_capacity(32),
+    }
+    .rules(&sheet.rules, &mut out)
+    .map_err(|d| vec![d])?;
     Ok(out)
 }
