@@ -66,3 +66,53 @@ fn inlines_single_use_constant_container_in_runs_once() {
     assert!(!out.contains("let "), "constant lookup object should inline: {out}");
     assert!(out.contains("{0:'a',1:'b'}[n]"), "expected inlined object literal: {out}");
 }
+
+fn run_script(src: &str) -> String {
+    let program = ProgramFacts::default();
+    let opts = Options {
+        kind: SourceKind::Script,
+        toplevel: false,
+        program: &program,
+    };
+    minify(src, &opts).expect("minifies")
+}
+
+// An IIFE reads its argument at the call; substituting a name into the closure
+// it returns moves that read to when the closure runs. Before the binding is
+// initialized, that hides a TDZ ReferenceError or a `var`'s `undefined`.
+#[test]
+fn keeps_iife_argument_read_before_its_binding_is_initialized() {
+    let module = run_module(
+        "let g; try { g = (function (a) { return () => a; })(x); } catch (e) {} const x = 1; console.log(g);",
+    );
+    assert_eq!(module, "let t;try{t=function(t){return()=>t}(c)}catch(t){}let c=1;console.log(t);");
+
+    let in_function = run_script(
+        "function run() { let g; try { g = (function (a) { return () => a; })(x); } catch (e) {} const x = 1; return g; } run();",
+    );
+    assert_eq!(in_function, "run();function run(){let n;try{n=function(n){return()=>n}(t)}catch(n){}let t=1;return n}");
+
+    let var_before_init = run_script(
+        "function run() { var g = (function (a) { return () => a; })(x); var x = 1; console.log(g()); } run();",
+    );
+    assert_eq!(var_before_init, "run();function run(){var n=function(n){return()=>n}(o),o=1;console.log(n())}");
+}
+
+#[test]
+fn substitutes_iife_argument_once_its_binding_is_initialized() {
+    let after_const = run_module(
+        "export function f(b) { const x = b.c; g(x); return (function (a) { return () => a; })(x); }",
+    );
+    assert_eq!(after_const, "export function f(t){let e=t.c;return g(e),()=>e}");
+
+    let param = run_module("export function h(x) { return (function (a) { return () => a; })(x); }");
+    assert_eq!(param, "export function h(n){return()=>n}");
+
+    let destructured = run_module("export function k([x]) { return (function (a) { return () => a; })(x); }");
+    assert_eq!(destructured, "export function k([n]){return()=>n}");
+
+    let earlier_declarator = run_module(
+        "export function m(b) { const y = b.c, z = (function (a) { return () => a; })(y); g(y); return z; }",
+    );
+    assert_eq!(earlier_declarator, "export function m(t){let e=t.c;return g(e),()=>e}");
+}

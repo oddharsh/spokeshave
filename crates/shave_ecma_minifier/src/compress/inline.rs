@@ -647,7 +647,7 @@ impl Compressor<'_> {
         }
     }
 
-    fn push_children(&self, expr: Expr, stack: &mut Vec<Node>) {
+    pub(super) fn push_children(&self, expr: Expr, stack: &mut Vec<Node>) {
         let mut list = |items: List<ExprId>| stack.extend(self.ast.exprs_of(items).iter().map(|&e| Node::Expr(e)));
         match expr {
             Expr::Template { exprs, .. } | Expr::Array(exprs) | Expr::Seq(exprs) => list(exprs),

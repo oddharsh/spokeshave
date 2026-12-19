@@ -38,6 +38,7 @@ impl Compressor<'_> {
         let scopes = &facts.scopes;
         let mut reads_of: Option<Vec<Vec<shave_ecma_scope::Occurrence>>> = None;
         let mut unresolved_starts: Option<FxHashSet<u32>> = None;
+        let mut ready: Option<Ready> = None;
         let mut touched_scopes: Vec<u32> = Vec::new();
         let mut changed = false;
 
@@ -163,8 +164,13 @@ impl Compressor<'_> {
                         continue;
                     }
                 }
+                // The body reads the name when its closures run, the call read
+                // it once up front: the two agree only if the binding already
+                // holds its one value at the call, out of its TDZ (and, for a
+                // `var`, past its initializer).
                 if let Expr::Ident(a_span) = arg_expr
                     && facts.steady.contains(&a_span.start)
+                    && self.initialized_at(scopes, a_span, ExprId(index as u32), &mut ready)
                 {
                     let a_name = a_span.text(self.text);
                     let shadowed = occs.iter().any(|o| {
@@ -234,6 +240,115 @@ impl Compressor<'_> {
             changed = true;
         }
         changed
+    }
+
+    /// True when the binding `read` names holds its value whenever `call`
+    /// runs: it's a parameter and `call` sits in that function's body,
+    /// or it's declared by a `var`, `let` or `const` statement and `call` sits
+    /// in a later declarator of that statement or a later statement of the
+    /// same list, outside any function declaration (which hoists, so it could
+    /// run first). Anything else, including a declaration in a `for` head or
+    /// a `switch` case the call can jump past, answers false.
+    fn initialized_at(&self, scopes: &Scopes, read: Span, call: ExprId, ready: &mut Option<Ready>) -> bool {
+        let ready = ready.get_or_insert_with(|| self.ready(scopes));
+        let Some(&symbol) = ready.read_symbol.get(&read.start) else { return false };
+        let decl = scopes.symbol_decl[symbol as usize].start;
+        if let Some(&f) = ready.params.get(&decl) {
+            let mut stack = Vec::new();
+            match self.ast.function(f).body {
+                FnBody::Block(body) => stack.extend(self.ast.stmts_of(body).iter().map(|&s| Node::Stmt(s))),
+                FnBody::Expr(e) => stack.push(Node::Expr(e)),
+            }
+            return self.encloses(stack, call);
+        }
+        let Some(&Some(place)) = ready.statements.get(&decl) else { return false };
+        let Place { list, at, decls, declarator } = place;
+        let mut later: Vec<Node> = self.ast.stmts_of(list)[at + 1..].iter().map(|&s| Node::Stmt(s)).collect();
+        later.extend(self.ast.declarators_of(decls)[declarator + 1..].iter().filter_map(|d| d.init).map(Node::Expr));
+        self.encloses(later, call)
+    }
+
+    /// True when `target` sits under `stack`, outside function declarations.
+    fn encloses(&self, mut stack: Vec<Node>, target: ExprId) -> bool {
+        while let Some(node) = stack.pop() {
+            match node {
+                Node::Expr(e) if e == target => return true,
+                Node::Expr(e) => self.push_children(self.ast.expr(e), &mut stack),
+                Node::Stmt(s) => match self.ast.stmt(s) {
+                    Stmt::FnDecl(_) | Stmt::ExportDefaultFn(_) => {}
+                    _ => self.push_stmt_children(s, &mut stack),
+                },
+            }
+        }
+        false
+    }
+
+    /// Where each binding in the live tree gets its value, for `initialized_at`.
+    fn ready(&self, scopes: &Scopes) -> Ready {
+        let read_symbol = scopes.occurrences.iter().filter(|o| !o.is_decl).map(|o| (o.span.start, o.symbol)).collect();
+        let mut params = FxHashMap::default();
+        let mut statements: FxHashMap<u32, Option<Place>> = FxHashMap::default();
+        let mut lists = vec![self.ast.body];
+        let mut stack: Vec<Node> = self.ast.stmts_of(self.ast.body).iter().map(|&s| Node::Stmt(s)).collect();
+        while let Some(node) = stack.pop() {
+            let function = match node {
+                Node::Expr(e) => match self.ast.expr(e) {
+                    Expr::Fn(f) | Expr::Arrow(f) => Some(f),
+                    _ => None,
+                },
+                Node::Stmt(s) => match self.ast.stmt(s) {
+                    Stmt::FnDecl(f) | Stmt::ExportDefaultFn(f) => Some(f),
+                    Stmt::Block(list) => {
+                        lists.push(list);
+                        None
+                    }
+                    Stmt::Try(index) => {
+                        let t = self.ast.tries[index as usize];
+                        lists.extend([Some(t.block), t.handler, t.finalizer].into_iter().flatten());
+                        None
+                    }
+                    Stmt::Switch(_, cases) => {
+                        lists.extend(self.ast.cases_of(cases).iter().map(|c| c.body));
+                        None
+                    }
+                    _ => None,
+                },
+            };
+            if let Some(f) = function {
+                let function = self.ast.function(f);
+                let mut names = FxHashSet::default();
+                for &p in self.ast.exprs_of(function.params) {
+                    self.pattern_idents(p, &mut names);
+                }
+                params.extend(names.into_iter().map(|name| (name, f)));
+                if let FnBody::Block(body) = function.body {
+                    lists.push(body);
+                }
+            }
+            match node {
+                Node::Expr(e) => self.push_children(self.ast.expr(e), &mut stack),
+                Node::Stmt(s) => self.push_stmt_children(s, &mut stack),
+            }
+        }
+        for list in lists {
+            for (at, &s) in self.ast.stmts_of(list).iter().enumerate() {
+                let declaration = match self.ast.stmt(s) {
+                    Stmt::ExportDecl(inner) => self.ast.stmt(inner),
+                    other => other,
+                };
+                let Stmt::Var(_, decls) = declaration else { continue };
+                for (declarator, d) in self.ast.declarators_of(decls).iter().enumerate() {
+                    let mut names = FxHashSet::default();
+                    self.pattern_idents(d.target, &mut names);
+                    let place = Place { list, at, decls, declarator };
+                    for name in names {
+                        // A statement the tree holds in two lists has no one place.
+                        statements.entry(name).and_modify(|known| *known = None).or_insert(Some(place));
+                    }
+                }
+            }
+        }
+        Ready { read_symbol, params, statements }
     }
 
     pub(super) fn flatten_iifes(&mut self, scopes: &Scopes) -> bool {
@@ -409,4 +524,26 @@ impl Compressor<'_> {
         }
         false
     }
+}
+
+/// Where the bindings of one tree get their values.
+struct Ready {
+    /// The symbol each read names, by its span's start.
+    read_symbol: FxHashMap<u32, u32>,
+    /// The function each parameter name belongs to, by its declaration's
+    /// start.
+    params: FxHashMap<u32, FnId>,
+    /// Where the `var`, `let` or `const` statement that declares each name
+    /// sits, by its declaration's start.
+    statements: FxHashMap<u32, Option<Place>>,
+}
+
+/// A declarator's place: statement `at` of `list`, declarator `declarator`
+/// of that statement's `decls`.
+#[derive(Clone, Copy)]
+struct Place {
+    list: List<StmtId>,
+    at: usize,
+    decls: List<Declarator>,
+    declarator: usize,
 }
