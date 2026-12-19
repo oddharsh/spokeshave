@@ -7,7 +7,7 @@
 // an XML reader reports them. Whitespace-only text is ignored only where it
 // can't render: in an element with element children, not one of the
 // text-bearing elements below, and not under xml:space="preserve". `d` on
-// <path> compares as a list of segments with numeric arguments.
+// <path> compares by the shape it draws, in absolute coordinates.
 //
 // The site stages SVG and XML after its own build steps, so the reference is
 // the staged bytes.
@@ -179,7 +179,14 @@ class Reader {
 
 const local = (name: string) => name.slice(name.lastIndexOf(":") + 1);
 
-// Path data as [command, ...numbers] segments, implicit commands spelled out.
+// Path data as the shape it draws: every segment rewritten in absolute,
+// long form, so spellings that draw the same path compare equal. Relative
+// commands become absolute, H and V become L, S and T become C and Q with the
+// reflected control point spelled out, and pairs after M continue as L. The
+// arithmetic is exact decimal on the digits as written, never floating point,
+// so a rival that rounds a coordinate still fails. Anything that changes the
+// drawing or its markers stays different: a dropped zero-length segment, a
+// Z in place of a closing L, an arc rewritten as a curve.
 const ARITY: Record<string, number> = {
   z: 0,
   h: 1,
@@ -192,26 +199,125 @@ const ARITY: Record<string, number> = {
   c: 6,
   a: 7,
 };
-function segments(data: string): (string | number)[][] {
+
+// An exact decimal: digits * 10^-scale.
+type Decimal = { digits: bigint; scale: number };
+type Point = [Decimal, Decimal];
+const decimal = (text: string): Decimal => {
+  const m = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(text);
+  if (!m) throw new Error(`path data: not a number: ${text}`);
+  const fraction = m[3] ?? "";
+  const digits = BigInt(`${m[2] || "0"}${fraction}`);
+  return { digits: m[1] === "-" ? -digits : digits, scale: fraction.length };
+};
+const align = (a: Decimal, b: Decimal): [bigint, bigint, number] => {
+  const scale = Math.max(a.scale, b.scale);
+  return [
+    a.digits * 10n ** BigInt(scale - a.scale),
+    b.digits * 10n ** BigInt(scale - b.scale),
+    scale,
+  ];
+};
+const add = (a: Decimal, b: Decimal): Decimal => {
+  const [x, y, scale] = align(a, b);
+  return { digits: x + y, scale };
+};
+const reflect = (point: Decimal, control: Decimal): Decimal => {
+  const [p, c, scale] = align(point, control);
+  return { digits: 2n * p - c, scale };
+};
+// One spelling per value: `1.50` and `1.5` and `+1.5` all print `1.5`.
+const spell = ({ digits, scale }: Decimal): string => {
+  while (scale > 0 && digits % 10n === 0n) {
+    digits /= 10n;
+    scale -= 1;
+  }
+  const sign = digits < 0n ? "-" : "";
+  const text = (digits < 0n ? -digits : digits)
+    .toString()
+    .padStart(scale + 1, "0");
+  return scale
+    ? `${sign}${text.slice(0, -scale)}.${text.slice(-scale)}`
+    : `${sign}${text}`;
+};
+
+export function shape(data: string): string[] {
   const tokens = data.match(/[A-Za-z]|[+-]?(?:\d+\.?\d*|\.\d+)/g) ?? [];
   if (data.replace(/[A-Za-z]|[+-]?(?:\d+\.?\d*|\.\d+)|[\s,]/g, "") !== "")
     throw new Error(`path data has stray characters: ${data}`);
-  const out: (string | number)[][] = [];
+  const zero = decimal("0");
+  const out: string[] = [];
   let command = "";
+  let [x, y] = [zero, zero];
+  let [startX, startY] = [zero, zero];
+  // The second control point of the last C or S, and the control of the
+  // last Q or T, for the reflection S and T take.
+  let cubic: Point | null = null;
+  let quadratic: Point | null = null;
   for (let i = 0; i < tokens.length;) {
     if (/[A-Za-z]/.test(tokens[i]!)) command = tokens[i++]!;
     else if (command === "M") command = "L";
     else if (command === "m") command = "l";
     else if (!command || /z/i.test(command))
       throw new Error(`path data: number without a command: ${data}`);
-    const arity = ARITY[command.toLowerCase()];
+    const lower = command.toLowerCase();
+    const arity = ARITY[lower];
     if (arity === undefined)
       throw new Error(`path data: unknown command ${command}`);
-    const args = tokens.slice(i, i + arity).map(Number);
-    if (args.length !== arity || args.some(Number.isNaN))
+    const args = tokens.slice(i, i + arity);
+    if (args.length !== arity || args.some((a) => /[A-Za-z]/.test(a)))
       throw new Error(`path data: short segment ${command}: ${data}`);
-    out.push([command, ...args]);
     i += arity;
+    const n = args.map(decimal);
+    const relative = command !== command.toUpperCase();
+    const px = (v: Decimal) => (relative ? add(x, v) : v);
+    const py = (v: Decimal) => (relative ? add(y, v) : v);
+    let nextCubic: Point | null = null;
+    let nextQuadratic: Point | null = null;
+    if (lower === "z") {
+      out.push("Z");
+      [x, y] = [startX, startY];
+    } else if (lower === "m") {
+      [x, y] = [px(n[0]!), py(n[1]!)];
+      [startX, startY] = [x, y];
+      out.push(`M ${spell(x)} ${spell(y)}`);
+    } else if (lower === "l" || lower === "h" || lower === "v") {
+      if (lower === "h") x = px(n[0]!);
+      else if (lower === "v") y = py(n[0]!);
+      else [x, y] = [px(n[0]!), py(n[1]!)];
+      out.push(`L ${spell(x)} ${spell(y)}`);
+    } else if (lower === "c" || lower === "s") {
+      const first: [Decimal, Decimal] =
+        lower === "c"
+          ? [px(n[0]!), py(n[1]!)]
+          : cubic
+            ? [reflect(x, cubic[0]), reflect(y, cubic[1])]
+            : [x, y];
+      const rest = lower === "c" ? n.slice(2) : n;
+      nextCubic = [px(rest[0]!), py(rest[1]!)];
+      const end: [Decimal, Decimal] = [px(rest[2]!), py(rest[3]!)];
+      out.push(`C ${[...first, ...nextCubic, ...end].map(spell).join(" ")}`);
+      [x, y] = end;
+    } else if (lower === "q" || lower === "t") {
+      nextQuadratic =
+        lower === "q"
+          ? [px(n[0]!), py(n[1]!)]
+          : quadratic
+            ? [reflect(x, quadratic[0]), reflect(y, quadratic[1])]
+            : [x, y];
+      const rest = lower === "q" ? n.slice(2) : n;
+      const end: [Decimal, Decimal] = [px(rest[0]!), py(rest[1]!)];
+      out.push(`Q ${[...nextQuadratic, ...end].map(spell).join(" ")}`);
+      [x, y] = end;
+    } else {
+      // Radii, rotation and the 2 flags are not coordinates; only the end
+      // point moves with the pen.
+      const end: [Decimal, Decimal] = [px(n[5]!), py(n[6]!)];
+      out.push(`A ${[...n.slice(0, 5), ...end].map(spell).join(" ")}`);
+      [x, y] = end;
+    }
+    cubic = nextCubic;
+    quadratic = nextQuadratic;
   }
   return out;
 }
@@ -231,7 +337,7 @@ function compare(
     const other = b.attributes.get(key);
     if (other === undefined) return `${here}: attribute ${key} dropped`;
     if (key === "d" && local(a.name) === "path") {
-      if (JSON.stringify(segments(value)) !== JSON.stringify(segments(other)))
+      if (shape(value).join() !== shape(other).join())
         return `${here}: path data differs: ${value.slice(0, 40)} vs ${other.slice(0, 40)}`;
     } else if (value !== other)
       return `${here}: ${key}="${value.slice(0, 40)}" became "${other.slice(0, 40)}"`;

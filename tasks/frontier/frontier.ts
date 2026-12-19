@@ -176,7 +176,7 @@ for (const entry of entries) {
   };
 }
 
-const text = JSON.stringify(out, null, 1) + "\n";
+const text = JSON.stringify(out, null, 2) + "\n";
 if (process.argv.includes("--check")) {
   if (readFileSync(FROZEN, "utf8") !== text) {
     console.error(

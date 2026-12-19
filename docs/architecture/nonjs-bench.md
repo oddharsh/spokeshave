@@ -239,11 +239,11 @@ smallest passing rival. A file shave fails scores as its source.
 
 | Kind | Files | Oracle | shave brotli | Frontier | Gap | Files behind | Unverified | Gap |
 | ---- | ----: | -----: | -----------: | -------: | --: | -----------: | ---------: | --: |
-| css  |     9 |    9/9 |       16,582 |   16,616 | -34 |            4 |     16,453 | 129 |
-| svg  |    13 |  13/13 |        8,722 |    8,723 |  -1 |            2 |      8,621 | 101 |
+| css  |     9 |    9/9 |       16,582 |   16,616 | -34 |            4 |     16,454 | 128 |
+| svg  |    13 |  13/13 |        8,722 |    8,697 |  25 |            6 |      8,621 | 101 |
 | xml  |     5 |    5/5 |        5,405 |    5,424 | -19 |            0 |      5,400 |   5 |
 
-Under the oracles shave already leads every kind. The rivals that came
+shave leads CSS and XML and trails svgo on SVG by 25 B. The rivals that came
 closest are Lightning for CSS and minify-xml for SVG and XML; everything else
 failed the oracle on most files:
 
@@ -251,17 +251,25 @@ failed the oracle on most files:
   off. It drops `@media (width<=520px)` from lwe-base.css and prose.css.
 - esbuild (0.28.2) passes 1 of 9 even with a 2024 browser target, because it
   rounds `oklch()` colors to hex (`oklch(46% .02 145)` to `#515b51`).
-- svgo (4.1.0) passes 0 of 13. Its defaults rename ids that pages link to
-  (`icons.svg#name`) and drop bimi.svg's `version`; with those plugins off, 11
-  icons still fail because it writes relative path commands, which the path
-  oracle compares as written.
+- svgo (4.1.0) passes 0 of 13 with its defaults, which rename ids that pages
+  link to (`icons.svg#name`) and drop bimi.svg's `version`. With those
+  plugins off it passes 5 of 13. 3 more fail because it drops a closing `Z`,
+  which only draws the same when nothing strokes the path; the rest merge or
+  drop groups and their `transform`.
 - minify-xml (4.5.2) drops the `xmlns:atom` declaration from feeds that use
   `atom:link`; it passes 5 of 5 with namespace rewriting off.
 
 "Unverified" is the smallest output from Lightning, minify-xml and the `-safe`
 variants whether or not the oracle passed it. It bounds what a stronger oracle
-could open: most of the SVG gap is svgo's relative paths, which draw the same
-shape, and most of the CSS gap is csso output that also includes real bugs.
+could open: most of the CSS gap is csso output that also includes real bugs.
+
+The path oracle compares the shape a `d` draws: every segment in absolute long
+form (H and V as L, S and T with the reflected control point spelled out),
+summed as exact decimals so a rounded coordinate still fails. Before it, the
+oracle compared commands as written and passed 0 of svgo's icons, and SVG
+read as a 1 B lead. `conformance/path-oracle.test.ts` pins the cases; 4
+planted bugs in `shape()` (no reflection, float sums, `Z` leaving the pen,
+arc radii treated as offsets) each fail 1 of its 6 tests.
 
 Control: a planted bug in `shave_xml_minifier` that skips every `version`
 attribute took the oracle column to 12/13 for SVG and 2/5 for XML, and the XML
