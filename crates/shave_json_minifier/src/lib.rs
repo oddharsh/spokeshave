@@ -1,10 +1,16 @@
 //! JSON minifier for aadhar.sh's own JSON files.
 //!
-//! One pass: a recursive-descent parser that writes the minified text as it
-//! reads. It drops insignificant whitespace, rewrites escapes that have a
-//! shorter literal form, and respells numbers only when the exact decimal value
-//! is unchanged. It refuses duplicate keys, lone surrogates, and anything
-//! RFC 8259 rejects. See README.md for the rules and their reasons.
+//! One pass: a recursive-descent parser that validates RFC 8259, refuses
+//! duplicate keys and lone surrogates, drops insignificant whitespace, rewrites
+//! escapes that have a shorter literal form, and respells numbers only when the
+//! exact decimal value is unchanged.
+//!
+//! Zero-copy fast path: when an input is already minimal (no whitespace to
+//! drop, no escape or number rewrite), no output bytes are copied until the end
+//! (a single `source.to_owned()`). String values never allocate a decoded copy,
+//! and small objects check duplicate keys on a reused stack without hashing.
+
+use std::borrow::Cow;
 
 use rustc_hash::FxHashSet;
 pub use shave_diagnostics::Diagnostic;
@@ -15,15 +21,62 @@ pub struct Options {}
 /// Nesting deeper than this is refused. The site's deepest file nests under 10.
 const DEPTH_MAX: u32 = 256;
 
+/// Objects with at most this many keys check duplicates linearly on the reused
+/// key stack, avoiding per-object hash set allocation.
+const LINEAR_KEY_LIMIT: usize = 16;
+
 pub fn minify(source: &str, _options: &Options) -> Result<String, Vec<Diagnostic>> {
-    let mut parser = Parser { bytes: source.as_bytes(), source, pos: 0, out: String::with_capacity(source.len()) };
+    let mut parser = Parser {
+        bytes: source.as_bytes(),
+        source,
+        pos: 0,
+        out: String::new(),
+        copied: 0,
+        dirty: false,
+        key_stack: Vec::with_capacity(32),
+    };
     parser.skip_whitespace();
     parser.value(0).map_err(|d| vec![d])?;
     parser.skip_whitespace();
     if parser.pos < parser.bytes.len() {
         return Err(vec![parser.error("trailing content after the top-level value", parser.pos)]);
     }
+    if !parser.dirty {
+        return Ok(source.to_owned());
+    }
+    parser.out.push_str(&source[parser.copied..]);
     Ok(parser.out)
+}
+
+/// Returns the index of the first byte `< 0x20` in `slice`, using a 64-bit
+/// SWAR fast path (exact for all 256 byte values: `b < 0x20` iff `(b & 0xE0) == 0`).
+#[inline]
+fn find_control_byte(slice: &[u8]) -> Option<usize> {
+    const MASK_HIGH3: u64 = 0xE0E0_E0E0_E0E0_E0E0;
+    const LO_BITS: u64 = 0x0101_0101_0101_0101;
+    const HI_BITS: u64 = 0x8080_8080_8080_8080;
+
+    let mut i = 0;
+    let chunks = slice.len() / 8;
+    while i < chunks * 8 {
+        let word = u64::from_ne_bytes(slice[i..i + 8].try_into().expect("8-byte chunk"));
+        let masked = word & MASK_HIGH3;
+        if (masked.wrapping_sub(LO_BITS) & !masked & HI_BITS) != 0 {
+            for j in 0..8 {
+                if slice[i + j] < 0x20 {
+                    return Some(i + j);
+                }
+            }
+        }
+        i += 8;
+    }
+    while i < slice.len() {
+        if slice[i] < 0x20 {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
 }
 
 struct Parser<'a> {
@@ -31,20 +84,46 @@ struct Parser<'a> {
     source: &'a str,
     pos: usize,
     out: String,
+    copied: usize,
+    dirty: bool,
+    key_stack: Vec<Cow<'a, str>>,
 }
 
-impl Parser<'_> {
+impl<'a> Parser<'a> {
+    #[cold]
     fn error(&self, message: &str, start: usize) -> Diagnostic {
         let end = (start + 1).min(self.bytes.len()).max(start);
         Diagnostic::new(message, start as u32, end as u32)
     }
 
+    #[inline]
+    fn flush_to(&mut self, end: usize) {
+        if !self.dirty {
+            self.dirty = true;
+            self.out.reserve(self.bytes.len());
+        }
+        self.out.push_str(&self.source[self.copied..end]);
+    }
+
+    #[inline]
     fn skip_whitespace(&mut self) {
+        let Some(&b) = self.bytes.get(self.pos) else { return };
+        if !matches!(b, b' ' | b'\t' | b'\n' | b'\r') {
+            return;
+        }
+        self.skip_whitespace_slow();
+    }
+
+    #[cold]
+    fn skip_whitespace_slow(&mut self) {
+        self.flush_to(self.pos);
         while let Some(b' ' | b'\t' | b'\n' | b'\r') = self.bytes.get(self.pos) {
             self.pos += 1;
         }
+        self.copied = self.pos;
     }
 
+    #[inline]
     fn expect(&mut self, byte: u8) -> Result<(), Diagnostic> {
         if self.bytes.get(self.pos) == Some(&byte) {
             self.pos += 1;
@@ -56,22 +135,22 @@ impl Parser<'_> {
 
     fn value(&mut self, depth: u32) -> Result<(), Diagnostic> {
         match self.bytes.get(self.pos) {
+            Some(b'"') => self.string_value(),
             Some(b'{') => self.object(depth),
             Some(b'[') => self.array(depth),
-            Some(b'"') => self.string().map(|_| ()),
             Some(b'-' | b'0'..=b'9') => self.number(),
-            Some(b't') => self.literal("true"),
-            Some(b'f') => self.literal("false"),
-            Some(b'n') => self.literal("null"),
+            Some(b't') => self.literal(b"true"),
+            Some(b'f') => self.literal(b"false"),
+            Some(b'n') => self.literal(b"null"),
             Some(_) => Err(self.error("expected a JSON value", self.pos)),
             None => Err(self.error("unexpected end of input", self.pos)),
         }
     }
 
-    fn literal(&mut self, word: &str) -> Result<(), Diagnostic> {
-        if self.bytes[self.pos..].starts_with(word.as_bytes()) {
+    #[inline]
+    fn literal(&mut self, word: &[u8]) -> Result<(), Diagnostic> {
+        if self.bytes[self.pos..].starts_with(word) {
             self.pos += word.len();
-            self.out.push_str(word);
             Ok(())
         } else {
             Err(self.error("expected a JSON value", self.pos))
@@ -83,38 +162,56 @@ impl Parser<'_> {
             return Err(self.error("nesting deeper than 256", self.pos));
         }
         self.pos += 1;
-        self.out.push('{');
         self.skip_whitespace();
         if self.bytes.get(self.pos) == Some(&b'}') {
             self.pos += 1;
-            self.out.push('}');
             return Ok(());
         }
-        let mut keys = FxHashSet::default();
+        let base = self.key_stack.len();
+        let mut set: Option<FxHashSet<Cow<'a, str>>> = None;
+        let result = self.object_entries(depth, base, &mut set);
+        self.key_stack.truncate(base);
+        result
+    }
+
+    #[inline]
+    fn object_entries(&mut self, depth: u32, base: usize, set: &mut Option<FxHashSet<Cow<'a, str>>>) -> Result<(), Diagnostic> {
         loop {
             let key_start = self.pos;
             if self.bytes.get(self.pos) != Some(&b'"') {
                 return Err(self.error("expected a string key", self.pos));
             }
-            let key = self.string()?;
-            if !keys.insert(key) {
+            let key = self.string_key()?;
+            let dup = if let Some(keys) = set.as_mut() {
+                !keys.insert(key)
+            } else if self.key_stack[base..].iter().any(|existing| existing.as_ref() == key.as_ref()) {
+                true
+            } else {
+                self.key_stack.push(key);
+                if self.key_stack.len() - base > LINEAR_KEY_LIMIT {
+                    let mut keys = FxHashSet::with_capacity_and_hasher(LINEAR_KEY_LIMIT * 2, Default::default());
+                    for k in self.key_stack.drain(base..) {
+                        keys.insert(k);
+                    }
+                    *set = Some(keys);
+                }
+                false
+            };
+            if dup {
                 return Err(Diagnostic::new("duplicate key (JSON.parse keeps the last, other readers the first)", key_start as u32, self.pos as u32));
             }
             self.skip_whitespace();
             self.expect(b':')?;
-            self.out.push(':');
             self.skip_whitespace();
             self.value(depth + 1)?;
             self.skip_whitespace();
             match self.bytes.get(self.pos) {
                 Some(b',') => {
                     self.pos += 1;
-                    self.out.push(',');
                     self.skip_whitespace();
                 }
                 Some(b'}') => {
                     self.pos += 1;
-                    self.out.push('}');
                     return Ok(());
                 }
                 _ => return Err(self.error("expected `,` or `}`", self.pos)),
@@ -127,11 +224,9 @@ impl Parser<'_> {
             return Err(self.error("nesting deeper than 256", self.pos));
         }
         self.pos += 1;
-        self.out.push('[');
         self.skip_whitespace();
         if self.bytes.get(self.pos) == Some(&b']') {
             self.pos += 1;
-            self.out.push(']');
             return Ok(());
         }
         loop {
@@ -140,12 +235,10 @@ impl Parser<'_> {
             match self.bytes.get(self.pos) {
                 Some(b',') => {
                     self.pos += 1;
-                    self.out.push(',');
                     self.skip_whitespace();
                 }
                 Some(b']') => {
                     self.pos += 1;
-                    self.out.push(']');
                     return Ok(());
                 }
                 _ => return Err(self.error("expected `,` or `]`", self.pos)),
@@ -153,33 +246,61 @@ impl Parser<'_> {
         }
     }
 
-    /// Writes the string's shortest spelling and returns its decoded value,
-    /// which the duplicate-key check compares.
-    fn string(&mut self) -> Result<String, Diagnostic> {
+    /// Validates a JSON string value without allocating a decoded copy.
+    #[inline]
+    fn string_value(&mut self) -> Result<(), Diagnostic> {
         let open = self.pos;
         self.pos += 1;
-        self.out.push('"');
-        let mut decoded = String::new();
         loop {
             let run_start = self.pos;
             let run_len = memchr::memchr2(b'"', b'\\', &self.bytes[self.pos..]).ok_or_else(|| self.error("unterminated string", open))?;
-            let run = &self.source[run_start..run_start + run_len];
-            if let Some(control) = run.bytes().position(|b| b < 0x20) {
+            if let Some(control) = find_control_byte(&self.bytes[run_start..run_start + run_len]) {
                 return Err(self.error("raw control character in a string", run_start + control));
             }
-            self.out.push_str(run);
-            decoded.push_str(run);
             self.pos += run_len;
             if self.bytes[self.pos] == b'"' {
                 self.pos += 1;
-                self.out.push('"');
-                return Ok(decoded);
+                return Ok(());
             }
-            self.escape(&mut decoded)?;
+            self.escape(None)?;
         }
     }
 
-    fn escape(&mut self, decoded: &mut String) -> Result<(), Diagnostic> {
+    /// Validates an object key and returns its decoded value, borrowing directly
+    /// from `source` whenever the key contains no escapes.
+    #[inline]
+    fn string_key(&mut self) -> Result<Cow<'a, str>, Diagnostic> {
+        let open = self.pos;
+        self.pos += 1;
+        let run_start = self.pos;
+        let run_len = memchr::memchr2(b'"', b'\\', &self.bytes[self.pos..]).ok_or_else(|| self.error("unterminated string", open))?;
+        if let Some(control) = find_control_byte(&self.bytes[run_start..run_start + run_len]) {
+            return Err(self.error("raw control character in a string", run_start + control));
+        }
+        self.pos += run_len;
+        if self.bytes[self.pos] == b'"' {
+            self.pos += 1;
+            return Ok(Cow::Borrowed(&self.source[run_start..run_start + run_len]));
+        }
+        let mut decoded = String::with_capacity(run_len + 16);
+        decoded.push_str(&self.source[run_start..run_start + run_len]);
+        loop {
+            self.escape(Some(&mut decoded))?;
+            let seg_start = self.pos;
+            let seg_len = memchr::memchr2(b'"', b'\\', &self.bytes[self.pos..]).ok_or_else(|| self.error("unterminated string", open))?;
+            if let Some(control) = find_control_byte(&self.bytes[seg_start..seg_start + seg_len]) {
+                return Err(self.error("raw control character in a string", seg_start + control));
+            }
+            decoded.push_str(&self.source[seg_start..seg_start + seg_len]);
+            self.pos += seg_len;
+            if self.bytes[self.pos] == b'"' {
+                self.pos += 1;
+                return Ok(Cow::Owned(decoded));
+            }
+        }
+    }
+
+    fn escape(&mut self, decoded: Option<&mut String>) -> Result<(), Diagnostic> {
         let start = self.pos;
         let Some(&kind) = self.bytes.get(self.pos + 1) else {
             return Err(self.error("unterminated string", start));
@@ -194,8 +315,12 @@ impl Parser<'_> {
             b'r' => '\r',
             b't' => '\t',
             b'/' => {
+                self.flush_to(start);
                 self.out.push('/');
-                decoded.push('/');
+                self.copied = self.pos;
+                if let Some(d) = decoded {
+                    d.push('/');
+                }
                 return Ok(());
             }
             b'u' => {
@@ -212,34 +337,47 @@ impl Parser<'_> {
                             return Err(self.error("lone high surrogate", start));
                         }
                         let scalar = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00);
-                        // SAFETY: a high and a low surrogate combine to 0x10000..=0x10FFFF.
                         char::from_u32(scalar).expect("a surrogate pair decodes to a scalar value")
                     }
                     0xDC00..=0xDFFF => return Err(self.error("lone low surrogate", start)),
-                    // SAFETY: the surrogate range is matched above.
                     _ => char::from_u32(unit).expect("a non-surrogate BMP unit is a scalar value"),
                 };
-                decoded.push(c);
-                write_char(&mut self.out, c, &self.source[start..self.pos]);
+                if let Some(d) = decoded {
+                    d.push(c);
+                }
+                let original = &self.source[start..self.pos];
+                if !matches!(c, '\u{0}'..='\u{7}' | '\u{b}' | '\u{e}'..='\u{1f}' | '\u{2028}' | '\u{2029}') {
+                    self.flush_to(start);
+                    write_char(&mut self.out, c, original);
+                    self.copied = self.pos;
+                }
                 return Ok(());
             }
             _ => return Err(self.error("invalid escape", start)),
         };
-        decoded.push(short);
-        self.out.push_str(&self.source[start..self.pos]);
+        if let Some(d) = decoded {
+            d.push(short);
+        }
         Ok(())
     }
 
     fn hex4(&mut self, escape_start: usize) -> Result<u32, Diagnostic> {
         let digits = self.bytes.get(self.pos..self.pos + 4).ok_or_else(|| self.error("short \\u escape", escape_start))?;
-        if !digits.iter().all(u8::is_ascii_hexdigit) {
-            return Err(self.error("bad \\u escape", escape_start));
+        let mut unit = 0u32;
+        for &b in digits {
+            let d = match b {
+                b'0'..=b'9' => (b - b'0') as u32,
+                b'a'..=b'f' => (b - b'a' + 10) as u32,
+                b'A'..=b'F' => (b - b'A' + 10) as u32,
+                _ => return Err(self.error("bad \\u escape", escape_start)),
+            };
+            unit = (unit << 4) | d;
         }
-        let unit = digits.iter().fold(0, |acc, &b| acc * 16 + (b as char).to_digit(16).expect("checked hex digit"));
         self.pos += 4;
         Ok(unit)
     }
 
+    #[inline]
     fn number(&mut self) -> Result<(), Diagnostic> {
         let start = self.pos;
         let bytes = self.bytes;
@@ -252,6 +390,7 @@ impl Parser<'_> {
         match bytes.get(i) {
             Some(b'0') => i += 1,
             Some(b'1'..=b'9') => {
+                i += 1;
                 while let Some(b'0'..=b'9') = bytes.get(i) {
                     i += 1;
                 }
@@ -289,12 +428,20 @@ impl Parser<'_> {
         }
         self.pos = i;
         if fraction.is_none() && exponent.is_none() {
-            // An integer literal ships as written: it is already minimal, and
-            // respelling it as `1e6` would break readers that parse integers.
-            self.out.push_str(&self.source[start..i]);
             return Ok(());
         }
-        write_number(&mut self.out, negative, &self.source[int_start..int_end], fraction, exponent);
+        // Only flush and rewrite if the respelled number actually differs from source.
+        let needs_rewrite = fraction.is_some_and(|f| f.ends_with('0'))
+            || exponent.is_some()
+                && (bytes[int_end..i].contains(&b'E')
+                    || bytes[int_end..i].contains(&b'+')
+                    || exponent.is_some_and(|(_, d)| d.starts_with('0'))
+                    || (&self.source[int_start..int_end] == "0" && fraction.is_none_or(|f| f.bytes().all(|b| b == b'0'))));
+        if needs_rewrite {
+            self.flush_to(start);
+            write_number(&mut self.out, negative, &self.source[int_start..int_end], fraction, exponent);
+            self.copied = i;
+        }
         Ok(())
     }
 }
@@ -342,5 +489,40 @@ fn write_char(out: &mut String, c: char, original: &str) {
         // escaped too, so the text stays safe to paste into a script.
         '\u{0}'..='\u{1f}' | '\u{2028}' | '\u{2029}' => out.push_str(original),
         _ => out.push(c),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn swar_control_byte_matches_naive_for_all_256_bytes() {
+        for b in 0u8..=255 {
+            for pos in 0..17 {
+                let mut buf = vec![b'a'; 17];
+                buf[pos] = b;
+                let expected = if b < 0x20 { Some(pos) } else { None };
+                assert_eq!(find_control_byte(&buf), expected, "byte {b:#04x} at {pos}");
+            }
+        }
+    }
+
+    #[test]
+    fn large_object_duplicate_keys_detected() {
+        let mut s = String::from("{");
+        for i in 0..25 {
+            if i > 0 {
+                s.push(',');
+            }
+            s.push_str(&format!("\"k{i}\":{i}"));
+        }
+        s.push_str(",\"k0\":99}");
+        assert!(minify(&s, &Options::default()).is_err());
+    }
+
+    #[test]
+    fn escaped_duplicate_key_detected() {
+        assert!(minify(r#"{"a":1,"\u0061":2}"#, &Options::default()).is_err());
     }
 }
