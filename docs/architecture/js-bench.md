@@ -778,3 +778,29 @@ same shave build, ranked both ways (shave minus each rival):
 `site` is the control: it is one fixed sample either way, and it didn't move.
 On `tuned` shave and oxc then terser now tie, and on `heldout` shave trails it
 by 20 B where one rename read 3 B ahead. A run takes 672 s.
+
+### `var` into a `for` head, a third time, over 16 starts, 2026-12-18
+
+`oxc` then `terser` moves a `var` into the next loop's head
+(`var n=f(),r;for(r=0` to `for(var n=f(),r=0`), and on the study files with the
+largest gaps it was the most common difference left. The step was rejected
+twice under the single-rename measure, whose ± left out the renamer's own
+noise, so it ran again over 16 starts. The merge ran only in a last fold, after
+the constant copier and the inliner, which look for declarations at the top of
+a function. Against `main` (brotli, mean over starts):
+
+| Variant                                                 | Raw (B)        |      Tuned |       Study |    Held out | Kept |
+| ------------------------------------------------------- | -------------- | ---------: | ----------: | ----------: | ---- |
+| `var` and expressions into `for` heads, `while` too     | -106/-174/-242 | +6.1 ± 9.8 | +10.7 ± 5.0 | +36.8 ± 6.6 | no   |
+| the same, minus `var` into a head that is already `var` | -2/-4/-1       | -1.1 ± 7.3 |  -1.6 ± 5.6 |  +4.7 ± 6.3 | no   |
+| expressions only                                        | 0/0/0          |  0.0 ± 6.9 |   0.0 ± 5.6 |  +4.2 ± 6.2 | no   |
+
+Nearly all the raw saving is one shape, a `var` joined to a head that is already
+`var`, and it costs brotli bytes. A guess I haven't measured: it breaks the
+repeated `for(var r=0;r<` that brotli otherwise matches. The fold fuzzer caught
+each of 3 planted bugs in the merge (48, 1,490 and 41 of 3,000 programs) and
+found 0 differences in 20,000 with it correct.
+
+Its new loop shapes also found a mangler bug: a `var` inside a block that
+holds a `let` could get the `let`'s name, and the output failed to parse. PR 20
+fixed it; the site's output didn't change.
