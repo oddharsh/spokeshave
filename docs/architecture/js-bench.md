@@ -717,3 +717,36 @@ different names; the ± covers name permutations only. After the swap,
 A build that dropped the `!` without swapping the branches made 213 of 3,000
 fuzzed programs differ; the final build had 0 differences in 20,000 (seeds 61
 and 62).
+
+### The renamer's own noise, 2026-12-18
+
+`renameForBrotli` is a greedy search, so where it ends depends on the names it
+starts from, and the 64 permutations were applied after it. They never saw
+that variance. `shuffleNames` makes a placebo: the same program with its
+renameable names shuffled among names of the same length, so the raw bytes
+don't move. Renaming each file from 16 such starts, then averaging over the 64
+permutations, gave these totals under Bun 1.5.0 on `main`:
+
+| Set       | Standard deviation over 16 starts | Range |
+| --------- | --------------------------------: | ----: |
+| `tuned`   |                            28.0 B |  95 B |
+| `study`   |                            13.5 B |  42 B |
+| `heldout` |                            18.0 B |  63 B |
+
+A climb renamed each build once, so a difference carried about √2 times that
+on top of the printed ±, around 40 B on `tuned`. Today's kept steps, rerun from
+their commits with 16 starts each:
+
+| Step                     | Tuned        | Study       | Held out    | `tuned`, start 0 only |
+| ------------------------ | ------------ | ----------- | ----------- | --------------------: |
+| shortest number spelling | -43.6 ± 7.6  | -19.7 ± 5.1 | -24.1 ± 6.0 |                 -33.0 |
+| `a["name"]` to `a.name`  | +4.1 ± 10.8  | -2.2 ± 5.3  | 0.0 ± 6.6   |                 -43.5 |
+| `typeof` with `==`       | -15.3 ± 12.1 | -15.4 ± 4.6 | +2.0 ± 6.5  |                 +38.2 |
+| `if(!a)x;else y` swap    | +0.4 ± 10.0  | -26.9 ± 4.5 | -4.0 ± 6.4  |                 -19.6 |
+
+Only the number pass helps 2 sets. `a.name` measures nothing on any set, and
+the `typeof` step and the swap each help `study` alone. `climb.ts` now renames
+from 16 starts and compares the means as independent samples; start 0 is
+shave's own naming. Run against the swap's baseline, the pre-swap build read
+-0.4 ± 10.0, +26.9 ± 4.5 and +4.0 ± 6.4, the rows above reversed. A run takes
+102 s, up from 42.
