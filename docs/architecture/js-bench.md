@@ -750,3 +750,10 @@ from 16 starts and compares the means as independent samples; start 0 is
 shave's own naming. Run against the swap's baseline, the pre-swap build read
 -0.4 ± 10.0, +26.9 ± 4.5 and +4.0 ± 6.4, the rows above reversed. A run takes
 102 s, up from 42.
+
+The three steps that helped `study` alone were reverted, leaving the compressor
+byte-identical to the number pass's commit. Against the swap's baseline the
+reverted build reads +10.8 ± 8.5 B on `tuned`, +44.5 ± 5.2 on `study` and
++2.0 ± 6.5 on `heldout`: the reverts give back about 45 B of `study` for
+nothing measurable elsewhere. `score.ts` still renames each file once, so its
+spreads leave out the renamer's noise.
