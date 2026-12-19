@@ -316,7 +316,9 @@ const errorName = (e: unknown): string => {
 // and without a handler it leaves the sandbox: Bun prints it and exits 1 once
 // the whole process ends. Each live run registers its context's Promise, so a
 // rejection lands in the trace of the run whose realm made it, even with two
-// compares at once. Any other rejection gets Bun's default treatment back.
+// compares at once. Any other rejection goes back to the host: its own
+// listener handles it, or, with none, rethrowing it here gets Bun's default
+// crash, which exits 1 before a pending timer fires.
 const liveRuns = new Map<PromiseConstructor, Recorder>();
 
 const onUnhandledRejection = (reason: unknown, promise: Promise<unknown>) => {
@@ -326,8 +328,8 @@ const onUnhandledRejection = (reason: unknown, promise: Promise<unknown>) => {
       return;
     }
   }
-  console.error(reason);
-  process.exitCode = 1;
+  if (process.listenerCount("unhandledRejection") > 1) return;
+  throw reason;
 };
 
 const enterRun = (SandboxPromise: PromiseConstructor, rec: Recorder) => {
@@ -358,7 +360,6 @@ const run = async (
     "Promise",
     context,
   );
-  enterRun(SandboxPromise, rec);
   const builtins = new Set(
     vm.runInContext(
       "Object.getOwnPropertyNames(globalThis)",
@@ -386,81 +387,89 @@ const run = async (
       context,
     ) as string[],
   );
+  // Setup above runs no code under test, so the run is live from here on.
+  enterRun(SandboxPromise, rec);
   try {
-    if (input.kind === "module" || !parsesAsScript(input.code)) {
-      const mod = new vm.SourceTextModule(input.code, { context });
-      await mod.link(async (specifier) => {
-        record(rec, `import ${specifier}`);
-        const synthetic = new vm.SyntheticModule(
-          ["default"],
-          function () {
-            this.setExport("default", stub(`import:${specifier}`, 0));
-          },
-          { context },
-        );
-        return synthetic;
-      });
-      await mod.evaluate({ timeout: hangMs });
-      const ns = mod.namespace as Record<string, unknown>;
-      for (const key of Object.keys(ns).sort()) {
-        const value = ns[key];
-        record(rec, `export ${key}:${typeof value}`);
-        if (typeof value === "function")
-          rec.callbacks.push({ fn: value as Callback, path: `export:${key}` });
-      }
-    } else {
-      new vm.Script(input.code).runInContext(context, {
-        timeout: hangMs,
-      });
-    }
-  } catch (e) {
-    if (isHang(e)) hung = "the top level";
-    else record(rec, `throw ${errorName(e)}`);
-    if (process.env.SPOKESHAVE_DEBUG) console.error(e);
-  }
-  await drainMicrotasks();
-
-  // Fire callbacks in the order the run registered them; a callback may
-  // register more, and the queue cap bounds the total.
-  for (
-    let i = 0;
-    i < rec.callbacks.length && i < MAX_CALLBACKS && !rec.truncated && !hung;
-    i++
-  ) {
-    const { fn, path } = rec.callbacks[i]!;
-    record(rec, `fire ${path}`);
     try {
-      // Called through the context so the vm timeout bounds a callback that loops.
-      Object.assign(context, {
-        __spokeshave_cb: [
-          fn,
-          stub(`this:${path}`, 0),
-          stub(`event:${path}`, 0),
-          stub(`arg1:${path}`, 0),
-        ],
-      });
-      const result = fireCallback.runInContext(context, {
-        timeout: hangMs,
-      });
-      if (
-        result instanceof Promise ||
-        (result && typeof (result as { then?: unknown }).then === "function")
-      ) {
-        Promise.resolve(result).then(
-          (v) => record(rec, `resolve ${describe(v)}`),
-          (e) => record(rec, `reject ${errorName(e)}`),
-        );
-        await drainMicrotasks();
+      if (input.kind === "module" || !parsesAsScript(input.code)) {
+        const mod = new vm.SourceTextModule(input.code, { context });
+        await mod.link(async (specifier) => {
+          record(rec, `import ${specifier}`);
+          const synthetic = new vm.SyntheticModule(
+            ["default"],
+            function () {
+              this.setExport("default", stub(`import:${specifier}`, 0));
+            },
+            { context },
+          );
+          return synthetic;
+        });
+        await mod.evaluate({ timeout: hangMs });
+        const ns = mod.namespace as Record<string, unknown>;
+        for (const key of Object.keys(ns).sort()) {
+          const value = ns[key];
+          record(rec, `export ${key}:${typeof value}`);
+          if (typeof value === "function")
+            rec.callbacks.push({
+              fn: value as Callback,
+              path: `export:${key}`,
+            });
+        }
       } else {
-        record(rec, `return ${describe(result)}`);
+        new vm.Script(input.code).runInContext(context, {
+          timeout: hangMs,
+        });
       }
     } catch (e) {
-      if (isHang(e)) hung = path;
+      if (isHang(e)) hung = "the top level";
       else record(rec, `throw ${errorName(e)}`);
+      if (process.env.SPOKESHAVE_DEBUG) console.error(e);
     }
+    await drainMicrotasks();
+
+    // Fire callbacks in the order the run registered them; a callback may
+    // register more, and the queue cap bounds the total.
+    for (
+      let i = 0;
+      i < rec.callbacks.length && i < MAX_CALLBACKS && !rec.truncated && !hung;
+      i++
+    ) {
+      const { fn, path } = rec.callbacks[i]!;
+      record(rec, `fire ${path}`);
+      try {
+        // Called through the context so the vm timeout bounds a callback that loops.
+        Object.assign(context, {
+          __spokeshave_cb: [
+            fn,
+            stub(`this:${path}`, 0),
+            stub(`event:${path}`, 0),
+            stub(`arg1:${path}`, 0),
+          ],
+        });
+        const result = fireCallback.runInContext(context, {
+          timeout: hangMs,
+        });
+        if (
+          result instanceof Promise ||
+          (result && typeof (result as { then?: unknown }).then === "function")
+        ) {
+          Promise.resolve(result).then(
+            (v) => record(rec, `resolve ${describe(v)}`),
+            (e) => record(rec, `reject ${errorName(e)}`),
+          );
+          await drainMicrotasks();
+        } else {
+          record(rec, `return ${describe(result)}`);
+        }
+      } catch (e) {
+        if (isHang(e)) hung = path;
+        else record(rec, `throw ${errorName(e)}`);
+      }
+    }
+    await drainMicrotasks();
+  } finally {
+    leaveRun(SandboxPromise);
   }
-  await drainMicrotasks();
-  leaveRun(SandboxPromise);
 
   const after = vm.runInContext(
     "Object.getOwnPropertyNames(globalThis)",
