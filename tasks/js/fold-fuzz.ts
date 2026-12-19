@@ -99,6 +99,13 @@ const value = (): string =>
     () => `g${pick([0, 1])}()`,
     () => `(function(c1){return g${pick([0, 1])}()+c1})(${f()})`,
     () => `(()=>${w()})()`,
+    // Quoted keys for unquoting: names, a reserved word, `__proto__`, and keys
+    // that must stay quoted. Escapes for writing raw: non-ASCII ones, an
+    // escaped backslash before `u`, ASCII and separator escapes that stay.
+    () =>
+      `JSON.stringify(${pick([`{"k":${f()},"if":1,"$_9":2}`, `{"a-b":${f()},"0x":3,"1":4}`, `Object.getPrototypeOf({"__proto__":{z:${f()}}})`])})`,
+    () =>
+      `JSON.stringify(${pick([`"\\u00b7\\xe9"`, `"\\\\u00e9\\\\\\u00b7"`, `"\\x41\\u2028\\u00A0"`, `"\\u{e9}\\u00b7"`])}+${f()})`,
   ])();
 
 // `continue` and `break` need a loop around them in the same function.

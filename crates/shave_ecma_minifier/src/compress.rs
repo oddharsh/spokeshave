@@ -37,6 +37,8 @@ const MAX_ROUNDS: usize = 64;
 pub fn compress(ast: &mut Ast, text: &mut String) {
     let mut c = Compressor { ast, text, wrap_exits: false };
     c.literals();
+    c.bare_keys();
+    c.raw_non_ascii();
     c.lets();
     c.drop_new();
     c.nullish();
