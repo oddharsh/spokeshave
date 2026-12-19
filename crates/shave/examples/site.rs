@@ -18,12 +18,26 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &PathBuf) -> Result<T, String
 }
 
 fn main() -> ExitCode {
-    let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
-    let (manifest, out_dir, staged) = match args.as_slice() {
+    let mut raw_args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let mut run_opts = shave::RunOptions::default();
+    if let Some(first) = raw_args.first().and_then(|s| s.to_str()) {
+        match first {
+            "--sota" => {
+                run_opts = shave::RunOptions::sota();
+                raw_args.remove(0);
+            }
+            "--sota-structural" => {
+                run_opts = shave::RunOptions::sota_structural();
+                raw_args.remove(0);
+            }
+            _ => {}
+        }
+    }
+    let (manifest, out_dir, staged) = match raw_args.as_slice() {
         [manifest, out_dir] => (manifest, out_dir, None),
         [manifest, out_dir, staged, shell] => (manifest, out_dir, Some((staged, shell))),
         _ => {
-            eprintln!("usage: site <manifest.json> <out-dir> [staged.json shell.json]");
+            eprintln!("usage: site [--sota|--sota-structural] <manifest.json> <out-dir> [staged.json shell.json]");
             return ExitCode::FAILURE;
         }
     };
@@ -69,7 +83,7 @@ fn main() -> ExitCode {
     };
 
     let started = Instant::now();
-    let (outputs, program, names, timings) = shave::run(inputs, staged);
+    let (outputs, program, names, timings) = shave::run_with_options(inputs, staged, &run_opts);
     let wall_us = started.elapsed().as_micros();
 
     let mut failed = 0;
