@@ -805,6 +805,27 @@ Its new loop shapes also found a mangler bug: a `var` inside a block that
 holds a `let` could get the `let`'s name, and the output failed to parse. PR 20
 fixed it; the site's output didn't change.
 
+### Best of K starting namings, 2026-12-19
+
+Each file of shave and of `oxc` then `terser` was renamed from 16 starting
+namings, and the start with the fewest exact brotli bytes was kept. Sums over
+each set, in bytes; the gap is shave minus `oxc` then `terser`:
+
+| Set       | Shave, start 0 | Shave, best of 16 | oxc then terser, start 0 | oxc then terser, best of 16 | Gap, start 0 | Gap, best of 16 |
+| --------- | -------------: | ----------------: | -----------------------: | --------------------------: | -----------: | --------------: |
+| `tuned`   |         87,692 |            87,571 |                   87,671 |                      87,559 |          +21 |             +12 |
+| `study`   |         44,602 |            44,489 |                   44,502 |                      44,397 |         +100 |             +92 |
+| `heldout` |         57,575 |            57,467 |                   57,579 |                      57,486 |           -4 |             -19 |
+
+Picking the best of 16 saves 108 to 121 B per set for shave and 93 to 112 B
+for `oxc` then `terser`, so it lowers whatever the site ships without closing
+the gap between them. Judged by the mean over permutations instead of the exact
+bytes, shave's saving falls to 106, 46 and 25 B: most of it comes from which
+letter landed on which name. `tuned` here is the renamed stage; the site's
+class and custom-property renames run after it, and this didn't measure
+whether the saving survives them. These are 39 study files, where `score.ts`
+sums the 37 every engine took.
+
 ### Bare keys and raw non-ASCII, 2026-12-19
 
 A token diff of swc against shave on `lens.js` turned up 2 rewrites every rival
