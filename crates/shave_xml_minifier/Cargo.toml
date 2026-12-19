@@ -8,4 +8,5 @@ version.workspace = true
 
 [dependencies]
 memchr = { workspace = true }
+rustc-hash = { workspace = true }
 shave_diagnostics = { workspace = true }
