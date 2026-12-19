@@ -8,6 +8,7 @@ pub mod parser;
 mod value;
 
 use std::borrow::Cow;
+use std::sync::OnceLock;
 
 pub use shave_diagnostics::Diagnostic;
 
@@ -32,14 +33,36 @@ pub const SITE_CUSTOM_MEDIA: &str = "\
 pub struct Options {
     /// `@custom-media` statements to expand `@media (--name)` with.
     pub custom_media: Cow<'static, str>,
+    /// Rewrites Lightning CSS doesn't make: dropping a first `0%` and last
+    /// `100%` stop from `linear-gradient()`, and `180deg` from a gradient in a
+    /// declaration that holds `var()`. Neither fires on a gradient that holds
+    /// `var()` itself, since the var can expand to several stops or a direction.
+    pub beyond_lightning: bool,
+}
+
+impl Options {
+    pub fn sota() -> Self {
+        Self {
+            custom_media: Cow::Borrowed(SITE_CUSTOM_MEDIA),
+            beyond_lightning: true,
+        }
+    }
 }
 
 impl Default for Options {
     fn default() -> Self {
         Self {
             custom_media: Cow::Borrowed(SITE_CUSTOM_MEDIA),
+            beyond_lightning: false,
         }
     }
+}
+
+static DEFAULT_CUSTOM_MEDIA: OnceLock<Vec<CustomMedia<'static>>> = OnceLock::new();
+
+fn default_custom_media() -> &'static [CustomMedia<'static>] {
+    DEFAULT_CUSTOM_MEDIA
+        .get_or_init(|| custom_media(SITE_CUSTOM_MEDIA).expect("SITE_CUSTOM_MEDIA is valid"))
 }
 
 /// Parse `@custom-media --name (query);` statements. Each query must be one
@@ -92,11 +115,22 @@ fn custom_media(source: &str) -> Result<Vec<CustomMedia<'_>>, Diagnostic> {
 }
 
 pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>> {
-    let media = custom_media(&options.custom_media).map_err(|d| vec![d])?;
-    let rules = parser::parse(source).map_err(|d| vec![d])?;
+    let custom_owned: Vec<CustomMedia<'_>>;
+    let media: &[CustomMedia<'_>] = if options.custom_media.as_ref() == SITE_CUSTOM_MEDIA {
+        default_custom_media()
+    } else {
+        custom_owned = custom_media(&options.custom_media).map_err(|d| vec![d])?;
+        &custom_owned
+    };
+    let sheet = parser::parse_indexed(source).map_err(|d| vec![d])?;
     let mut out = String::with_capacity(source.len() / 2);
-    Printer { media: &media }
-        .rules(&rules, &mut out)
-        .map_err(|d| vec![d])?;
+    Printer {
+        tokens: &sheet.tokens,
+        media,
+        beyond_lightning: options.beyond_lightning,
+        pieces: Vec::with_capacity(32),
+    }
+    .rules(&sheet.rules, &mut out)
+    .map_err(|d| vec![d])?;
     Ok(out)
 }
