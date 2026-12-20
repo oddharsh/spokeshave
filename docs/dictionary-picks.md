@@ -95,3 +95,54 @@ used previously trained picks and Brotli streams. Paired replay additionally
 used trained delta frames and frozen JS and CSS. The timer excludes offline
 training, generating staged input snapshots and the separate comparison
 commands. The small difference between the two Shave runs may be noise.
+
+## Native standalone scripts and styles
+
+A second experiment on the same site commit replaces all 41 frozen
+transforms. The build runs the Rust driver on 321 staged inputs. The site
+still handles inline blocks, bundling, the icon sprite, class census, final
+hashes and generated files. The isolated copy expresses the block functions
+in lens-tools and notepad as const function expressions because the JS
+dialect rejects ambiguous block declarations. The JS oracle compares the
+result against the original unedited scripts.
+
+- Run `SITE=... bun tasks/pick-styles.ts inputs.json styles.json` after
+  building the release site example. The trainer uses the site CSS oracle
+  as an offline target. It proposes declaration moves, then requires a
+  byte-identical second native print. The pick stores a source fingerprint
+  and numeric positions. The Rust printer uses the site's token conventions
+  and rejects stale plans, unknown properties and unsafe crossings.
+- At the class planning step, pass the current census, default plan, prior
+  class map and tooling exclusions to `stableClasses`. Recheck every name
+  against the current census and retain the site's second census proof.
+  This kept all nine served CSS hashes stable. Without stable names five
+  hashes changed even with identical CSS coming out of the minifier.
+- Build the site with these picks. With the release train_js example built,
+  run `SITE=... bun tasks/js/dictionary.ts styles.json native-public next.json`.
+  Old JS dictionaries vote on one-byte identifiers around matching contexts.
+  The trainer uses native symbol lifetimes, then runs the native allocation
+  verifier. Its projected Brotli and Zstandard sizes are scoring hints.
+  Rebuild the entire site from source with next.json, including refreshing
+  page inputs after hashing. Train and check both encoders as above.
+
+| Built inventory | Smaller | Tied | Larger | Bytes saved |
+| --------------- | ------: | ---: | -----: | ----------: |
+| Brotli          |     473 |    0 |      0 |      17,507 |
+| Page DCZ        |     634 |   48 |     96 |       2,904 |
+| Asset DCZ       |     278 |    3 |    226 |     -82,720 |
+
+All 1,285 original dictionary pairs are accounted for by logical path and
+full dictionary digest. There were 27 additional asset deltas (31,086 B)
+with no original pair. The strict delta check fails. The class allocation
+alone raised the paired win count from 648 to 909. Training JS names brought
+it to 912. Changing only the nav URL in the 44,497-byte about.html from
+62e0f189 to 004267e1 grew its update against dictionary 92f738ec092698b3
+from 65 to 74 bytes. Nav embeds other script URLs, so matching its hash by
+reproducing the bytes also requires its dependencies to match.
+
+After one warmup, four runs per configuration with alternating order gave
+3.520 s stock, 2.999 s paired and 2.940 s native medians. As above, both
+Shave builds used trained compression streams and BUILD_CACHE=0. Native
+included reading and printing the 321 inputs each run. The 59 ms difference
+between Shave builds is too small to establish a further speedup. These
+results do not measure a cold encoder search or an entirely Rust site build.

@@ -14,7 +14,7 @@ pub(crate) struct Printed<'a> {
 }
 
 /// Split a printed value on its top-level spaces.
-fn words(value: &str) -> Vec<&str> {
+pub(crate) fn words(value: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let (mut depth, mut start) = (0i32, 0);
     for (i, b) in value.bytes().enumerate() {

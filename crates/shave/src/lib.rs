@@ -107,6 +107,7 @@ pub struct Pick {
     pub quote_attributes: Vec<String>,
     pub attribute_seed: Option<u32>,
     pub field_moves: Vec<(u32, String, usize)>,
+    pub css_dictionary: Option<u32>,
     pub css_moves: Vec<(usize, usize, usize)>,
     pub omit_head_body_start_tags: bool,
 }
@@ -189,7 +190,14 @@ fn minify(kind: Kind, prepared: Prepared, program: &ProgramFacts, pick: &Pick) -
     match kind {
         Kind::Js => unreachable!("scripts were parsed at analysis"),
         Kind::Css => {
-            let mut css = shave_css_minifier::minify(source, &Default::default())?;
+            if pick.css_dictionary.is_some_and(|hash| hash != shave_names::custom_properties::fnv1a(source)) {
+                return Err(vec![Diagnostic::new("CSS dictionary pick is stale", 0, 0)]);
+            }
+            let options = shave_css_minifier::Options {
+                dictionary: pick.css_dictionary.is_some(),
+                ..Default::default()
+            };
+            let mut css = shave_css_minifier::minify(source, &options)?;
             shave_css_minifier::reorder(&mut css, &pick.css_moves)?;
             Ok(css)
         }
@@ -330,6 +338,16 @@ fn rename_across(paths: &[Option<String>], outputs: &mut [Output], staged: Stage
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dictionary_plan_is_bound_to_its_stylesheet() {
+        let source = "a{color:red;display:block}";
+        let hash = shave_names::custom_properties::fnv1a(source);
+        let plan = Pick { css_dictionary: Some(hash), css_moves: vec![(0, 0, 1)], ..Default::default() };
+        let print = |text: &str| minify(Kind::Css, Prepared::Text(text.into()), &Default::default(), &plan);
+        assert_eq!(print(source).unwrap(), "a{display:block;color:red}");
+        assert!(print("a{color:blue;display:block}").is_err());
+    }
 
     #[test]
     fn rejects_stale_and_unknown_picks() {

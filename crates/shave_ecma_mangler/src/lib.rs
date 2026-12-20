@@ -247,3 +247,11 @@ mod tests {
         assert_eq!(names, ["a", "b", "aa", "ba", "ab", "bb", "a1", "b1", "aaa", "baa"]);
     }
 }
+
+/// Offline allocation constraints. Replay still independently verifies the
+/// complete allocation against the parsed program before use.
+pub fn constraints(scopes: &Scopes, source: &str) -> (Vec<Vec<u32>>, Vec<String>) {
+    let mut blocked: Vec<_> = reserved(scopes, source).into_iter().map(str::to_owned).collect();
+    blocked.sort_unstable();
+    (live_scopes(scopes), blocked)
+}

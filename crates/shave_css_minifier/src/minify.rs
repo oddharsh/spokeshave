@@ -21,12 +21,35 @@ fn is_ident(text: &str) -> bool {
     rest && first
 }
 
-fn selector(tokens: &[Token], out: &mut String) {
+fn selector(tokens: &[Token], out: &mut String, dictionary: bool) {
     let mut pieces: Vec<Piece> = Vec::with_capacity(tokens.len());
     let mut i = 0;
     while i < tokens.len() {
         let t = &tokens[i];
         i += 1;
+        if dictionary
+            && t.kind == Kind::Function
+            && t.text == "nth-child"
+            && i >= 2
+            && tokens[i - 2].kind == Kind::Colon
+            && tokens
+                .get(i + 1)
+                .is_some_and(|p| p.kind == Kind::RightParen)
+        {
+            let arg = &tokens[i];
+            if arg.is_ident("even") || (arg.kind == Kind::Number && arg.text == "1") {
+                pieces.push(Piece::new(
+                    Kind::Ident,
+                    if arg.is_ident("even") {
+                        "nth-child(2n)"
+                    } else {
+                        "first-child"
+                    },
+                ));
+                i += 2;
+                continue;
+            }
+        }
         // `::before` and its three CSS 2 siblings print with one colon
         if t.kind == Kind::Colon
             && tokens.get(i).is_some_and(|n| n.kind == Kind::Colon)
@@ -89,7 +112,7 @@ fn condition(
         if media.is_none() && t.kind == Kind::Function && t.text == "selector" {
             let close = value::matching_close(tokens, i - 1);
             let mut text = String::from("selector(");
-            selector(&tokens[i..close], &mut text);
+            selector(&tokens[i..close], &mut text, false);
             text.push(')');
             pieces.push(Piece::new(Kind::Ident, text));
             i = close + 1;
@@ -145,6 +168,7 @@ fn condition(
 }
 
 fn print_block(
+    dictionary: bool,
     declarations: &[Declaration],
     context: impl Fn(&Declaration) -> Context,
     out: &mut String,
@@ -153,7 +177,9 @@ fn print_block(
         .iter()
         .map(|d| {
             let mut v = String::new();
-            if d.name.starts_with("--") {
+            if dictionary && d.name.starts_with("--") {
+                crate::dictionary::custom(d, &mut v);
+            } else if d.name.starts_with("--") {
                 value::custom(&d.value, &mut v);
             } else {
                 value::value(d.name, &d.value, context(d), &mut v);
@@ -167,6 +193,9 @@ fn print_block(
         })
         .collect();
     fold(&mut printed);
+    if dictionary {
+        crate::dictionary::layout(&mut printed);
+    }
     out.push('{');
     for (i, d) in printed.iter().enumerate() {
         if i > 0 {
@@ -252,6 +281,7 @@ fn mergeable(tokens: &[Token]) -> bool {
 }
 
 pub(crate) struct Printer<'m, 'a> {
+    pub dictionary: bool,
     pub media: &'m [CustomMedia<'a>],
 }
 
@@ -273,7 +303,7 @@ impl Printer<'_, '_> {
                 continue;
             }
             let mut s = String::new();
-            selector(prelude, &mut s);
+            selector(prelude, &mut s, self.dictionary);
             let next = StyleRule {
                 selector: s,
                 block: String::new(),
@@ -285,14 +315,19 @@ impl Printer<'_, '_> {
                     last.block.pop();
                     last.block.push(';');
                     let mut b = String::new();
-                    print_block(declarations, |_| Context::Property, &mut b);
+                    print_block(self.dictionary, declarations, |_| Context::Property, &mut b);
                     last.block.push_str(&b[1..]);
                     continue;
                 }
                 _ => {}
             }
             let mut next = next;
-            print_block(declarations, |_| Context::Property, &mut next.block);
+            print_block(
+                self.dictionary,
+                declarations,
+                |_| Context::Property,
+                &mut next.block,
+            );
             match pending.as_mut() {
                 // same block, adjacent: one selector list
                 Some(last) if last.block == next.block && last.mergeable && next.mergeable => {
@@ -348,7 +383,7 @@ impl Printer<'_, '_> {
                         })
                         .collect();
                     join(&pieces, out, |p| p.kind == Kind::Comma);
-                    print_block(declarations, |_| Context::Property, out);
+                    print_block(self.dictionary, declarations, |_| Context::Property, out);
                 }
                 out.push('}');
             }
@@ -359,6 +394,7 @@ impl Printer<'_, '_> {
                 out.push_str("@property ");
                 out.push_str(name.text);
                 print_block(
+                    self.dictionary,
                     declarations,
                     |d| {
                         if length && d.name == "initial-value" {

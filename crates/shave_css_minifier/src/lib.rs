@@ -2,6 +2,7 @@
 //! site doesn't write rather than handling it. README.md has the transforms,
 //! the refusals and the assumptions behind them.
 
+mod dictionary;
 mod fold;
 mod minify;
 pub mod parser;
@@ -30,6 +31,8 @@ pub const SITE_CUSTOM_MEDIA: &str = "\
 
 #[derive(Clone, Debug)]
 pub struct Options {
+    /// Prefer spellings used by the existing site dictionaries.
+    pub dictionary: bool,
     /// `@custom-media` statements to expand `@media (--name)` with.
     pub custom_media: Cow<'static, str>,
 }
@@ -37,6 +40,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
+            dictionary: false,
             custom_media: Cow::Borrowed(SITE_CUSTOM_MEDIA),
         }
     }
@@ -55,22 +59,14 @@ fn custom_media(source: &str) -> Result<Vec<CustomMedia<'_>>, Diagnostic> {
                 .filter(|t: &parser::Token| t.kind != Kind::Whitespace)
                 .collect();
             let [at, name, query @ ..] = &significant[..] else {
-                return Err(Diagnostic::new(
-                    "empty @custom-media statement",
-                    t.start,
-                    t.end,
-                ));
+                return Err(Diagnostic::new("empty @custom-media statement", t.start, t.end));
             };
             let single = query.first().is_some_and(|q| q.kind == Kind::LeftParen)
                 && query.last().is_some_and(|q| q.kind == Kind::RightParen)
-                && query[1..query.len() - 1].iter().all(|q| {
-                    !matches!(q.kind, Kind::LeftParen | Kind::RightParen | Kind::Function)
-                });
-            if !(at.kind == Kind::AtKeyword
-                && at.text == "custom-media"
-                && name.text.starts_with("--")
-                && single)
-            {
+                && query[1..query.len() - 1]
+                    .iter()
+                    .all(|q| !matches!(q.kind, Kind::LeftParen | Kind::RightParen | Kind::Function));
+            if !(at.kind == Kind::AtKeyword && at.text == "custom-media" && name.text.starts_with("--") && single) {
                 return Err(Diagnostic::new(
                     "custom media must be `@custom-media --name (feature);`",
                     at.start,
@@ -95,9 +91,12 @@ pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>
     let media = custom_media(&options.custom_media).map_err(|d| vec![d])?;
     let rules = parser::parse(source).map_err(|d| vec![d])?;
     let mut out = String::with_capacity(source.len() / 2);
-    Printer { media: &media }
-        .rules(&rules, &mut out)
-        .map_err(|d| vec![d])?;
+    Printer {
+        media: &media,
+        dictionary: options.dictionary,
+    }
+    .rules(&rules, &mut out)
+    .map_err(|d| vec![d])?;
     Ok(out)
 }
 
@@ -136,39 +135,74 @@ pub fn reorder(css: &mut String, moves: &[(usize, usize, usize)]) -> Result<(), 
         }
     }
     // Only allow families audited for the site's ordinary style rules.
-    fn family(decl: &str) -> Option<&str> {
+    fn family(decl: &str) -> Option<(&str, &str)> {
         let (name, _) = decl.split_once(':')?;
-        Some(match name {
-            "top" | "bottom" | "left" | "right" | "inset" => "inset",
-            "white-space" | "text-wrap" => "white-space",
-            "font-family" | "font-size" | "font-weight" | "font-style" | "font-variant-numeric" | "line-height" => {
-                "font"
-            }
-            "border" | "border-left" | "border-top" | "border-bottom" | "border-top-color" | "border-left-color" => {
-                "border"
-            }
-            "margin" | "margin-top" | "margin-bottom" | "margin-left" => "margin",
+        let group = match name {
+            "top" | "right" | "bottom" | "left" | "inset" => "inset",
+            "margin" | "margin-top" | "margin-bottom" | "margin-left" | "margin-right" => "margin",
             "padding" | "padding-top" | "padding-left" | "padding-right" => "padding",
-            "align-items"
-            | "background"
-            | "box-shadow"
+            "overflow" | "overflow-x" | "overflow-y" => "overflow",
+            "white-space" | "text-wrap" => "white-space",
+            "background"
+            | "background-clip"
+            | "-webkit-background-clip"
+            | "background-color"
+            | "background-image"
+            | "background-position"
+            | "background-repeat"
+            | "background-size" => "background",
+            "font"
+            | "font-style"
+            | "font-variant-numeric"
+            | "font-weight"
+            | "font-size"
+            | "line-height"
+            | "font-family" => "font",
+            "border"
+            | "border-left"
+            | "border-top"
+            | "border-bottom"
+            | "border-right-color"
+            | "border-left-color"
+            | "border-bottom-color"
+            | "border-color"
+            | "border-top-color"
+            | "border-width"
+            | "border-left-width"
+            | "border-top-width"
+            | "border-bottom-width"
+            | "border-style" => "border",
+            "border-radius" | "border-top-left-radius" | "border-top-right-radius" => "radius",
+            "gap" | "column-gap" => "gap",
+            "flex" | "flex-shrink" => "flex",
+            "place-items" | "align-items" => "align-items",
+            "text-decoration" | "text-decoration-style" => "text-decoration",
+            "box-shadow"
             | "box-sizing"
+            | "clip-path"
             | "color"
             | "content"
             | "content-visibility"
+            | "counter-reset"
             | "cursor"
             | "display"
             | "fill"
             | "filter"
-            | "flex-shrink"
+            | "flex-direction"
+            | "flex-wrap"
             | "float"
-            | "gap"
+            | "forced-color-adjust"
+            | "grid-column"
             | "grid-template-columns"
+            | "grid-template-rows"
             | "height"
             | "justify-content"
             | "letter-spacing"
             | "list-style"
+            | "max-height"
             | "max-width"
+            | "min-height"
+            | "min-width"
             | "mix-blend-mode"
             | "object-fit"
             | "opacity"
@@ -181,20 +215,43 @@ pub fn reorder(css: &mut String, moves: &[(usize, usize, usize)]) -> Result<(), 
             | "position-area"
             | "position-try-fallbacks"
             | "scroll-margin-top"
+            | "scrollbar-width"
             | "stroke"
             | "stroke-width"
             | "text-align"
-            | "text-decoration"
+            | "text-box-edge"
+            | "text-box-trim"
             | "text-overflow"
+            | "text-shadow"
+            | "text-transform"
+            | "text-underline-offset"
+            | "touch-action"
             | "transform"
             | "transition"
+            | "user-select"
             | "vector-effect"
             | "vertical-align"
+            | "visibility"
             | "width"
             | "z-index" => name,
-            "overflow" | "overflow-x" => "overflow",
             _ => return None,
-        })
+        };
+        Some((group, name))
+    }
+    fn conflicts((a, x): (&str, &str), (b, y): (&str, &str)) -> bool {
+        if a != b || (a == "inset" && x != "inset" && y != "inset" && x != y) {
+            return false;
+        }
+        // Disjoint longhands within otherwise overlapping families.
+        let pair = if x < y { (x, y) } else { (y, x) };
+        !matches!(
+            pair,
+            ("background-position", "background-repeat")
+                | ("background-repeat", "background-size")
+                | ("border-left-width", "border-right-color")
+                | ("border-style", "border-width")
+                | ("font-size", "font-style" | "font-weight")
+        )
     }
     let mut touched = vec![false; blocks.len()];
     for &(block, from, to) in moves {
@@ -204,7 +261,7 @@ pub fn reorder(css: &mut String, moves: &[(usize, usize, usize)]) -> Result<(), 
         }
         let key = family(&css[fields[from].clone()]).ok_or_else(error)?;
         for other in &fields[from + 1..=to] {
-            if family(&css[other.clone()]).ok_or_else(error)? == key {
+            if conflicts(key, family(&css[other.clone()]).ok_or_else(error)?) {
                 return Err(error());
             }
         }
@@ -228,11 +285,44 @@ fn move_independent_declarations_only() {
     let mut css = String::from(r#"a{content:";";color:red}b{width:1px}"#);
     reorder(&mut css, &[(0, 0, 1)]).unwrap();
     assert_eq!(css, r#"a{color:red;content:";"}b{width:1px}"#);
-    for text in ["a{margin:0;margin-left:1px}", "a{color:red;color:blue}", "a{--a:1;color:red}"] {
+    for text in [
+        "a{margin:0;margin-left:1px}",
+        "a{color:red;color:blue}",
+        "a{--a:1;color:red}",
+    ] {
         let mut invalid = text.to_owned();
         assert!(reorder(&mut invalid, &[(0, 0, 1)]).is_err());
         assert_eq!(invalid, text);
     }
     assert!(reorder(&mut css, &[(0, 0, 1), (1, 0, 1)]).is_err());
     assert_eq!(css, r#"a{color:red;content:";"}b{width:1px}"#);
+}
+
+#[test]
+fn dictionary_layout_respects_literals_and_selector_arguments() {
+    let options = Options { dictionary: true, ..Default::default() };
+    let css = r#"a:nth-child(1),b:nth-child(even){content:"nth-child(1) 50% red";color-scheme:only light;--xp-transition-demo:120ms}"#;
+    assert_eq!(
+        minify(css, &options).unwrap(),
+        r#"a:first-child,b:nth-child(2n){content:"nth-child(1) 50% red";color-scheme:light only;--xp-transition-demo:.12s}"#
+    );
+    assert!(minify(css, &Default::default()).unwrap().contains("nth-child(1),"));
+}
+
+#[test]
+fn dictionary_moves_reject_overlapping_properties() {
+    let mut css = "a{font-size:12px;font-weight:bold}".to_string();
+    reorder(&mut css, &[(0, 0, 1)]).unwrap();
+    assert_eq!(css, "a{font-weight:bold;font-size:12px}");
+    for text in [
+        "a{font:bold 12px serif;font-size:10px}",
+        "a{border-color:red;border-left-color:blue}",
+        "a{top:2px;inset:0}",
+        "a{background:red;background-image:none}",
+        "a{background-clip:text;-webkit-background-clip:text}",
+    ] {
+        let mut css = text.to_owned();
+        assert!(reorder(&mut css, &[(0, 0, 1)]).is_err());
+        assert_eq!(css, text);
+    }
 }

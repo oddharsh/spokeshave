@@ -47,6 +47,13 @@ impl Checked {
         Ok(Self { ast, text, facts })
     }
 
+    /// Symbol lifetimes for offline training, in the same order as the print trace.
+    pub fn constraints(mut self, choices: compress::Choices) -> (Vec<Vec<u32>>, Vec<String>) {
+        compress::compress_with(&mut self.ast, &mut self.text, choices);
+        let scopes = shave_ecma_scope::analyze(&self.ast, &self.text);
+        shave_ecma_mangler::constraints(&scopes, &self.text)
+    }
+
     pub fn facts(&self) -> &shave_ecma_dialect::FileFacts {
         &self.facts
     }
