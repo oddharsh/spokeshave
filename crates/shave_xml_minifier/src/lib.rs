@@ -14,7 +14,9 @@ use std::borrow::Cow;
 pub use shave_diagnostics::Diagnostic;
 
 #[derive(Clone, Debug, Default)]
-pub struct Options {}
+pub struct Options {
+    pub attribute_seed: Option<u32>,
+}
 
 /// Nesting deeper than this is refused. The site's deepest file nests under 10.
 const DEPTH_MAX: usize = 256;
@@ -24,12 +26,39 @@ const DEPTH_MAX: usize = 256;
 const PRESERVE_WHITESPACE: [&str; 12] =
     ["text", "tspan", "textPath", "title", "desc", "style", "script", "summary", "content", "description", "subtitle", "rights"];
 
-pub fn minify(source: &str, _options: &Options) -> Result<String, Vec<Diagnostic>> {
-    let document = Parser { source, bytes: source.as_bytes(), pos: 0 }.document().map_err(|d| vec![d])?;
+pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>> {
+    let mut document = Parser {
+        source,
+        bytes: source.as_bytes(),
+        pos: 0,
+    }
+    .document()
+    .map_err(|d| vec![d])?;
     let mut out = String::with_capacity(source.len());
     out.push_str(document.declaration);
     // BIMI validators check a Tiny-PS logo as authored, so its paths stay put.
-    let rewrite_paths = !document.root.attributes.iter().any(|a| a.name == "baseProfile" && a.value == "tiny-ps");
+    let rewrite_paths = !document
+        .root
+        .attributes
+        .iter()
+        .any(|a| a.name == "baseProfile" && a.value == "tiny-ps");
+    if let Some(seed) = options.attribute_seed {
+        fn order(element: &mut Element, seed: u32) {
+            element.attributes.sort_by_cached_key(|a| {
+                let h = a
+                    .name
+                    .bytes()
+                    .fold(seed, |h, b| (h ^ u32::from(b)).wrapping_mul(16777619));
+                (h ^ (h >> 16)).wrapping_mul(0x9e3779b1)
+            });
+            for child in &mut element.children {
+                if let Node::Element(e) = child {
+                    order(e, seed);
+                }
+            }
+        }
+        order(&mut document.root, seed);
+    }
     let mut printer = Printer { out, rewrite_paths };
     printer.element(&document.root, false).map_err(|d| vec![d])?;
     Ok(printer.out)
@@ -423,4 +452,13 @@ impl Printer {
             }
         }
     }
+}
+
+#[test]
+fn seeded_order_is_stable_and_preserves_tiny_ps_paths() {
+    let src = r#"<svg baseProfile="tiny-ps" width="5"><path d="M 0 0 L 1 1" fill="blue"/></svg>"#;
+    let opts = Options { attribute_seed: Some(42) };
+    let first = minify(src, &opts).unwrap();
+    assert!(first.contains(r#"d="M 0 0 L 1 1""#));
+    assert_eq!(first, minify(&first, &opts).unwrap());
 }

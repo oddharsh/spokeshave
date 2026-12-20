@@ -104,6 +104,10 @@ pub struct Pick {
     pub compact_expressions: bool,
     pub allocation: Option<Allocation>,
     pub sort_by_name: bool,
+    pub quote_attributes: Vec<String>,
+    pub attribute_seed: Option<u32>,
+    pub field_moves: Vec<(u32, String, usize)>,
+    pub css_moves: Vec<(usize, usize, usize)>,
     pub omit_head_body_start_tags: bool,
 }
 
@@ -184,17 +188,22 @@ fn minify(kind: Kind, prepared: Prepared, program: &ProgramFacts, pick: &Pick) -
     let source = source.as_str();
     match kind {
         Kind::Js => unreachable!("scripts were parsed at analysis"),
-        Kind::Css => shave_css_minifier::minify(source, &Default::default()),
+        Kind::Css => {
+            let mut css = shave_css_minifier::minify(source, &Default::default())?;
+            shave_css_minifier::reorder(&mut css, &pick.css_moves)?;
+            Ok(css)
+        }
         Kind::Html => shave_html_minifier::minify(
             source,
             &shave_html_minifier::Options {
                 sort_by_name: pick.sort_by_name,
+                quote_attributes: &pick.quote_attributes,
                 omit_head_body_start_tags: pick.omit_head_body_start_tags,
                 inline: None,
             },
         ),
-        Kind::Json => shave_json_minifier::minify(source, &Default::default()),
-        Kind::Svg | Kind::Xml => shave_xml_minifier::minify(source, &Default::default()),
+        Kind::Json => shave_json_minifier::minify_records(source, &pick.field_moves),
+        Kind::Svg | Kind::Xml => shave_xml_minifier::minify(source, &shave_xml_minifier::Options { attribute_seed: pick.attribute_seed }),
     }
 }
 

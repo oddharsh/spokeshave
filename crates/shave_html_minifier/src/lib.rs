@@ -32,6 +32,8 @@ pub type InlineMinify<'a> = &'a dyn Fn(InlineKind, &str) -> Result<String, Vec<D
 pub struct Options<'a> {
     /// Sort solely by attribute name, keeping common prefixes stable when values change quoting.
     pub sort_by_name: bool,
+    /// Quote otherwise bare values after sorting, keeping DOM attribute order.
+    pub quote_attributes: &'a [String],
     /// Called on every JavaScript `<script>` and every `<style>` body. `None`
     /// keeps the body's bytes less outer whitespace, as the TS does.
     pub inline: Option<InlineMinify<'a>>,
@@ -46,6 +48,7 @@ impl fmt::Debug for Options<'_> {
         f.debug_struct("Options")
             .field("omit_head_body_start_tags", &self.omit_head_body_start_tags)
             .field("sort_by_name", &self.sort_by_name)
+            .field("quote_attributes", &self.quote_attributes)
             .field("inline", &self.inline.map(|_| "<callback>"))
             .finish()
     }
@@ -877,7 +880,7 @@ fn attributes(
     tag: &str,
     at: usize,
     html: &mut String,
-    sort_by_name: bool,
+    options: &Options,
 ) -> Result<(), Diagnostic> {
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum Quote {
@@ -960,7 +963,7 @@ fn attributes(
     }
     // quoted values first, then the rest, each group by name (minify-html's order); stable, like Array.sort
     kept.sort_by(|a, b| {
-        if sort_by_name {
+        if options.sort_by_name {
             return a.name.cmp(&b.name);
         }
         (b.quote != Quote::None)
@@ -974,7 +977,12 @@ fn attributes(
             continue;
         };
         html.push('=');
-        match out.quote {
+        let quote = if out.quote == Quote::None && options.quote_attributes.iter().any(|k| k == &out.name) {
+            Quote::Double
+        } else {
+            out.quote
+        };
+        match quote {
             Quote::None => html.push_str(v),
             Quote::Double => {
                 html.push('"');
@@ -1201,7 +1209,7 @@ impl<'a> State<'a> {
                         let mut s = String::with_capacity(start.after - at);
                         s.push('<');
                         s.push_str(&tag);
-                        attributes(&start, &tag, at, &mut s, options.sort_by_name)
+                        attributes(&start, &tag, at, &mut s, options)
                             .map_err(|d| vec![d])?;
 
                         if foreign {
@@ -1412,4 +1420,12 @@ impl Writer {
             self.html.push_str(start);
         }
     }
+}
+
+#[test]
+fn quote_bare_values_without_moving_attributes() {
+    let keys = ["role".into()];
+    let options = Options { quote_attributes: &keys, ..Default::default() };
+    let html = r#"<div role="button" id="x" title="a b"></div>"#;
+    assert_eq!(minify(html, &options).unwrap(), r#"<div title="a b" id=x role="button"></div>"#);
 }

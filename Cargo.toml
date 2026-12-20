@@ -12,6 +12,7 @@ version = "0.0.0"
 # Exact pins. No other minifier is a dependency: crates/ holds only shave's own
 # code, and other engines appear as oracles under tasks/.
 [workspace.dependencies]
+brotli = "=9.1.5"
 memchr = "=2.8.4"
 rayon = "=1.12.0"
 rustc-hash = "=2.1.4"
