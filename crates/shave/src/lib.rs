@@ -21,7 +21,7 @@ use rayon::prelude::*;
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
 use shave_diagnostics::Diagnostic;
-use shave_ecma_dialect::{FileFacts, SourceKind};
+use shave_ecma_dialect::{Ast, FileFacts, SourceKind};
 use shave_ecma_minifier::ProgramFacts;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -99,6 +99,9 @@ struct Loaded {
     input: Input,
     source: String,
     facts: Result<FileFacts, Vec<Diagnostic>>,
+    /// JS only: the tree analysis parsed and checked, which minify takes
+    /// instead of parsing the file a second time.
+    ast: Option<Ast>,
     analyze_us: u64,
 }
 
@@ -106,10 +109,10 @@ fn js_kind(input: &Input) -> SourceKind {
     if input.module { SourceKind::Module } else { SourceKind::Script }
 }
 
-fn analyze(input: &Input, source: &str) -> Result<FileFacts, Vec<Diagnostic>> {
+fn analyze(input: &Input, source: &str) -> Result<(FileFacts, Option<Ast>), Vec<Diagnostic>> {
     match input.kind {
-        Kind::Js => shave_ecma_dialect::check(source, js_kind(input)),
-        Kind::Css | Kind::Html | Kind::Json | Kind::Svg | Kind::Xml => Ok(FileFacts::default()),
+        Kind::Js => shave_ecma_dialect::parse_and_check(source, js_kind(input)).map(|(ast, facts)| (facts, Some(ast))),
+        Kind::Css | Kind::Html | Kind::Json | Kind::Svg | Kind::Xml => Ok((FileFacts::default(), None)),
     }
 }
 
@@ -137,13 +140,14 @@ fn merge(loaded: &[Loaded]) -> ProgramFacts {
     program
 }
 
-fn minify(file: &Loaded, program: &ProgramFacts) -> Result<String, Vec<Diagnostic>> {
+fn minify(file: &mut Loaded, program: &ProgramFacts) -> Result<String, Vec<Diagnostic>> {
     let source = file.source.as_str();
     match file.input.kind {
         Kind::Js => {
             let kind = js_kind(&file.input);
             let options = shave_ecma_minifier::Options { kind, toplevel: kind == SourceKind::Module, program };
-            shave_ecma_minifier::minify(source, &options)
+            let ast = file.ast.take().expect("analysis keeps the tree of every JS file it checked");
+            Ok(shave_ecma_minifier::minify_checked(ast, source, &options))
         }
         Kind::Css => shave_css_minifier::minify(source, &Default::default()),
         Kind::Html => shave_html_minifier::minify(source, &Default::default()),
@@ -170,17 +174,20 @@ pub fn run(inputs: Vec<Input>, staged: Option<Staged>) -> (Vec<Output>, ProgramF
     timings.read_us = micros(started);
 
     let started = Instant::now();
-    let loaded: Vec<Loaded> = read
+    let mut loaded: Vec<Loaded> = read
         .into_par_iter()
         .map(|(input, text)| match text {
             Ok(source) => {
                 let t = Instant::now();
-                let facts = analyze(&input, &source);
-                Loaded { input, source, facts, analyze_us: micros(t) }
+                let (facts, ast) = match analyze(&input, &source) {
+                    Ok((facts, ast)) => (Ok(facts), ast),
+                    Err(errors) => (Err(errors), None),
+                };
+                Loaded { input, source, facts, ast, analyze_us: micros(t) }
             }
             Err(error) => {
                 let facts = Err(vec![Diagnostic::new(format!("read {}: {error}", input.source.display()), 0, 0)]);
-                Loaded { input, source: String::new(), facts, analyze_us: 0 }
+                Loaded { input, source: String::new(), facts, ast: None, analyze_us: 0 }
             }
         })
         .collect();
@@ -192,7 +199,7 @@ pub fn run(inputs: Vec<Input>, staged: Option<Staged>) -> (Vec<Output>, ProgramF
 
     let started = Instant::now();
     let mut outputs: Vec<Output> = loaded
-        .par_iter()
+        .par_iter_mut()
         .map(|file| {
             let t = Instant::now();
             let result = match &file.facts {
