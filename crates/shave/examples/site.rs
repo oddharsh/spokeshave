@@ -69,7 +69,7 @@ fn main() -> ExitCode {
     };
 
     let started = Instant::now();
-    let (outputs, program, names, timings) = shave::run(inputs, staged);
+    let (outputs, names, timings) = shave::run(inputs, staged);
     let wall_us = started.elapsed().as_micros();
 
     let mut failed = 0;
@@ -92,7 +92,6 @@ fn main() -> ExitCode {
     let report = serde_json::json!({
         "wall_us": wall_us,
         "timings": timings,
-        "cross_file_globals": program.cross_file_globals,
         "names": names,
         "files": outputs,
     });

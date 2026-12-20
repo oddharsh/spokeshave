@@ -1,8 +1,7 @@
-use shave_ecma_minifier::{minify, Options, ProgramFacts, SourceKind};
+use shave_ecma_minifier::{minify, Options, SourceKind};
 
 fn script(source: &str) -> String {
-    let program = ProgramFacts::default();
-    minify(source, &Options { kind: SourceKind::Script, toplevel: false, program: &program }).expect("the source is in the dialect")
+    minify(source, &Options { kind: SourceKind::Script }).expect("the source is in the dialect")
 }
 
 /// A `var` written in a block that holds a `let` hoists through that block, so
