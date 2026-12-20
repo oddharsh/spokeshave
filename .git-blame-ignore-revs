@@ -1,0 +1,5 @@
+# Reformats with no behavior change; git blame looks past them.
+# Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# check: run cargo fmt --check in bun run check (#41)
+1e268c0443df758714700984f8930c7535331b4f
