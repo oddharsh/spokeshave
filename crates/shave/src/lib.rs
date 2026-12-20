@@ -1,18 +1,16 @@
 //! Minify a site's text assets in parallel: JS, CSS, HTML, JSON, SVG and XML.
 //!
-//! A run has three phases. Analyze reads every file and, for JS, checks the
-//! dialect and collects the global names the file writes and reads. Merge is
-//! the one sequential step: it joins those facts into [`ProgramFacts`], which
-//! no single file can know. Minify then rewrites every file with the merged
-//! facts in hand. Analyze and minify run on rayon's pool, one file per task.
+//! A run has two phases. Analyze reads every file and, for JS, parses it and
+//! checks the dialect. Minify then rewrites every file that passed, JS from the
+//! tree analysis kept. Both run on rayon's pool, one file per task.
 //!
-//! A run given the staged tree ([`Staged`]) adds a fourth phase, names: the
+//! A run given the staged tree ([`Staged`]) adds a third phase, names: the
 //! minified outputs replace their staged copies, and [`shave_names`] renames
 //! CSS custom properties across the whole tree at once, Worker source included,
 //! because a name one file defines is read in others.
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::HashMap,
     path::PathBuf,
     time::Instant,
 };
@@ -21,8 +19,7 @@ use rayon::prelude::*;
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
 use shave_diagnostics::Diagnostic;
-use shave_ecma_dialect::{Ast, FileFacts, SourceKind};
-use shave_ecma_minifier::ProgramFacts;
+use shave_ecma_dialect::{Ast, SourceKind};
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -89,7 +86,6 @@ pub struct Output {
 pub struct Timings {
     pub read_us: u64,
     pub analyze_us: u64,
-    pub merge_us: u64,
     pub minify_us: u64,
     pub names_us: u64,
     pub threads: usize,
@@ -98,7 +94,7 @@ pub struct Timings {
 struct Loaded {
     input: Input,
     source: String,
-    facts: Result<FileFacts, Vec<Diagnostic>>,
+    checked: Result<(), Vec<Diagnostic>>,
     /// JS only: the tree analysis parsed and checked, which minify takes
     /// instead of parsing the file a second time.
     ast: Option<Ast>,
@@ -109,45 +105,19 @@ fn js_kind(input: &Input) -> SourceKind {
     if input.module { SourceKind::Module } else { SourceKind::Script }
 }
 
-fn analyze(input: &Input, source: &str) -> Result<(FileFacts, Option<Ast>), Vec<Diagnostic>> {
+fn analyze(input: &Input, source: &str) -> Result<Option<Ast>, Vec<Diagnostic>> {
     match input.kind {
-        Kind::Js => shave_ecma_dialect::parse_and_check(source, js_kind(input)).map(|(ast, facts)| (facts, Some(ast))),
-        Kind::Css | Kind::Html | Kind::Json | Kind::Svg | Kind::Xml => Ok((FileFacts::default(), None)),
+        Kind::Js => shave_ecma_dialect::parse_and_check(source, js_kind(input)).map(|(ast, _)| Some(ast)),
+        Kind::Css | Kind::Html | Kind::Json | Kind::Svg | Kind::Xml => Ok(None),
     }
 }
 
-/// A global crosses files when one file writes it and a different file reads it.
-fn merge(loaded: &[Loaded]) -> ProgramFacts {
-    let mut writers: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    let mut readers: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for file in loaded {
-        if let Ok(facts) = &file.facts {
-            for name in &facts.global_writes {
-                writers.entry(name).or_default().push(&file.input.rel);
-            }
-            for name in &facts.global_reads {
-                readers.entry(name).or_default().push(&file.input.rel);
-            }
-        }
-    }
-    let mut program = ProgramFacts::default();
-    for (name, written_in) in &writers {
-        let Some(read_in) = readers.get(name) else { continue };
-        if read_in.iter().any(|reader| !written_in.contains(reader)) {
-            program.cross_file_globals.insert((*name).to_owned());
-        }
-    }
-    program
-}
-
-fn minify(file: &mut Loaded, program: &ProgramFacts) -> Result<String, Vec<Diagnostic>> {
+fn minify(file: &mut Loaded) -> Result<String, Vec<Diagnostic>> {
     let source = file.source.as_str();
     match file.input.kind {
         Kind::Js => {
-            let kind = js_kind(&file.input);
-            let options = shave_ecma_minifier::Options { kind, toplevel: kind == SourceKind::Module, program };
             let ast = file.ast.take().expect("analysis keeps the tree of every JS file it checked");
-            Ok(shave_ecma_minifier::minify_checked(ast, source, &options))
+            Ok(shave_ecma_minifier::minify_checked(ast, source))
         }
         Kind::Css => shave_css_minifier::minify(source, &Default::default()),
         Kind::Html => shave_html_minifier::minify(source, &Default::default()),
@@ -160,7 +130,7 @@ fn micros(since: Instant) -> u64 {
     u64::try_from(since.elapsed().as_micros()).unwrap_or(u64::MAX)
 }
 
-pub fn run(inputs: Vec<Input>, staged: Option<Staged>) -> (Vec<Output>, ProgramFacts, NamesReport, Timings) {
+pub fn run(inputs: Vec<Input>, staged: Option<Staged>) -> (Vec<Output>, NamesReport, Timings) {
     let mut timings = Timings { threads: rayon::current_num_threads(), ..Timings::default() };
 
     let started = Instant::now();
@@ -179,31 +149,27 @@ pub fn run(inputs: Vec<Input>, staged: Option<Staged>) -> (Vec<Output>, ProgramF
         .map(|(input, text)| match text {
             Ok(source) => {
                 let t = Instant::now();
-                let (facts, ast) = match analyze(&input, &source) {
-                    Ok((facts, ast)) => (Ok(facts), ast),
+                let (checked, ast) = match analyze(&input, &source) {
+                    Ok(ast) => (Ok(()), ast),
                     Err(errors) => (Err(errors), None),
                 };
-                Loaded { input, source, facts, ast, analyze_us: micros(t) }
+                Loaded { input, source, checked, ast, analyze_us: micros(t) }
             }
             Err(error) => {
-                let facts = Err(vec![Diagnostic::new(format!("read {}: {error}", input.source.display()), 0, 0)]);
-                Loaded { input, source: String::new(), facts, ast: None, analyze_us: 0 }
+                let checked = Err(vec![Diagnostic::new(format!("read {}: {error}", input.source.display()), 0, 0)]);
+                Loaded { input, source: String::new(), checked, ast: None, analyze_us: 0 }
             }
         })
         .collect();
     timings.analyze_us = micros(started);
 
     let started = Instant::now();
-    let program = merge(&loaded);
-    timings.merge_us = micros(started);
-
-    let started = Instant::now();
     let mut outputs: Vec<Output> = loaded
         .par_iter_mut()
         .map(|file| {
             let t = Instant::now();
-            let result = match &file.facts {
-                Ok(_) => minify(file, &program),
+            let result = match &file.checked {
+                Ok(()) => minify(file),
                 Err(errors) => Err(errors.clone()),
             };
             let minify_us = micros(t);
@@ -229,7 +195,7 @@ pub fn run(inputs: Vec<Input>, staged: Option<Staged>) -> (Vec<Output>, ProgramF
     let names = staged.map(|staged| rename_across(&loaded, &mut outputs, staged)).unwrap_or_default();
     timings.names_us = micros(started);
 
-    (outputs, program, names, timings)
+    (outputs, names, timings)
 }
 
 /// Put each minified output in place of its staged copy, rename across the

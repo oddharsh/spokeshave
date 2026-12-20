@@ -1,15 +1,9 @@
 //! Tests for SOTA JS compression passes and their safety guards.
 
-use shave_ecma_minifier::{Options, ProgramFacts, SourceKind, minify};
+use shave_ecma_minifier::{Options, SourceKind, minify};
 
 fn run_module(src: &str) -> String {
-    let program = ProgramFacts::default();
-    let opts = Options {
-        kind: SourceKind::Module,
-        toplevel: true,
-        program: &program,
-    };
-    minify(src, &opts).expect("minifies")
+    minify(src, &Options { kind: SourceKind::Module }).expect("minifies")
 }
 
 #[test]
@@ -68,13 +62,7 @@ fn inlines_single_use_constant_container_in_runs_once() {
 }
 
 fn run_script(src: &str) -> String {
-    let program = ProgramFacts::default();
-    let opts = Options {
-        kind: SourceKind::Script,
-        toplevel: false,
-        program: &program,
-    };
-    minify(src, &opts).expect("minifies")
+    minify(src, &Options { kind: SourceKind::Script }).expect("minifies")
 }
 
 // An IIFE reads its argument at the call; substituting a name into the closure
