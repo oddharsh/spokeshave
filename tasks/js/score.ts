@@ -14,7 +14,7 @@
 // For swc-next, run the Rust bench first, with top-level mangling on for the
 // same files as every other engine:
 //
-//   jq '[.[]|select(.kind=="js")|.module=.parse_module]' tasks/corpus/corpus.json > bench.json
+//   jq '[.[]|select(.kind=="js")]' tasks/corpus/corpus.json > bench.json
 //   BENCH_ITERS=1 tasks/bench/target/release/js-bench bench.json out   (then pass out/swc-next/full)
 //
 // `site` replays the site's committed picks and must equal .build/public, which
@@ -36,7 +36,6 @@ type Entry = {
   rel: string;
   kind: string;
   module: boolean;
-  parse_module: boolean;
   source: string;
   set: "tuned" | "study" | "heldout";
 };
@@ -70,7 +69,7 @@ async function minified(
   swcNext: string | undefined,
 ): Promise<string> {
   const source = readFileSync(entry.source, "utf8");
-  const kind = entry.parse_module ? "module" : "script";
+  const kind = entry.module ? "module" : "script";
   if (engine === "swc-next")
     return readFileSync(join(swcNext!, entry.rel), "utf8");
   if (engine === "shave") {
@@ -86,7 +85,7 @@ async function minified(
   return runPipeline(engine.split(">") as never, source, {
     filename: entry.rel,
     kind,
-    toplevel: entry.parse_module,
+    toplevel: entry.module,
   });
 }
 
@@ -95,7 +94,7 @@ async function work(job: Job, swcNext: string | undefined): Promise<Done> {
   const { compare } = await import("../../src/oracle.ts");
   const { renameForBrotli, shuffleNames } = await import("../../src/rename.ts");
   const source = readFileSync(entry.source, "utf8");
-  const kind = entry.parse_module ? "module" : "script";
+  const kind = entry.module ? "module" : "script";
   try {
     let raw: string;
     let starts: string[];
@@ -113,8 +112,8 @@ async function work(job: Job, swcNext: string | undefined): Promise<Done> {
     } else {
       raw = await minified(job, swcNext);
       const options = {
-        module: entry.parse_module,
-        toplevel: entry.parse_module,
+        module: entry.module,
+        toplevel: entry.module,
         pinAfter: ["--"],
       };
       starts = Array.from(

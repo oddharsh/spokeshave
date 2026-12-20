@@ -13,7 +13,7 @@ import { isModule, isScopeSymbol, terser } from "./terser-internals.ts";
 
 const binary = join(import.meta.dir, "../../target/release/examples/scope");
 
-type Entry = { rel: string; kind: string; source: string };
+type Entry = { rel: string; kind: string; source: string; module: boolean };
 
 function terserOccurrences(
   text: string,
@@ -104,16 +104,20 @@ function compare(
 const manifest: Entry[] = JSON.parse(readFileSync(process.argv[2]!, "utf8"));
 const files = manifest
   .filter((e) => e.kind === "js")
-  .map((e) => ({ rel: e.rel, path: e.source }));
+  .map((e) => ({ rel: e.rel, path: e.source, module: e.module }));
+// An extra file has no declared kind, so its text decides.
 for (const extra of process.argv.slice(3))
-  files.push({ rel: extra, path: extra });
+  files.push({
+    rel: extra,
+    path: extra,
+    module: isModule(readFileSync(extra, "utf8")),
+  });
 
 let failed = 0;
 let caught = 0;
 let tried = 0;
-for (const { rel, path } of files) {
+for (const { rel, path, module } of files) {
   const text = readFileSync(path, "utf8");
-  const module = isModule(text);
   let ours: Map<number, string>;
   try {
     ours = shaveOccurrences(path, module);
