@@ -484,7 +484,7 @@ impl<'a> Lexer<'a> {
     }
 
     /// The next token, reading `/` as division and `}` as a brace.
-    pub fn next(&mut self) -> Token {
+    pub fn next_token(&mut self) -> Token {
         // The two commonest gaps before a token, one space and a line feed with
         // its indentation, skip here; anything left goes to `skip_trivia`.
         let mut pos = self.pos;
@@ -863,7 +863,7 @@ mod tests {
         assert_eq!(ident_end(b"abcdefghijklmnopq.r", 0), 17);
         assert_eq!(ident_end(b"a_$9Z", 1), 5);
         // Each stop byte in each lane of a 16-byte body, and at the short tail.
-        for quote in [b'"', b'\''] {
+        for quote in *b"\"'" {
             for stop in [quote, b'\\', b'\n', b'\r'] {
                 for at in 0..20 {
                     let mut body = vec![if quote == b'"' { b'\'' } else { b'"' }; 20];
@@ -879,7 +879,7 @@ mod tests {
         let mut lexer = Lexer::new(source);
         let mut out = Vec::new();
         loop {
-            let t = lexer.next();
+            let t = lexer.next_token();
             if t.kind == Kind::Eof {
                 return out;
             }
@@ -930,9 +930,9 @@ mod tests {
     #[test]
     fn comments_go_off_the_token_stream_and_mark_newlines() {
         let mut lexer = Lexer::new("a /* x\n */ b // y\nc");
-        let a = lexer.next();
-        let b = lexer.next();
-        let c = lexer.next();
+        let a = lexer.next_token();
+        let b = lexer.next_token();
+        let c = lexer.next_token();
         assert_eq!((a.newline_before, b.newline_before, c.newline_before), (false, true, true));
         assert_eq!(lexer.comments.len(), 2);
     }
@@ -941,10 +941,10 @@ mod tests {
     fn unicode_line_breaks_in_comments() {
         // In a block comment U+2029 is a line break; U+2603 shares its first byte.
         let mut lexer = Lexer::new("a /* \u{2603} */ b /* \u{2029} */ c");
-        let lines: Vec<bool> = (0..3).map(|_| lexer.next().newline_before).collect();
+        let lines: Vec<bool> = (0..3).map(|_| lexer.next_token().newline_before).collect();
         assert_eq!(lines, [false, false, true]);
         let mut lexer = Lexer::new("a // \u{2028}\nb");
-        while lexer.next().kind != Kind::Eof {}
+        while lexer.next_token().kind != Kind::Eof {}
         assert_eq!(lexer.errors.len(), 1);
     }
 
@@ -952,18 +952,18 @@ mod tests {
     fn the_parser_decides_regex_and_template_continuations() {
         let source = "/[/]x/g `a${b}c${d}e`";
         let mut lexer = Lexer::new(source);
-        let slash = lexer.next();
+        let slash = lexer.next_token();
         assert_eq!(slash.kind, Kind::Slash);
         let regex = lexer.rescan_regex(slash);
         assert_eq!((regex.kind, regex.span().text(source)), (Kind::Regex, "/[/]x/g"));
-        let head = lexer.next();
+        let head = lexer.next_token();
         assert_eq!((head.kind, head.span().text(source)), (Kind::TemplateHead, "`a${"));
-        assert_eq!(lexer.next().kind, Kind::Ident);
-        let brace = lexer.next();
+        assert_eq!(lexer.next_token().kind, Kind::Ident);
+        let brace = lexer.next_token();
         let middle = lexer.rescan_template_continuation(brace);
         assert_eq!((middle.kind, middle.span().text(source)), (Kind::TemplateMiddle, "}c${"));
-        lexer.next();
-        let tail = lexer.rescan_template_continuation(lexer.clone().next());
+        lexer.next_token();
+        let tail = lexer.rescan_template_continuation(lexer.clone().next_token());
         assert_eq!((tail.kind, tail.span().text(source)), (Kind::TemplateTail, "}e`"));
     }
 
@@ -971,11 +971,11 @@ mod tests {
     fn refuses_what_the_dialect_leaves_out() {
         for source in ["017", "'\\07'", "caf\u{e9}", "a\\u0062", "<!-- x", "#!/usr/bin/env node\n1"] {
             let mut lexer = Lexer::new(source);
-            while lexer.next().kind != Kind::Eof {}
+            while lexer.next_token().kind != Kind::Eof {}
             assert!(!lexer.errors.is_empty(), "{source:?} should be refused");
         }
         let mut lexer = Lexer::new("'caf\u{e9}' // \u{2603}\n`\u{e9}`");
-        while lexer.next().kind != Kind::Eof {}
+        while lexer.next_token().kind != Kind::Eof {}
         assert_eq!(lexer.errors, []);
     }
 }

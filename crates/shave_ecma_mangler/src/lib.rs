@@ -108,15 +108,14 @@ pub fn mangle_with_counts(scopes: &Scopes, source: &str, counts: [i64; 128]) -> 
     let (first, rest) = alphabet(counts, source, renamed_text);
     let mut slot_name = vec![String::new(); slot_live.len()];
     let mut next = 0usize;
-    for slot in 0..slot_live.len() {
-        let name = loop {
+    for name in &mut slot_name {
+        *name = loop {
             let candidate = nth_name(next, &first, &rest);
             next += 1;
             if !reserved.contains(candidate.as_str()) {
                 break candidate;
             }
         };
-        slot_name[slot] = name;
     }
 
     let mut renames = Renames::default();

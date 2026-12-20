@@ -115,7 +115,7 @@ fn assign_op(kind: Kind) -> Option<AssignOp> {
 impl<'a> Parser<'a> {
     pub(crate) fn new(source: &'a str, is_module: bool) -> Self {
         let mut lexer = Lexer::new(source);
-        let tok = lexer.next();
+        let tok = lexer.next_token();
         // Sized from the corpus (2026-12-08), so the tables rarely grow and
         // copy: per B of source, comments included, one expression per 14 B
         // (8 in the densest file), one statement per 86 B (46), one function
@@ -182,7 +182,7 @@ impl<'a> Parser<'a> {
     fn bump(&mut self) -> R<Token> {
         let tok = self.tok;
         self.prev_end = tok.end;
-        self.tok = self.lexer.next();
+        self.tok = self.lexer.next_token();
         self.check_lexer()?;
         Ok(tok)
     }
@@ -229,7 +229,7 @@ impl<'a> Parser<'a> {
     /// The token after the current one, without consuming anything.
     fn peek(&mut self) -> Token {
         let at = self.lexer.checkpoint();
-        let next = self.lexer.next();
+        let next = self.lexer.next_token();
         self.lexer.restore(at);
         next
     }

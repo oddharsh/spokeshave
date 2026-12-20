@@ -96,7 +96,7 @@ pub fn analyze(ast: &Ast, source: &str) -> Scopes {
 /// declarations arrive out of order; uses arrive in walk order, which is
 /// source order. Sorting the declarations alone and merging is linear in the
 /// uses, where sorting everything cost 18% of the pass (2026-12-09).
-fn merge_by_start(mut decls: Vec<Occurrence>, uses: &mut Vec<Occurrence>) -> Vec<Occurrence> {
+fn merge_by_start(mut decls: Vec<Occurrence>, uses: &mut [Occurrence]) -> Vec<Occurrence> {
     decls.sort_by_key(|o| o.span.start);
     if !uses.is_sorted_by_key(|o| o.span.start) {
         uses.sort_by_key(|o| o.span.start);
