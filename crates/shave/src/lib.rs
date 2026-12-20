@@ -9,11 +9,7 @@
 //! CSS custom properties across the whole tree at once, Worker source included,
 //! because a name one file defines is read in others.
 
-use std::{
-    collections::HashMap,
-    path::PathBuf,
-    time::Instant,
-};
+use std::{collections::HashMap, path::PathBuf, time::Instant};
 
 use rayon::prelude::*;
 use rustc_hash::FxHashSet;

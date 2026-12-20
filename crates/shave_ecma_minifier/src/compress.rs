@@ -131,14 +131,21 @@ impl Compressor<'_> {
         for index in 0..self.ast.fns.len() {
             if let FnBody::Block(body) = self.ast.fns[index].body {
                 let mut folded = self.list(body, Body::Function);
-                if self.wrap_exits && let Some(shorter) = self.without_tail_jumps(folded, Stmt::Return(None)) {
+                if self.wrap_exits
+                    && let Some(shorter) = self.without_tail_jumps(folded, Stmt::Return(None))
+                {
                     folded = self.list(shorter, Body::Function);
                     self.wrapped_any = true;
                 }
                 self.ast.fns[index].body = match *self.ast.stmts_of(folded) {
                     // `=>{return x}` to `=>x`; the printer parenthesizes an
                     // object or a sequence.
-                    [only] if self.ast.fns[index].is_arrow && let Stmt::Return(Some(value)) = self.ast.stmt(only) => FnBody::Expr(value),
+                    [only]
+                        if self.ast.fns[index].is_arrow
+                            && let Stmt::Return(Some(value)) = self.ast.stmt(only) =>
+                    {
+                        FnBody::Expr(value)
+                    }
                     _ => FnBody::Block(folded),
                 };
             }
@@ -232,7 +239,11 @@ impl Compressor<'_> {
             return self.add(Expr::Assign(AssignOp::Assign, x, value));
         }
         let (test, yes, no) = match self.ast.expr(test) {
-            _ if let (negated, cost) = self.negated(test) && cost < 0 => (negated, no, yes),
+            _ if let (negated, cost) = self.negated(test)
+                && cost < 0 =>
+            {
+                (negated, no, yes)
+            }
             _ => (test, yes, no),
         };
         self.add(Expr::Cond(test, yes, no))
@@ -430,7 +441,7 @@ impl Compressor<'_> {
             // statements they separated merge.
             let (declared, rest): (Vec<StmtId>, Vec<StmtId>) = out[floor..].iter().partition(|&&s| matches!(self.ast.stmt(s), Stmt::FnDecl(_)));
             out.truncate(floor);
-            
+
             for id in rest {
                 out.push(id);
                 self.merge_tail(&mut out, floor);

@@ -69,21 +69,8 @@ struct Family {
 }
 
 const BOXES: &[Family] = &[
-    Family {
-        shorthand: "margin",
-        longhands: ["margin-top", "margin-right", "margin-bottom", "margin-left"],
-        touches: |n| n.starts_with("margin"),
-    },
-    Family {
-        shorthand: "padding",
-        longhands: [
-            "padding-top",
-            "padding-right",
-            "padding-bottom",
-            "padding-left",
-        ],
-        touches: |n| n.starts_with("padding"),
-    },
+    Family { shorthand: "margin", longhands: ["margin-top", "margin-right", "margin-bottom", "margin-left"], touches: |n| n.starts_with("margin") },
+    Family { shorthand: "padding", longhands: ["padding-top", "padding-right", "padding-bottom", "padding-left"], touches: |n| n.starts_with("padding") },
     Family {
         shorthand: "inset",
         longhands: ["top", "right", "bottom", "left"],
@@ -91,36 +78,17 @@ const BOXES: &[Family] = &[
     },
     Family {
         shorthand: "border-color",
-        longhands: [
-            "border-top-color",
-            "border-right-color",
-            "border-bottom-color",
-            "border-left-color",
-        ],
-        touches: |n| {
-            n.starts_with("border")
-                && !n.contains("radius")
-                && !n.contains("image")
-                && !n.ends_with("-width")
-                && !n.ends_with("-style")
-        },
+        longhands: ["border-top-color", "border-right-color", "border-bottom-color", "border-left-color"],
+        touches: |n| n.starts_with("border") && !n.contains("radius") && !n.contains("image") && !n.ends_with("-width") && !n.ends_with("-style"),
     },
 ];
 
 /// Indices of the declarations that touch a family, if folding them is safe:
 /// all in `members`, one importance, all typed.
-fn members(
-    block: &[Printed],
-    touches: impl Fn(&str) -> bool,
-    allowed: &[&str],
-) -> Option<Vec<usize>> {
-    let found: Vec<usize> = (0..block.len())
-        .filter(|&i| touches(block[i].name))
-        .collect();
+fn members(block: &[Printed], touches: impl Fn(&str) -> bool, allowed: &[&str]) -> Option<Vec<usize>> {
+    let found: Vec<usize> = (0..block.len()).filter(|&i| touches(block[i].name)).collect();
     let first = block[*found.first()?].important;
-    let ok = found.iter().all(|&i| {
-        allowed.contains(&block[i].name) && block[i].typed && block[i].important == first
-    });
+    let ok = found.iter().all(|&i| allowed.contains(&block[i].name) && block[i].typed && block[i].important == first);
     ok.then_some(found)
 }
 
@@ -128,12 +96,7 @@ fn members(
 fn replace(block: &mut Vec<Printed>, found: &[usize], name: &'static str, value: String) {
     let at = found[found.len() - 1];
     let important = block[at].important;
-    block[at] = Printed {
-        name,
-        value,
-        important,
-        typed: true,
-    };
+    block[at] = Printed { name, value, important, typed: true };
     for &i in found[..found.len() - 1].iter().rev() {
         block.remove(i);
     }
@@ -170,34 +133,16 @@ fn fold_box(block: &mut Vec<Printed>, family: &Family) {
 
 /// `overflow-x` + `overflow-y` and `row-gap` + `column-gap` are two-value
 /// shorthands (`overflow: x y`, `gap: row column`).
-fn fold_pair(
-    block: &mut Vec<Printed>,
-    shorthand: &'static str,
-    first: &str,
-    second: &str,
-    touches: fn(&str) -> bool,
-) {
+fn fold_pair(block: &mut Vec<Printed>, shorthand: &'static str, first: &str, second: &str, touches: fn(&str) -> bool) {
     let Some(found) = members(block, touches, &[first, second]) else {
         return;
     };
     let [a, b] = found[..] else { return };
-    let (one, two) = if block[a].name == first {
-        (a, b)
-    } else {
-        (b, a)
-    };
-    if block[one].name != first
-        || block[two].name != second
-        || words(&block[one].value).len() != 1
-        || words(&block[two].value).len() != 1
-    {
+    let (one, two) = if block[a].name == first { (a, b) } else { (b, a) };
+    if block[one].name != first || block[two].name != second || words(&block[one].value).len() != 1 || words(&block[two].value).len() != 1 {
         return;
     }
-    let value = if block[one].value == block[two].value {
-        block[one].value.clone()
-    } else {
-        format!("{} {}", block[one].value, block[two].value)
-    };
+    let value = if block[one].value == block[two].value { block[one].value.clone() } else { format!("{} {}", block[one].value, block[two].value) };
     replace(block, &found, shorthand, value);
 }
 
@@ -205,36 +150,20 @@ fn fold_pair(
 /// row-start / column-start / row-end / column-end, trailing `auto`s left
 /// off (an omitted end is `auto` when its start is a number).
 fn fold_grid_area(block: &mut Vec<Printed>) {
-    let Some(found) = members(
-        block,
-        |n| n.starts_with("grid-row") || n.starts_with("grid-column") || n == "grid-area",
-        &["grid-row", "grid-column"],
-    ) else {
+    let Some(found) = members(block, |n| n.starts_with("grid-row") || n.starts_with("grid-column") || n == "grid-area", &["grid-row", "grid-column"]) else {
         return;
     };
     let [a, b] = found[..] else { return };
-    let (row, column) = if block[a].name == "grid-row" {
-        (a, b)
-    } else {
-        (b, a)
-    };
+    let (row, column) = if block[a].name == "grid-row" { (a, b) } else { (b, a) };
     if block[row].name != "grid-row" || block[column].name != "grid-column" {
         return;
     }
-    let line = |s: &str| {
-        s == "auto"
-            || s.strip_prefix('-')
-                .unwrap_or(s)
-                .bytes()
-                .all(|b| b.is_ascii_digit())
-                && !s.is_empty()
-    };
+    let line = |s: &str| s == "auto" || s.strip_prefix('-').unwrap_or(s).bytes().all(|b| b.is_ascii_digit()) && !s.is_empty();
     let split = |v: &str| -> Option<(String, String)> {
         let (start, end) = v.split_once('/').unwrap_or((v, "auto"));
         (line(start) && line(end) && !end.contains('/')).then(|| (start.to_owned(), end.to_owned()))
     };
-    let (Some((rs, re)), Some((cs, ce))) = (split(&block[row].value), split(&block[column].value))
-    else {
+    let (Some((rs, re)), Some((cs, ce))) = (split(&block[row].value), split(&block[column].value)) else {
         return;
     };
     let mut parts = vec![rs, cs, re, ce];
@@ -249,17 +178,9 @@ pub(crate) fn fold(block: &mut Vec<Printed>) {
         fold_box(block, family);
     }
     fold_pair(block, "overflow", "overflow-x", "overflow-y", |n| {
-        n.starts_with("overflow")
-            && n != "overflow-wrap"
-            && n != "overflow-anchor"
-            && n != "overflow-clip-margin"
+        n.starts_with("overflow") && n != "overflow-wrap" && n != "overflow-anchor" && n != "overflow-clip-margin"
     });
-    fold_pair(block, "gap", "row-gap", "column-gap", |n| {
-        matches!(
-            n,
-            "gap" | "row-gap" | "column-gap" | "grid-gap" | "grid-row-gap" | "grid-column-gap"
-        )
-    });
+    fold_pair(block, "gap", "row-gap", "column-gap", |n| matches!(n, "gap" | "row-gap" | "column-gap" | "grid-gap" | "grid-row-gap" | "grid-column-gap"));
     fold_grid_area(block);
 }
 
@@ -268,90 +189,33 @@ mod tests {
     use super::*;
 
     fn run(decls: &[(&'static str, &str)]) -> String {
-        let mut block: Vec<Printed> = decls
-            .iter()
-            .map(|(n, v)| Printed {
-                name: n,
-                value: (*v).to_owned(),
-                important: false,
-                typed: !v.contains("var("),
-            })
-            .collect();
+        let mut block: Vec<Printed> =
+            decls.iter().map(|(n, v)| Printed { name: n, value: (*v).to_owned(), important: false, typed: !v.contains("var(") }).collect();
         fold(&mut block);
-        block
-            .iter()
-            .map(|d| format!("{}:{}", d.name, d.value))
-            .collect::<Vec<_>>()
-            .join(";")
+        block.iter().map(|d| format!("{}:{}", d.name, d.value)).collect::<Vec<_>>().join(";")
     }
 
     #[test]
     fn boxes() {
-        assert_eq!(
-            run(&[
-                ("top", "0"),
-                ("color", "red"),
-                ("left", "0"),
-                ("right", "1px"),
-                ("bottom", "2px")
-            ]),
-            "color:red;inset:0 1px 2px 0"
-        );
-        assert_eq!(
-            run(&[("margin", "0"), ("margin-top", "2px")]),
-            "margin:2px 0 0"
-        );
+        assert_eq!(run(&[("top", "0"), ("color", "red"), ("left", "0"), ("right", "1px"), ("bottom", "2px")]), "color:red;inset:0 1px 2px 0");
+        assert_eq!(run(&[("margin", "0"), ("margin-top", "2px")]), "margin:2px 0 0");
         assert_eq!(run(&[("margin-top", "2px"), ("margin", "0")]), "margin:0");
         // three sides are not a box
-        assert_eq!(
-            run(&[("left", "0"), ("right", "0"), ("bottom", "0")]),
-            "left:0;right:0;bottom:0"
-        );
+        assert_eq!(run(&[("left", "0"), ("right", "0"), ("bottom", "0")]), "left:0;right:0;bottom:0");
         // a logical property in the family blocks the fold
-        assert_eq!(
-            run(&[
-                ("margin", "0"),
-                ("margin-inline-start", "1px"),
-                ("margin-top", "2px")
-            ]),
-            "margin:0;margin-inline-start:1px;margin-top:2px"
-        );
+        assert_eq!(run(&[("margin", "0"), ("margin-inline-start", "1px"), ("margin-top", "2px")]), "margin:0;margin-inline-start:1px;margin-top:2px");
         // var() blocks it too
-        assert_eq!(
-            run(&[("padding", "0"), ("padding-left", "var(--x)")]),
-            "padding:0;padding-left:var(--x)"
-        );
-        assert_eq!(
-            run(&[("border-color", "red"), ("border-bottom-color", "blue")]),
-            "border-color:red red blue"
-        );
-        assert_eq!(
-            run(&[("border", "1px solid"), ("border-bottom-color", "blue")]),
-            "border:1px solid;border-bottom-color:blue"
-        );
+        assert_eq!(run(&[("padding", "0"), ("padding-left", "var(--x)")]), "padding:0;padding-left:var(--x)");
+        assert_eq!(run(&[("border-color", "red"), ("border-bottom-color", "blue")]), "border-color:red red blue");
+        assert_eq!(run(&[("border", "1px solid"), ("border-bottom-color", "blue")]), "border:1px solid;border-bottom-color:blue");
     }
 
     #[test]
     fn pairs_and_grid() {
-        assert_eq!(
-            run(&[("overflow-x", "hidden"), ("overflow-y", "auto")]),
-            "overflow:hidden auto"
-        );
-        assert_eq!(
-            run(&[("column-gap", "8px"), ("row-gap", "1px")]),
-            "gap:1px 8px"
-        );
-        assert_eq!(
-            run(&[("grid-column", "1"), ("grid-row", "3")]),
-            "grid-area:3/1"
-        );
-        assert_eq!(
-            run(&[("grid-column", "1/-1"), ("grid-row", "4")]),
-            "grid-area:4/1/auto/-1"
-        );
-        assert_eq!(
-            run(&[("grid-column", "a"), ("grid-row", "4")]),
-            "grid-column:a;grid-row:4"
-        );
+        assert_eq!(run(&[("overflow-x", "hidden"), ("overflow-y", "auto")]), "overflow:hidden auto");
+        assert_eq!(run(&[("column-gap", "8px"), ("row-gap", "1px")]), "gap:1px 8px");
+        assert_eq!(run(&[("grid-column", "1"), ("grid-row", "3")]), "grid-area:3/1");
+        assert_eq!(run(&[("grid-column", "1/-1"), ("grid-row", "4")]), "grid-area:4/1/auto/-1");
+        assert_eq!(run(&[("grid-column", "a"), ("grid-row", "4")]), "grid-column:a;grid-row:4");
     }
 }

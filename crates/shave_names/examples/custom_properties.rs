@@ -20,7 +20,8 @@ fn main() {
         std::process::exit(2);
     };
     let staged: Vec<(String, String)> = serde_json::from_str(&std::fs::read_to_string(staged).expect("read staged")).expect("parse staged");
-    let shell: FxHashSet<String> = serde_json::from_str::<Vec<String>>(&std::fs::read_to_string(shell).expect("read shell")).expect("parse shell").into_iter().collect();
+    let shell: FxHashSet<String> =
+        serde_json::from_str::<Vec<String>>(&std::fs::read_to_string(shell).expect("read shell")).expect("parse shell").into_iter().collect();
     let files: Vec<File> = staged.iter().map(|(rel, text)| File { rel: rel.clone(), text: text.clone() }).collect();
 
     let start = Instant::now();

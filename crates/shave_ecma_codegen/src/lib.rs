@@ -86,13 +86,7 @@ pub fn print(ast: &Ast, source: &str) -> String {
 /// allocating an output buffer.
 pub fn ascii_counts(ast: &Ast, source: &str) -> [i64; 128] {
     let empty = FxHashMap::default();
-    let mut printer = Printer {
-        ast,
-        source,
-        renames: &empty,
-        out: CountSink { counts: [0; 128], last: None },
-        semicolon: false,
-    };
+    let mut printer = Printer { ast, source, renames: &empty, out: CountSink { counts: [0; 128], last: None }, semicolon: false };
     printer.stmts(ast.body);
     if printer.semicolon {
         printer.out.push_byte(b';');
@@ -672,7 +666,8 @@ impl<S: Sink> Printer<'_, S> {
                 let mixes = |child: Expr| {
                     matches!(
                         (op, child),
-                        (BinaryOp::Nullish, Expr::Binary(BinaryOp::And | BinaryOp::Or, ..)) | (BinaryOp::And | BinaryOp::Or, Expr::Binary(BinaryOp::Nullish, ..))
+                        (BinaryOp::Nullish, Expr::Binary(BinaryOp::And | BinaryOp::Or, ..))
+                            | (BinaryOp::And | BinaryOp::Or, Expr::Binary(BinaryOp::Nullish, ..))
                     )
                 };
                 // `**` is right-associative and refuses a unary on its left.

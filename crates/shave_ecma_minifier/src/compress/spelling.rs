@@ -6,8 +6,7 @@ use super::*;
 
 /// Built-ins that do the same whether called or constructed. Called with
 /// `new` or without, each `Error` makes a new error, and `Array(n)` an array.
-const SAME_WITHOUT_NEW: [&str; 9] =
-    ["Error", "TypeError", "RangeError", "SyntaxError", "ReferenceError", "EvalError", "URIError", "AggregateError", "Array"];
+const SAME_WITHOUT_NEW: [&str; 9] = ["Error", "TypeError", "RangeError", "SyntaxError", "ReferenceError", "EvalError", "URIError", "AggregateError", "Array"];
 
 impl Compressor<'_> {
     /// `const` to `let`, when no code writes the names. A write to a `const`
@@ -27,9 +26,9 @@ impl Compressor<'_> {
             for d in self.ast.declarators_of(decls) {
                 self.pattern_idents(d.target, &mut names);
             }
-            let unwritten = names.iter().all(|start| {
-                facts.declares.get(start).is_some_and(|&s| !facts.scopes.symbol_pinned[s as usize] && used.get(&s).copied().unwrap_or(true))
-            });
+            let unwritten = names
+                .iter()
+                .all(|start| facts.declares.get(start).is_some_and(|&s| !facts.scopes.symbol_pinned[s as usize] && used.get(&s).copied().unwrap_or(true)));
             if unwritten {
                 self.ast.stmts[index] = Stmt::Var(VarKind::Let, decls);
             }
@@ -38,8 +37,7 @@ impl Compressor<'_> {
 
     /// `new Error(x)` to `Error(x)`, where nothing declares the name.
     pub(super) fn drop_new(&mut self, scopes: &shave_ecma_scope::Scopes) {
-        let globals: FxHashSet<u32> =
-            scopes.unresolved.iter().filter(|u| SAME_WITHOUT_NEW.contains(&u.span.text(self.text))).map(|u| u.span.start).collect();
+        let globals: FxHashSet<u32> = scopes.unresolved.iter().filter(|u| SAME_WITHOUT_NEW.contains(&u.span.text(self.text))).map(|u| u.span.start).collect();
         if globals.is_empty() {
             return;
         }
@@ -56,8 +54,7 @@ impl Compressor<'_> {
     pub(super) fn has_logical_assign_candidate(&self) -> bool {
         self.ast.exprs.iter().any(|&e| match e {
             Expr::Binary(BinaryOp::Or | BinaryOp::And | BinaryOp::Nullish, left, right) => {
-                matches!(self.ast.expr(left), Expr::Ident(_))
-                    && matches!(self.ast.expr(right), Expr::Assign(AssignOp::Assign, _, _) | Expr::Seq(_))
+                matches!(self.ast.expr(left), Expr::Ident(_)) && matches!(self.ast.expr(right), Expr::Assign(AssignOp::Assign, _, _) | Expr::Seq(_))
             }
             Expr::Seq(items) => {
                 let s = self.ast.exprs_of(items);
@@ -146,11 +143,7 @@ impl Compressor<'_> {
             }
             let kept = slice[..slice.len() - 1].to_vec();
             self.ast.set_expr(last_id, Expr::Null);
-            self.ast.exprs[index] = if kept.len() == 1 {
-                self.ast.expr(kept[0])
-            } else {
-                Expr::Seq(self.ast.push_exprs(&kept))
-            };
+            self.ast.exprs[index] = if kept.len() == 1 { self.ast.expr(kept[0]) } else { Expr::Seq(self.ast.push_exprs(&kept)) };
             changed = true;
         }
         changed

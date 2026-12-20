@@ -321,11 +321,7 @@ pub fn rename(mut files: Vec<File>, shell: &FxHashSet<String>, floor: usize) -> 
         let mut vanished: Vec<&String> = expected.iter().filter(|n| !actual.contains(*n)).collect();
         appeared.sort();
         vanished.sort();
-        return Err(vec![Diagnostic::new(
-            format!("the dangling var() set changed: newly dangling {appeared:?}, no longer dangling {vanished:?}"),
-            0,
-            0,
-        )]);
+        return Err(vec![Diagnostic::new(format!("the dangling var() set changed: newly dangling {appeared:?}, no longer dangling {vanished:?}"), 0, 0)]);
     }
     Ok(Renamed { files: after, map, dropped })
 }

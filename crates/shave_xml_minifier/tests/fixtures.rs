@@ -56,5 +56,8 @@ fn depth_limit_edge() {
 #[test]
 fn path_data_only_on_path_elements() {
     // `d` means path data only on <path>; elsewhere it is left alone.
-    assert_eq!(minify(r#"<svg><glyph d="M 0.50 1"/><path d="M 0.50 1"/></svg>"#, &Options::default()).unwrap(), r#"<svg><glyph d="M 0.50 1"/><path d="M.5 1"/></svg>"#);
+    assert_eq!(
+        minify(r#"<svg><glyph d="M 0.50 1"/><path d="M 0.50 1"/></svg>"#, &Options::default()).unwrap(),
+        r#"<svg><glyph d="M 0.50 1"/><path d="M.5 1"/></svg>"#
+    );
 }

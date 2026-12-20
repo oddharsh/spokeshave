@@ -1,4 +1,4 @@
-use shave_ecma_minifier::{minify, Options, SourceKind};
+use shave_ecma_minifier::{Options, SourceKind, minify};
 
 fn script(source: &str) -> String {
     minify(source, &Options { kind: SourceKind::Script }).expect("the source is in the dialect")
@@ -18,8 +18,5 @@ fn var_never_takes_the_name_of_a_let_it_hoists_through() {
 /// binding in a sibling scope.
 #[test]
 fn var_still_shares_a_name_across_sibling_scopes() {
-    assert_eq!(
-        script("function p(c){{let a=c(1);c(a);c(a)}{var b=c(2);c(b);c(b)}}f=p;"),
-        "f=p;function p(n){{let t=n(1);n(t),n(t)}var t=n(2);n(t),n(t)}",
-    );
+    assert_eq!(script("function p(c){{let a=c(1);c(a);c(a)}{var b=c(2);c(b);c(b)}}f=p;"), "f=p;function p(n){{let t=n(1);n(t),n(t)}var t=n(2);n(t),n(t)}",);
 }
