@@ -6,12 +6,15 @@ use std::io::{self, Read, Write};
 fn main() -> io::Result<()> {
     let mut input = Vec::new();
     io::stdin().read_to_end(&mut input)?;
-    let params = BrotliEncoderParams {
+    let mut params = BrotliEncoderParams {
         quality: 11,
         lgwin: if input.len() <= 65520 { 16 } else { 22 },
         size_hint: input.len(),
         ..Default::default()
     };
+    if std::env::args().nth(1).as_deref() == Some("--short-distances") {
+        params.dist.num_direct_distance_codes = 2;
+    }
     let mut out = Vec::new();
     BrotliCompress(&mut input.as_slice(), &mut out, &params)?;
     // For small inputs the estimated distance code cost can disagree with

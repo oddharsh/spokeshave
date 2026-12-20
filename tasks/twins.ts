@@ -5,9 +5,10 @@ import { join, extname } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { brotliCompressSync, constants as z } from "node:zlib";
 import type { Entry } from "./oracle/types.ts";
-const [manifest, root, cache, mode, scope] = process.argv.slice(2),
+const [manifest, root, cache, mode, scope, price] = process.argv.slice(2),
   site = process.env.SITE;
 if (
+  (price !== undefined && (mode !== "train" || price !== "--price")) ||
   (scope !== undefined && scope !== "--all") ||
   !site ||
   !manifest ||
@@ -16,7 +17,7 @@ if (
   !["train", "check", "q11"].includes(mode ?? "")
 )
   throw new Error(
-    "usage: SITE=... bun tasks/twins.ts picks.json public-dir cache-dir train|check|q11 [--all]",
+    "usage: SITE=... bun tasks/twins.ts picks.json public-dir cache-dir train|check|q11 [--all [--price]]",
   );
 const reference = join(site, ".build/public");
 const hash = (name: string) => name.replace(/\.[0-9a-f]{8}(?=\.[^.]+$)/, "");
@@ -72,9 +73,9 @@ function search(bytes: Buffer, base: Buffer, target: number) {
   const tryStream = (b: Buffer) => {
     if (b.length < best.length) best = b;
   };
-  const alternate = (...args: string[]) => {
+  const alternate = (binary = "encode", ...args: string[]) => {
     const proc = Bun.spawnSync(
-      [join(import.meta.dir, "../target/release/examples/encode"), ...args],
+      [join(import.meta.dir, "../target/release/examples/", binary), ...args],
       { stdin: bytes },
     );
     if (!proc.success || !proc.stdout.length)
@@ -82,8 +83,10 @@ function search(bytes: Buffer, base: Buffer, target: number) {
     tryStream(proc.stdout);
   };
   if (best.length >= target || bytes.length > 30000) alternate();
-  if (best.length >= target && bytes.length > 1 << 17)
-    tryStream(encode(bytes, 22, 11, 0, 0, 0, 17));
+  if (best.length >= target && bytes.length > 1 << 17) {
+    for (const block of [16, 17])
+      tryStream(encode(bytes, 22, 11, 0, 0, 0, block));
+  }
   if (best.length >= target || bytes.length < 4096) {
     for (const w of [16, 14, 12, 10, 13, 15, 11]) {
       for (const [q, d, m] of [
@@ -102,7 +105,12 @@ function search(bytes: Buffer, base: Buffer, target: number) {
   if (best.length >= target && bytes.length <= 65520) {
     for (let n = 1; n <= 15 && best.length >= target; n++)
       tryStream(encode(bytes, 16, 11, 0, 0, n));
-    if (best.length >= target) alternate("--direct");
+    if (best.length >= target) alternate("encode", "--direct");
+  }
+  if (price && bytes.length <= 524288) {
+    alternate("shave-price", "--short-distances", "0.8");
+    for (const cost of ["0.8", "0.9", "0.95", "1.05", "1.1"])
+      alternate("shave-price", "--standard", cost);
   }
   return best;
 }
