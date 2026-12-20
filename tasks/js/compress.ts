@@ -15,7 +15,6 @@ import { join } from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
 import { minify } from "terser";
 import { compare } from "../../src/oracle.ts";
-import { isModule } from "./terser-internals.ts";
 
 const examples = join(import.meta.dir, "../../target/release/examples");
 const brotli = (text: string) =>
@@ -42,7 +41,7 @@ function run(
   return { code: result.stdout.toString(), micros: Number.parseInt(stderr) };
 }
 
-type Entry = { rel: string; kind: string; source: string };
+type Entry = { rel: string; kind: string; source: string; module: boolean };
 const manifest: Entry[] = JSON.parse(readFileSync(process.argv[2]!, "utf8"));
 let failed = 0;
 let caught = 0;
@@ -50,7 +49,7 @@ let tried = 0;
 const sum = { mangled: 0, compressed: 0, terser: 0, micros: 0 };
 for (const entry of manifest.filter((e) => e.kind === "js")) {
   const source = readFileSync(entry.source, "utf8");
-  const module = isModule(source);
+  const { module } = entry;
   const kind = module ? "module" : "script";
   const out = run("minify_ecma", entry.source, module);
   if ("refused" in out) {

@@ -4,7 +4,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/hoist.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -12,7 +11,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/webmcp.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -20,7 +18,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/nav-run.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -28,7 +25,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/nav-tray.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -36,7 +32,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/nav-pipes.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -44,7 +39,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/nav-tips.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -52,7 +46,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/nav-sound.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -60,7 +53,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/tuned/lens-browser.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -68,7 +60,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/tuned/lens-reader.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -76,7 +67,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/tuned/lens-wire.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -84,7 +74,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/tuned/lens-tools.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -92,7 +81,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/tuned/lens-nlweb.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -100,7 +88,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/tuned/lens-markdown.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -108,7 +95,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/lens-webmcp.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -116,7 +102,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/lens.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -124,7 +109,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/tooltip.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -132,7 +116,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/infotip.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -140,7 +123,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/garage/md-to-html.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -148,7 +130,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/garage/av2-decode.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -156,7 +137,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/dotfiles.js",
-  "parse_module": true,
   "set": "tuned"
  },
  {
@@ -164,7 +144,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/tuned/nav.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -172,7 +151,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/lens-boot.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -180,7 +158,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/serendipity.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -188,7 +165,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/quiz.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -196,7 +172,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/notepad.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -204,7 +179,6 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/photos-view.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -212,2296 +186,1968 @@
   "kind": "js",
   "module": true,
   "source": "tasks/corpus/tuned/lwe/ask.js",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "home-music.css",
   "kind": "css",
   "source": "tasks/corpus/tuned/home-music.css",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "tooltip.css",
   "kind": "css",
   "source": "tasks/corpus/tuned/tooltip.css",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "nav-run.css",
   "kind": "css",
   "source": "tasks/corpus/tuned/nav-run.css",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "nav-tray.css",
   "kind": "css",
   "source": "tasks/corpus/tuned/nav-tray.css",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "infotip.css",
   "kind": "css",
   "source": "tasks/corpus/tuned/infotip.css",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "quiz.css",
   "kind": "css",
   "source": "tasks/corpus/tuned/quiz.css",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "luna.css",
   "kind": "css",
   "source": "tasks/corpus/tuned/luna.css",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe-base.css",
   "kind": "css",
   "source": "tasks/corpus/tuned/lwe-base.css",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "prose.css",
   "kind": "css",
   "source": "tasks/corpus/tuned/prose.css",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "about.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/about.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "access/index.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/access/index.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "around.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/around.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "bot.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/bot.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "coffee.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/coffee.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "contact.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/contact.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "developers.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/developers.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "dotfiles/index.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/dotfiles/index.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/av2.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/av2.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/chunks.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/chunks.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/cloudflare.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/cloudflare.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/coffee-races.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/coffee-races.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/compression.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/compression.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/controls.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/controls.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/dictionary.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/dictionary.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/dyno.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/dyno.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/encoding.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/encoding.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/horizon.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/horizon.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/html-over-js.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/html-over-js.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/htmx.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/htmx.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/ig-prep.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/ig-prep.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/index.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/index.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/iroh.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/iroh.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/masonry.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/masonry.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/pqc.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/pqc.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/ranges.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/ranges.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/resample.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/resample.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/round-trip.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/round-trip.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/safari27.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/safari27.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/scroll.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/scroll.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/speculation.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/speculation.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/tooltips.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/tooltips.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/useragent.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/useragent.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/vt-b.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/vt-b.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/vt-check.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/vt-check.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/wire.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/wire.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/workers.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/garage/workers.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "guestbook.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/guestbook.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "inbox.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/inbox.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "index.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/index.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "ledger.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/ledger.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lens.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lens.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lens/census.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lens/census.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/dac.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/dac.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/drivers.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/drivers.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/encoding.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/encoding.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/fhe.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/fhe.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/fuse.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/fuse.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/index.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/index.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/knots.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/knots.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/lean.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/lean.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/mpc.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/mpc.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/pcrypto.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/pcrypto.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/smoothing.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/smoothing.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/tee.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/tee.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/utf8.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/utf8.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/vigenere.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/lwe/vigenere.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "photos.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/photos.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "pixel-peeper/index.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/pixel-peeper/index.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "privacy.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/privacy.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "reading.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/reading.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "restore.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/restore.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "run.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/run.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "search.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/search.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "security.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/security.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "serendipity.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/serendipity.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "serendipity/mcp-info.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/serendipity/mcp-info.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "updates.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/updates.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "whoareyou.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/whoareyou.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "writing/big-screens-and-small-screens.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/writing/big-screens-and-small-screens.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "writing/colophon.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/writing/colophon.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "writing/education-in-tech.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/writing/education-in-tech.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "writing/in-flux.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/writing/in-flux.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "writing/index.html",
   "kind": "html",
   "source": "tasks/corpus/tuned/writing/index.html",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": ".well-known/agent-card.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/.well-known/agent-card.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": ".well-known/agent-skills/index.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/.well-known/agent-skills/index.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": ".well-known/ard.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/.well-known/ard.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": ".well-known/mcp/serendipity.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/.well-known/mcp/serendipity.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": ".well-known/mcp/server-card.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/.well-known/mcp/server-card.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": ".well-known/poppy.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/.well-known/poppy.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": ".well-known/tdmrep.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/.well-known/tdmrep.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/pixel-peeper-manifest.9645921c.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/pixel-peeper-manifest.9645921c.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-av2.42c3561b.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-av2.42c3561b.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-chunks.5667f610.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-chunks.5667f610.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-cloudflare.45319e81.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-cloudflare.45319e81.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-coffee-races.2725a680.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-coffee-races.2725a680.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-compression.af76a0e4.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-compression.af76a0e4.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-controls.de0dbd88.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-controls.de0dbd88.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-dictionary.be200875.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-dictionary.be200875.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-encoding.c5a5a2ba.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-encoding.c5a5a2ba.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-horizon.49013d9e.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-horizon.49013d9e.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-html-over-js.d1a27744.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-html-over-js.d1a27744.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-htmx.ced4556b.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-htmx.ced4556b.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-ig-prep.c7d1ab18.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-ig-prep.c7d1ab18.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-iroh.59a03e99.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-iroh.59a03e99.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-masonry.3c596d12.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-masonry.3c596d12.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-pqc.f81fa26b.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-pqc.f81fa26b.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-ranges.d8876b0a.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-ranges.d8876b0a.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-resample.699b8fa1.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-resample.699b8fa1.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-round-trip.329c6b3e.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-round-trip.329c6b3e.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-safari27.ac2e016d.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-safari27.ac2e016d.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-scroll.c6df80f6.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-scroll.c6df80f6.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-speculation.021eaba5.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-speculation.021eaba5.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-tooltips.be0fc432.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-tooltips.be0fc432.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-useragent.c6f64377.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-useragent.c6f64377.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-wire.b70d2668.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-wire.b70d2668.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-garage-workers.fe087f2d.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-garage-workers.fe087f2d.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-dac.155d36ef.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-dac.155d36ef.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-drivers.cd099951.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-drivers.cd099951.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-encoding.0091d5aa.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-encoding.0091d5aa.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-fhe.bc426f48.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-fhe.bc426f48.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-fuse.514325a1.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-fuse.514325a1.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-knots.54baad48.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-knots.54baad48.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-lean.537a8d7a.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-lean.537a8d7a.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-mpc.2c4b853f.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-mpc.2c4b853f.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-pcrypto.b9ccd94d.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-pcrypto.b9ccd94d.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-smoothing.1248b75f.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-smoothing.1248b75f.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-tee.33f88a60.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-tee.33f88a60.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-utf8.f1db99a9.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-utf8.f1db99a9.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/quiz-lwe-vigenere.2753af31.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/quiz-lwe-vigenere.2753af31.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/speculation.33b8f215.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/a/speculation.33b8f215.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/alt.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/alt.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/exif.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/exif.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/fingerprints.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/fingerprints.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/hashes.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/hashes.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/histograms.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/histograms.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/manifest.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/manifest.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/L1000069_3.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/L1000069_3.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/L1009919_2.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/L1009919_2.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/L1009920.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/L1009920.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500010.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500010.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500018.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500018.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500026.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500026.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500068.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500068.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500069.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500069.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500071.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500071.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500084.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500084.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500088.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500088.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500132.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500132.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500138.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500138.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500144.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500144.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500183.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500183.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT500189.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT500189.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507333.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507333.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507343.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507343.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507345.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507345.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507348.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507348.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507361.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507361.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507386.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507386.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507390.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507390.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507399.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507399.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507415.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507415.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507445.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507445.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507469.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507469.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507488.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507488.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507494.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507494.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507495.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507495.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507510.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507510.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507517.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507517.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507521.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507521.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507524.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507524.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507525.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507525.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507527.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507527.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507763.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507763.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507768.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507768.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507772.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507772.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507794.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507794.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507801.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507801.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507831.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507831.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507836.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507836.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507839.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507839.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507842.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507842.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507846.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507846.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507847.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507847.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507876.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507876.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507939.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507939.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507940.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507940.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507945.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507945.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507955.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507955.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT507993.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT507993.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508055.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508055.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508165.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508165.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508169.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508169.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508170.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508170.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508174.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508174.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508194.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508194.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508197.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508197.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508199.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508199.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508252.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508252.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508267.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508267.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508270.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508270.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508280.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508280.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508281.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508281.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508312.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508312.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508313.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508313.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508316.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508316.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508319.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508319.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508320.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508320.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508639.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508639.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508653.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508653.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508677.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508677.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508680.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508680.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508684.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508684.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508687.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508687.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508700.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508700.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508718.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508718.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508720.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508720.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508724.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508724.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508737.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508737.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508739.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508739.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508745.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508745.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508756.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508756.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508761.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508761.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508774.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508774.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508786.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508786.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508789.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508789.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508790.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508790.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508791.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508791.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508830.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508830.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508840.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508840.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508853.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508853.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508856.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508856.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508883.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508883.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508885.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508885.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508887.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508887.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508890.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508890.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508911.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508911.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508927.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508927.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508940.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508940.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508947.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508947.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508951.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508951.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508982.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508982.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508985.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508985.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT508987.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT508987.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509031.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509031.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509032.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509032.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509063.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509063.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509085.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509085.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509104.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509104.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509227.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509227.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509239.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509239.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509269.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509269.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509271.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509271.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509276.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509276.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509278.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509278.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509295.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509295.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509315.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509315.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509333.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509333.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509334.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509334.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509337.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509337.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509338.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509338.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509346.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509346.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509349.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509349.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509352.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509352.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509362.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509362.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509375.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509375.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509388.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509388.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509391.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509391.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509446.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509446.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509455.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509455.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509488.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509488.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509491.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509491.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509500.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509500.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509509.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509509.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509534.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509534.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509535.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509535.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509540.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509540.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509554.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509554.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509698.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509698.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509720.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509720.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509721.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509721.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509779.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509779.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509782.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509782.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509786.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509786.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509794.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509794.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509804.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509804.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509809.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509809.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509814.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509814.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509824.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509824.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509832.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509832.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509839.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509839.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509848.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509848.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509869.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509869.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509872.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509872.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509880.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509880.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509890.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509890.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509892.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509892.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509965.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509965.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509970.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509970.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509986.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509986.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509987.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509987.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/meta/XT509996.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/meta/XT509996.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/metadata.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/metadata.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "images/semantics.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/images/semantics.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "openapi.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/openapi.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "pixel-peeper/ladder.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/pixel-peeper/ladder.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "resume.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/resume.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "search-index.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/search-index.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "terms.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/terms.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "writing/posts.json",
   "kind": "json",
   "source": "tasks/corpus/tuned/writing/posts.json",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "a/icons.d89aee66.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/a/icons.d89aee66.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "bimi.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/bimi.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "section-icons/around.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/section-icons/around.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "section-icons/coffee.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/section-icons/coffee.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "section-icons/dotfiles.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/section-icons/dotfiles.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "section-icons/garage.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/section-icons/garage.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "section-icons/lens.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/section-icons/lens.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "section-icons/lwe.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/section-icons/lwe.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "section-icons/music.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/section-icons/music.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "section-icons/pixel-peeper.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/section-icons/pixel-peeper.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "section-icons/reading.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/section-icons/reading.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "section-icons/serendipity.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/section-icons/serendipity.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "section-icons/writing.svg",
   "kind": "svg",
   "source": "tasks/corpus/tuned/section-icons/writing.svg",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "garage/feed.xml",
   "kind": "xml",
   "source": "tasks/corpus/tuned/garage/feed.xml",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "lwe/feed.xml",
   "kind": "xml",
   "source": "tasks/corpus/tuned/lwe/feed.xml",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "sitemap-images.xml",
   "kind": "xml",
   "source": "tasks/corpus/tuned/sitemap-images.xml",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "sitemap.xml",
   "kind": "xml",
   "source": "tasks/corpus/tuned/sitemap.xml",
-  "parse_module": false,
   "set": "tuned"
  },
  {
   "rel": "writing/feed.xml",
   "kind": "xml",
   "source": "tasks/corpus/tuned/writing/feed.xml",
-  "parse_module": false,
   "set": "tuned"
  },
  {
@@ -2509,7 +2155,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/access/index-1.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2517,7 +2162,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/av2-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2525,7 +2169,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/chunks-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2533,7 +2176,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/cloudflare-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2541,7 +2183,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/coffee-races-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2549,7 +2190,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/controls-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2557,7 +2197,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/dictionary-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2565,7 +2204,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/encoding-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2573,7 +2211,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-1.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2581,7 +2218,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-3.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2589,7 +2225,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/horizon-4.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2597,7 +2232,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/html-over-js-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2605,7 +2239,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/html-over-js-3.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2613,7 +2246,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/html-over-js-4.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2621,7 +2253,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/htmx-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2629,7 +2260,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/iroh-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2637,7 +2267,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/masonry-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2645,7 +2274,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/pqc-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2653,7 +2281,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/ranges-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2661,7 +2288,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/resample-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2669,7 +2295,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/round-trip-4.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2677,7 +2302,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/safari27-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2685,7 +2309,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/speculation-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2693,7 +2316,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/tooltips-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2701,7 +2323,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/vt-b-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2709,7 +2330,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/vt-check-1.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2717,7 +2337,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/wire-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2725,7 +2344,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/garage/workers-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2733,7 +2351,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/index-3.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2741,7 +2358,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/index-7.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2749,7 +2365,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/dac-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2757,7 +2372,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/drivers-3.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2765,7 +2379,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/encoding-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2773,7 +2386,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/fhe-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2781,7 +2393,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/fuse-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2789,7 +2400,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/knots-3.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2797,7 +2407,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/lean-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2805,7 +2414,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/mpc-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2813,7 +2421,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/smoothing-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2821,7 +2428,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/utf8-2.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2829,7 +2435,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/vigenere-2.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2837,7 +2442,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/vigenere-3.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2845,7 +2449,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/lwe/vigenere-4.js",
-  "parse_module": false,
   "set": "study"
  },
  {
@@ -2853,7 +2456,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/pixel-peeper/index-1.js",
-  "parse_module": false,
   "set": "heldout"
  },
  {
@@ -2861,7 +2463,6 @@
   "kind": "js",
   "module": false,
   "source": "tasks/corpus/heldout/restore-1.js",
-  "parse_module": false,
   "set": "heldout"
  }
 ]

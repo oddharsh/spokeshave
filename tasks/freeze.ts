@@ -28,7 +28,6 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { Glob } from "bun";
-import { isModule } from "./js/terser-internals.ts";
 
 // A shorter inline script is mostly brotli framing.
 const INLINE_BYTES_MIN = 512;
@@ -137,7 +136,7 @@ async function freeze(site: string): Promise<void> {
         rel,
         set: inlineSet(name),
         bytes: code,
-        entry: { rel, kind: "js", module, source: "", parse_module: module },
+        entry: { rel, kind: "js", module, source: "" },
       });
     }
   }
@@ -176,13 +175,9 @@ async function freeze(site: string): Promise<void> {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, bytes);
     files.push({ file, sha256: sha256(bytes) });
-    const parse_module =
-      set === "tuned"
-        ? entry.kind === "js" && isModule(bytes.toString())
-        : entry.parse_module;
     // The tools run from the repo root, and a clone has another absolute path.
     const source = relative(REPO, path);
-    manifest.push({ ...entry, source, parse_module, set });
+    manifest.push({ ...entry, source, set });
   }
 
   const commit = Bun.spawnSync(["git", "-C", site, "rev-parse", "HEAD"]);

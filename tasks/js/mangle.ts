@@ -146,13 +146,19 @@ const brotli = (text: string) =>
     },
   }).length;
 
-type Entry = { rel: string; kind: string; source: string };
+type Entry = { rel: string; kind: string; source: string; module: boolean };
 const manifest: Entry[] = JSON.parse(readFileSync(process.argv[2]!, "utf8"));
 const files = manifest
   .filter((e) => e.kind === "js")
-  .map((e) => ({ rel: e.rel, path: e.source, corpus: true }));
+  .map((e) => ({ rel: e.rel, path: e.source, corpus: true, module: e.module }));
+// An extra file has no declared kind, so its text decides.
 for (const extra of process.argv.slice(3))
-  files.push({ rel: extra, path: extra, corpus: false });
+  files.push({
+    rel: extra,
+    path: extra,
+    corpus: false,
+    module: isModule(readFileSync(extra, "utf8")),
+  });
 
 let failed = 0;
 let caught = 0;
@@ -164,9 +170,8 @@ const totals = {
   terserMangled: 0,
   micros: 0,
 };
-for (const { rel, path, corpus } of files) {
+for (const { rel, path, corpus, module } of files) {
   const source = readFileSync(path, "utf8");
-  const module = isModule(source);
   let out: { code: string; micros: number };
   try {
     out = shave(path, module);

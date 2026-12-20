@@ -24,7 +24,7 @@ type Entry = {
   rel: string;
   kind: string;
   source: string;
-  parse_module: boolean;
+  module: boolean;
   set: "tuned" | "study" | "heldout";
 };
 type Row = { rel: string; set: string; raw: number; starts: number[] };
@@ -35,15 +35,15 @@ async function measure(entry: Entry): Promise<Row[]> {
   const result = Bun.spawnSync([
     join(ROOT, "target/release/examples/minify_ecma"),
     join(ROOT, entry.source),
-    entry.parse_module ? "module" : "script",
+    entry.module ? "module" : "script",
   ]);
   if (result.exitCode === 3) return [];
   if (result.exitCode !== 0) throw new Error(`${entry.rel}: ${result.stderr}`);
   const { renameForBrotli, shuffleNames } = await import("../../src/rename.ts");
   const raw = result.stdout.toString();
   const options = {
-    module: entry.parse_module,
-    toplevel: entry.parse_module,
+    module: entry.module,
+    toplevel: entry.module,
     pinAfter: ["--"],
   };
   const starts = Array.from({ length: STARTS }, (_, seed) =>
