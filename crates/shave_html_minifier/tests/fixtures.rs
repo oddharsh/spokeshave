@@ -8,10 +8,7 @@ use std::path::Path;
 #[test]
 fn fixtures() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-    let mut cases: Vec<_> = fs::read_dir(&root)
-        .expect("fixtures dir")
-        .map(|e| e.expect("entry").path())
-        .collect();
+    let mut cases: Vec<_> = fs::read_dir(&root).expect("fixtures dir").map(|e| e.expect("entry").path()).collect();
     cases.sort();
     assert!(cases.len() >= 30, "only {} fixtures", cases.len());
     let mut failed = Vec::new();
@@ -20,10 +17,8 @@ fn fixtures() {
         let want = fs::read_to_string(case.join("output.html")).expect("output.html");
         // options.json holds one flag; the crate has no JSON parser to read more
         let options_json = fs::read_to_string(case.join("options.json")).unwrap_or_default();
-        let options = shave_html_minifier::Options {
-            omit_head_body_start_tags: options_json.contains("\"omit_head_body_start_tags\": true"),
-            ..Default::default()
-        };
+        let options =
+            shave_html_minifier::Options { omit_head_body_start_tags: options_json.contains("\"omit_head_body_start_tags\": true"), ..Default::default() };
         match shave_html_minifier::minify(&input, &options) {
             Ok(got) if got == want => {}
             Ok(got) => failed.push(format!("{}: got {got:?}, want {want:?}", case.display())),

@@ -362,10 +362,7 @@ fn shorten(segments: &[Segment]) -> Option<String> {
     let mut pen = Pen::new();
     for (written, shape) in absolute(segments)? {
         let options = spellings(&pen, &shape)?;
-        let best = options
-            .iter()
-            .min_by_key(|(command, numbers)| (writer.cost(*command, numbers), *command != written))
-            .expect("every shape has a spelling");
+        let best = options.iter().min_by_key(|(command, numbers)| (writer.cost(*command, numbers), *command != written)).expect("every shape has a spelling");
         writer.write(best.0, &best.1);
         pen.advance(&shape);
     }

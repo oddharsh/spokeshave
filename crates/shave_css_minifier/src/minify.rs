@@ -11,9 +11,7 @@ use crate::value::{self, Context, Piece, join, number, piece};
 fn is_ident(text: &str) -> bool {
     let b = text.as_bytes();
     let start = |c: u8| c.is_ascii_alphabetic() || c == b'_' || c >= 0x80;
-    let rest = b
-        .iter()
-        .all(|&c| start(c) || c.is_ascii_digit() || c == b'-');
+    let rest = b.iter().all(|&c| start(c) || c.is_ascii_digit() || c == b'-');
     let first = match b {
         [b'-', c, ..] => start(*c),
         [c, ..] => start(*c),
@@ -31,10 +29,7 @@ fn selector<'a>(tokens: &[Token<'a>], pieces: &mut Vec<Piece<'a>>, out: &mut Str
         // `::before` and its three CSS 2 siblings print with one colon
         if t.kind == Kind::Colon
             && tokens.get(i).is_some_and(|n| n.kind == Kind::Colon)
-            && tokens.get(i + 1).is_some_and(|n| {
-                n.kind == Kind::Ident
-                    && matches!(n.text, "before" | "after" | "first-line" | "first-letter")
-            })
+            && tokens.get(i + 1).is_some_and(|n| n.kind == Kind::Ident && matches!(n.text, "before" | "after" | "first-line" | "first-letter"))
         {
             continue;
         }
@@ -46,9 +41,7 @@ fn selector<'a>(tokens: &[Token<'a>], pieces: &mut Vec<Piece<'a>>, out: &mut Str
                 i += 1;
                 match a.kind {
                     Kind::Whitespace => {}
-                    Kind::String if is_ident(a.text) => {
-                        pieces.push(Piece::new(Kind::Ident, a.text))
-                    }
+                    Kind::String if is_ident(a.text) => pieces.push(Piece::new(Kind::Ident, a.text)),
                     _ => pieces.push(piece(a)),
                 }
             }
@@ -57,9 +50,7 @@ fn selector<'a>(tokens: &[Token<'a>], pieces: &mut Vec<Piece<'a>>, out: &mut Str
         pieces.push(piece(t));
     }
     // whitespace is the descendant combinator, so it goes only beside another
-    join(pieces, out, |p| {
-        p.kind == Kind::Comma || p.is_delim('>') || p.is_delim('+') || p.is_delim('~')
-    });
+    join(pieces, out, |p| p.kind == Kind::Comma || p.is_delim('>') || p.is_delim('+') || p.is_delim('~'));
 }
 
 pub(crate) struct CustomMedia<'o> {
@@ -71,18 +62,9 @@ pub(crate) struct CustomMedia<'o> {
 /// expands to its definition and a `min-`/`max-` feature becomes a range
 /// (`(width>=1024px)`). In `@supports`, a `selector()` argument prints as a
 /// selector, so its descendant spaces survive.
-fn condition<'a>(
-    tokens: &[Token<'a>],
-    media: Option<&[CustomMedia<'a>]>,
-    out: &mut String,
-) -> Result<(), Diagnostic> {
+fn condition<'a>(tokens: &[Token<'a>], media: Option<&[CustomMedia<'a>]>, out: &mut String) -> Result<(), Diagnostic> {
     let mut pieces: Vec<Piece<'a>> = Vec::with_capacity(tokens.len());
-    let significant = |from: usize| {
-        tokens[from..]
-            .iter()
-            .position(|t| t.kind != Kind::Whitespace)
-            .map(|p| from + p)
-    };
+    let significant = |from: usize| tokens[from..].iter().position(|t| t.kind != Kind::Whitespace).map(|p| from + p);
     let mut i = 0;
     while i < tokens.len() {
         let t = &tokens[i];
@@ -103,14 +85,8 @@ fn condition<'a>(
             let ident = tokens[n].text;
             if ident.starts_with("--") {
                 let close = significant(n + 1).filter(|&c| tokens[c].kind == Kind::RightParen);
-                let (Some(close), Some(definition)) =
-                    (close, media.iter().find(|m| m.name == ident))
-                else {
-                    return Err(Diagnostic::new(
-                        format!("custom media {ident} is not defined"),
-                        tokens[n].start,
-                        tokens[n].end,
-                    ));
+                let (Some(close), Some(definition)) = (close, media.iter().find(|m| m.name == ident)) else {
+                    return Err(Diagnostic::new(format!("custom media {ident} is not defined"), tokens[n].start, tokens[n].end));
                 };
                 pieces.extend(definition.query.iter().map(piece));
                 i = close + 1;
@@ -123,10 +99,7 @@ fn condition<'a>(
                 "max-height" => Some(("height", "<=")),
                 _ => None,
             };
-            if let (Some((feature, op)), Some(colon)) = (
-                range,
-                significant(n + 1).filter(|&c| tokens[c].kind == Kind::Colon),
-            ) {
+            if let (Some((feature, op)), Some(colon)) = (range, significant(n + 1).filter(|&c| tokens[c].kind == Kind::Colon)) {
                 pieces.push(piece(t));
                 pieces.push(Piece::new(Kind::Ident, feature));
                 pieces.push(Piece::new(Kind::Delim, op));
@@ -137,12 +110,7 @@ fn condition<'a>(
         pieces.push(piece(t));
     }
     // `and`, `or` and `not` keep their spaces: `and(` would be a function
-    join(&pieces, out, |p| {
-        matches!(p.kind, Kind::Comma | Kind::Colon)
-            || p.is_delim('<')
-            || p.is_delim('>')
-            || p.is_delim('=')
-    });
+    join(&pieces, out, |p| matches!(p.kind, Kind::Comma | Kind::Colon) || p.is_delim('<') || p.is_delim('>') || p.is_delim('='));
     Ok(())
 }
 
@@ -203,11 +171,7 @@ const KNOWN_PSEUDOS: &[&str] = &[
 ];
 
 fn mergeable(tokens: &[Token]) -> bool {
-    tokens.windows(2).all(|w| {
-        !(w[0].kind == Kind::Colon
-            && matches!(w[1].kind, Kind::Ident | Kind::Function)
-            && !KNOWN_PSEUDOS.contains(&w[1].text))
-    })
+    tokens.windows(2).all(|w| !(w[0].kind == Kind::Colon && matches!(w[1].kind, Kind::Ident | Kind::Function) && !KNOWN_PSEUDOS.contains(&w[1].text)))
 }
 
 pub(crate) struct Printer<'m, 'a> {
@@ -218,12 +182,7 @@ pub(crate) struct Printer<'m, 'a> {
 }
 
 impl<'m, 'a> Printer<'m, 'a> {
-    fn print_block(
-        &mut self,
-        declarations: &[IndexedDecl<'a>],
-        context: impl Fn(&IndexedDecl<'a>) -> Context,
-        out: &mut String,
-    ) {
+    fn print_block(&mut self, declarations: &[IndexedDecl<'a>], context: impl Fn(&IndexedDecl<'a>) -> Context, out: &mut String) {
         let mut printed: Vec<Printed<'a>> = Vec::with_capacity(declarations.len());
         for d in declarations {
             let val_tokens = &self.tokens[d.value.as_range()];
@@ -231,21 +190,9 @@ impl<'m, 'a> Printer<'m, 'a> {
             if d.name.starts_with("--") {
                 value::custom(val_tokens, &mut self.pieces, &mut v);
             } else {
-                value::value(
-                    d.name,
-                    val_tokens,
-                    context(d),
-                    self.beyond_lightning,
-                    &mut self.pieces,
-                    &mut v,
-                );
+                value::value(d.name, val_tokens, context(d), self.beyond_lightning, &mut self.pieces, &mut v);
             }
-            printed.push(Printed {
-                name: d.name,
-                value: v,
-                important: d.important,
-                typed: value::is_typed(val_tokens),
-            });
+            printed.push(Printed { name: d.name, value: v, important: d.important, typed: value::is_typed(val_tokens) });
         }
         if printed.len() > 1 {
             fold(&mut printed);
@@ -268,11 +215,7 @@ impl<'m, 'a> Printer<'m, 'a> {
     pub fn rules(&mut self, rules: &[IndexedRule<'a>], out: &mut String) -> Result<(), Diagnostic> {
         let mut pending: Vec<StyleRule> = Vec::new();
         for rule in rules {
-            let IndexedRule::Style {
-                prelude,
-                declarations,
-            } = rule
-            else {
+            let IndexedRule::Style { prelude, declarations } = rule else {
                 flush(&mut pending, out);
                 self.rule(rule, out)?;
                 continue;
@@ -304,11 +247,7 @@ impl<'m, 'a> Printer<'m, 'a> {
                 last.selector.push(',');
                 last.selector.push_str(&s);
             } else {
-                pending.push(StyleRule {
-                    selector: s,
-                    block,
-                    mergeable: is_mergeable,
-                });
+                pending.push(StyleRule { selector: s, block, mergeable: is_mergeable });
             }
         }
         flush(&mut pending, out);
@@ -318,11 +257,7 @@ impl<'m, 'a> Printer<'m, 'a> {
     fn rule(&mut self, rule: &IndexedRule<'a>, out: &mut String) -> Result<(), Diagnostic> {
         match rule {
             IndexedRule::Style { .. } => unreachable!("style rules print through rules()"),
-            IndexedRule::Group {
-                name,
-                prelude,
-                rules,
-            } => {
+            IndexedRule::Group { name, prelude, rules } => {
                 let mut inner = String::new();
                 self.rules(rules, &mut inner)?;
                 if inner.is_empty() {
@@ -332,11 +267,7 @@ impl<'m, 'a> Printer<'m, 'a> {
                 out.push_str(name);
                 if !prelude.is_empty() {
                     let mut cond = String::new();
-                    condition(
-                        &self.tokens[prelude.as_range()],
-                        (*name == "media").then_some(self.media),
-                        &mut cond,
-                    )?;
+                    condition(&self.tokens[prelude.as_range()], (*name == "media").then_some(self.media), &mut cond)?;
                     // `@media(width<=520px)` needs no space before `(`; `@media print` does.
                     if !cond.starts_with('(') {
                         out.push(' ');
@@ -357,9 +288,7 @@ impl<'m, 'a> Printer<'m, 'a> {
                     for t in sel_tokens {
                         self.pieces.push(match t.kind {
                             Kind::Ident if t.text == "from" => Piece::new(Kind::Percentage, "0%"),
-                            Kind::Percentage if number(t.text) == "100" => {
-                                Piece::new(Kind::Ident, "to")
-                            }
+                            Kind::Percentage if number(t.text) == "100" => Piece::new(Kind::Ident, "to"),
                             _ => piece(t),
                         });
                     }
@@ -369,19 +298,13 @@ impl<'m, 'a> Printer<'m, 'a> {
                 out.push('}');
             }
             IndexedRule::Property { name, declarations } => {
-                let length = declarations
-                    .iter()
-                    .any(|d| d.name == "syntax" && d.raw == "\"<length>\"");
+                let length = declarations.iter().any(|d| d.name == "syntax" && d.raw == "\"<length>\"");
                 out.push_str("@property ");
                 out.push_str(name.text);
                 self.print_block(
                     declarations,
                     |d| {
-                        if length && d.name == "initial-value" {
-                            Context::LengthDescriptor
-                        } else {
-                            Context::Descriptor
-                        }
+                        if length && d.name == "initial-value" { Context::LengthDescriptor } else { Context::Descriptor }
                     },
                     out,
                 );

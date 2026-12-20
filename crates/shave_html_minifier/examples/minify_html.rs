@@ -12,21 +12,12 @@ use std::io::{Read, Write};
 
 fn main() {
     let mut input = String::new();
-    std::io::stdin()
-        .read_to_string(&mut input)
-        .expect("stdin is UTF-8");
+    std::io::stdin().read_to_string(&mut input).expect("stdin is UTF-8");
     let options = shave_html_minifier::Options::default();
     let mut stdout = std::io::stdout().lock();
     let answer = |doc: &str| match shave_html_minifier::minify(doc, &options) {
         Ok(html) => html,
-        Err(diagnostics) => format!(
-            "\u{1}{}",
-            diagnostics
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join("; ")
-        ),
+        Err(diagnostics) => format!("\u{1}{}", diagnostics.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")),
     };
     if std::env::args().any(|a| a == "--nul") {
         for doc in input.split('\0') {

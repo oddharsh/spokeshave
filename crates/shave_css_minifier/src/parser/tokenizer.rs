@@ -106,8 +106,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token<'_>>, Diagnostic> {
                 continue;
             }
             b' ' | b'\t' | b'\n' | b'\r' | b'\x0c' => {
-                while i < bytes.len() && matches!(bytes[i], b' ' | b'\t' | b'\n' | b'\r' | b'\x0c')
-                {
+                while i < bytes.len() && matches!(bytes[i], b' ' | b'\t' | b'\n' | b'\r' | b'\x0c') {
                     i += 1;
                 }
                 (Kind::Whitespace, start, i)
@@ -156,8 +155,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token<'_>>, Diagnostic> {
                 let number_end = i;
                 if matches!(bytes.get(i), Some(b'e' | b'E'))
                     && (bytes.get(i + 1).is_some_and(u8::is_ascii_digit)
-                        || (matches!(bytes.get(i + 1), Some(b'+' | b'-'))
-                            && bytes.get(i + 2).is_some_and(u8::is_ascii_digit)))
+                        || (matches!(bytes.get(i + 1), Some(b'+' | b'-')) && bytes.get(i + 2).is_some_and(u8::is_ascii_digit)))
                 {
                     return Err(refuse("number with an exponent", start, i + 1));
                 }
@@ -191,19 +189,11 @@ pub fn tokenize(source: &str) -> Result<Vec<Token<'_>>, Diagnostic> {
                                 return Err(refuse("unterminated url()", start, bytes.len()));
                             };
                             let inner = source[j..j + close].trim_end();
-                            if inner.bytes().any(|b| {
-                                matches!(b, b'"' | b'\'' | b'(' | b'\\') || b.is_ascii_whitespace()
-                            }) {
+                            if inner.bytes().any(|b| matches!(b, b'"' | b'\'' | b'(' | b'\\') || b.is_ascii_whitespace()) {
                                 return Err(refuse("bad url()", start, j + close + 1));
                             }
                             i = j + close + 1;
-                            tokens.push(Token {
-                                kind: Kind::Url,
-                                text: inner,
-                                unit,
-                                start: start as u32,
-                                end: i as u32,
-                            });
+                            tokens.push(Token { kind: Kind::Url, text: inner, unit, start: start as u32, end: i as u32 });
                             continue;
                         }
                     }
@@ -235,13 +225,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token<'_>>, Diagnostic> {
                 (kind, start, i)
             }
         };
-        tokens.push(Token {
-            kind,
-            text: &source[text_start..text_end],
-            unit,
-            start: start as u32,
-            end: i as u32,
-        });
+        tokens.push(Token { kind, text: &source[text_start..text_end], unit, start: start as u32, end: i as u32 });
     }
     Ok(tokens)
 }
@@ -251,11 +235,7 @@ mod tests {
     use super::*;
 
     fn kinds(source: &str) -> Vec<(Kind, &str, &str)> {
-        tokenize(source)
-            .unwrap()
-            .into_iter()
-            .map(|t| (t.kind, t.text, t.unit))
-            .collect()
+        tokenize(source).unwrap().into_iter().map(|t| (t.kind, t.text, t.unit)).collect()
     }
 
     #[test]
@@ -294,22 +274,10 @@ mod tests {
 
     #[test]
     fn refusals() {
-        assert_eq!(
-            tokenize("a\\b").unwrap_err().message,
-            "escape outside a string"
-        );
-        assert_eq!(
-            tokenize("1e3").unwrap_err().message,
-            "number with an exponent"
-        );
-        assert_eq!(
-            tokenize("'a\\'b'").unwrap_err().message,
-            "escape or newline in a string"
-        );
-        assert_eq!(
-            tokenize("/* x").unwrap_err().message,
-            "unterminated comment"
-        );
+        assert_eq!(tokenize("a\\b").unwrap_err().message, "escape outside a string");
+        assert_eq!(tokenize("1e3").unwrap_err().message, "number with an exponent");
+        assert_eq!(tokenize("'a\\'b'").unwrap_err().message, "escape or newline in a string");
+        assert_eq!(tokenize("/* x").unwrap_err().message, "unterminated comment");
         // `1em` is a dimension, never an exponent
         assert_eq!(kinds("1em"), vec![(Kind::Dimension, "1", "em")]);
     }

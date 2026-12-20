@@ -85,11 +85,17 @@ impl Compressor<'_> {
         match self.ast.expr(id) {
             Expr::Null | Expr::Bool(_) | Expr::Num(_) | Expr::BigInt(_) | Expr::Str(_) | Expr::Regex(_) | Expr::This => true,
             Expr::Fn(_) | Expr::Arrow(_) => true,
-            Expr::Unary(UnaryOp::Not | UnaryOp::Void | UnaryOp::Minus, arg) => self.is_literal(arg) || matches!(self.ast.expr(arg), Expr::Unary(..)) && self.is_pure(arg),
-            Expr::Array(items) => self.ast.exprs_of(items).iter().all(|&e| !matches!(self.ast.expr(e), Expr::Spread(_)) && (self.ast.expr(e) == Expr::Hole || self.is_pure(e))),
-            Expr::Object(props) => self.ast.props_of(props).iter().all(|p| {
-                matches!(p.kind, PropKind::Init | PropKind::Method) && !matches!(p.key, PropKey::Computed(_)) && self.is_pure(p.value)
-            }),
+            Expr::Unary(UnaryOp::Not | UnaryOp::Void | UnaryOp::Minus, arg) => {
+                self.is_literal(arg) || matches!(self.ast.expr(arg), Expr::Unary(..)) && self.is_pure(arg)
+            }
+            Expr::Array(items) => {
+                self.ast.exprs_of(items).iter().all(|&e| !matches!(self.ast.expr(e), Expr::Spread(_)) && (self.ast.expr(e) == Expr::Hole || self.is_pure(e)))
+            }
+            Expr::Object(props) => self
+                .ast
+                .props_of(props)
+                .iter()
+                .all(|p| matches!(p.kind, PropKind::Init | PropKind::Method) && !matches!(p.key, PropKey::Computed(_)) && self.is_pure(p.value)),
             Expr::Template { exprs, .. } => self.ast.exprs_of(exprs).is_empty(),
             Expr::Cond(a, b, c) => self.is_pure(a) && self.is_pure(b) && self.is_pure(c),
             Expr::Seq(items) => self.ast.exprs_of(items).iter().all(|&e| self.is_pure(e)),

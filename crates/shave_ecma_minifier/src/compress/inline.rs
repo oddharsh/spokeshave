@@ -76,15 +76,10 @@ impl Compressor<'_> {
         let mut moved_into_scopes: Vec<u32> = Vec::new();
         let mut changed = false;
         let scopes_disjoint = |scopes: &Scopes, inner: u32, from: u32, moved_fns: &[u32], moved_into: &[u32]| -> bool {
-            moved_fns.iter().all(|&s| {
-                !Self::is_descendant(scopes, inner, s)
-                    && !Self::is_descendant(scopes, from, s)
-                    && !Self::is_descendant(scopes, s, inner)
-            }) && moved_into.iter().all(|&s| {
-                !Self::is_descendant(scopes, inner, s)
-                    && !Self::is_descendant(scopes, from, s)
-                    && !Self::is_descendant(scopes, s, inner)
-            })
+            moved_fns.iter().all(|&s| !Self::is_descendant(scopes, inner, s) && !Self::is_descendant(scopes, from, s) && !Self::is_descendant(scopes, s, inner))
+                && moved_into
+                    .iter()
+                    .all(|&s| !Self::is_descendant(scopes, inner, s) && !Self::is_descendant(scopes, from, s) && !Self::is_descendant(scopes, s, inner))
         };
         for list in lists {
             let ids = self.ast.stmts_of(list).to_vec();
@@ -174,12 +169,10 @@ impl Compressor<'_> {
                                     matches!(order.get(&target), Some(&(k, jj)) if k > i || (k == i && jj > j))
                                 }
                             } else if self.is_constant_container(init) {
-                                is_body
-                                    && once_set.get_or_insert_with(|| self.runs_once(&ids)).contains(&target)
-                                    && {
-                                        let order = order.get_or_insert_with(|| self.positions(&ids));
-                                        matches!(order.get(&target), Some(&(k, jj)) if k > i || (k == i && jj > j))
-                                    }
+                                is_body && once_set.get_or_insert_with(|| self.runs_once(&ids)).contains(&target) && {
+                                    let order = order.get_or_insert_with(|| self.positions(&ids));
+                                    matches!(order.get(&target), Some(&(k, jj)) if k > i || (k == i && jj > j))
+                                }
                             } else {
                                 let next = match decls.get(j + 1) {
                                     Some(next) => next.init,
@@ -477,15 +470,11 @@ impl Compressor<'_> {
     /// to move to its single read when that read runs at most once.
     fn is_constant_container(&self, id: ExprId) -> bool {
         match self.ast.expr(id) {
-            Expr::Array(items) => self
-                .ast
-                .exprs_of(items)
-                .iter()
-                .all(|&e| self.ast.expr(e) == Expr::Hole || self.is_constant(e) || self.is_constant_container(e)),
+            Expr::Array(items) => {
+                self.ast.exprs_of(items).iter().all(|&e| self.ast.expr(e) == Expr::Hole || self.is_constant(e) || self.is_constant_container(e))
+            }
             Expr::Object(props) => self.ast.props_of(props).iter().all(|p| {
-                p.kind == PropKind::Init
-                    && !matches!(p.key, PropKey::Computed(_))
-                    && (self.is_constant(p.value) || self.is_constant_container(p.value))
+                p.kind == PropKind::Init && !matches!(p.key, PropKey::Computed(_)) && (self.is_constant(p.value) || self.is_constant_container(p.value))
             }),
             _ => false,
         }
@@ -667,7 +656,9 @@ impl Compressor<'_> {
                     stack.push(Node::Expr(p.value));
                 }
             }
-            Expr::Unary(_, a) | Expr::Await(a) | Expr::Spread(a) | Expr::Chain(a) | Expr::ImportCall(a) | Expr::Update { arg: a, .. } => stack.push(Node::Expr(a)),
+            Expr::Unary(_, a) | Expr::Await(a) | Expr::Spread(a) | Expr::Chain(a) | Expr::ImportCall(a) | Expr::Update { arg: a, .. } => {
+                stack.push(Node::Expr(a))
+            }
             Expr::Member { obj, .. } => stack.push(Node::Expr(obj)),
             Expr::Binary(_, a, b) | Expr::Assign(_, a, b) | Expr::Index { obj: a, prop: b, .. } => stack.extend([Node::Expr(a), Node::Expr(b)]),
             Expr::Cond(a, b, c) => stack.extend([Node::Expr(a), Node::Expr(b), Node::Expr(c)]),
@@ -717,7 +708,14 @@ impl Compressor<'_> {
             Stmt::ForIn { left, right, body } | Stmt::ForOf { left, right, body, .. } => stack.extend([Node::Stmt(left), Node::Expr(right), Node::Stmt(body)]),
             Stmt::While(test, body) | Stmt::DoWhile(body, test) => stack.extend([Node::Expr(test), Node::Stmt(body)]),
             Stmt::ExportDecl(decl) => stack.push(Node::Stmt(decl)),
-            Stmt::Return(None) | Stmt::Empty | Stmt::Debugger | Stmt::Break | Stmt::Continue | Stmt::Import { .. } | Stmt::ExportNamed { .. } | Stmt::ExportAll { .. } => {}
+            Stmt::Return(None)
+            | Stmt::Empty
+            | Stmt::Debugger
+            | Stmt::Break
+            | Stmt::Continue
+            | Stmt::Import { .. }
+            | Stmt::ExportNamed { .. }
+            | Stmt::ExportAll { .. } => {}
         }
     }
 
@@ -727,7 +725,8 @@ impl Compressor<'_> {
             let id = StmtId(index as u32);
             let Stmt::Var(kind, decls) = self.ast.stmt(id) else { continue };
             let all = self.ast.declarators_of(decls).to_vec();
-            let kept: Vec<Declarator> = all.iter().copied().filter(|d| !matches!(self.ast.expr(d.target), Expr::Ident(s) if removed.contains(&s.start))).collect();
+            let kept: Vec<Declarator> =
+                all.iter().copied().filter(|d| !matches!(self.ast.expr(d.target), Expr::Ident(s) if removed.contains(&s.start))).collect();
             if kept.len() < all.len() {
                 let stmt = if kept.is_empty() { Stmt::Empty } else { Stmt::Var(kind, self.ast.push_declarators(&kept)) };
                 self.ast.set_stmt(id, stmt);

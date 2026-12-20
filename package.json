@@ -18,7 +18,7 @@
   },
   "scripts": {
     "test": "bun test conformance",
-    "check": "bun check && bun lint --type-aware && bun fmt --check && cargo clippy --workspace --all-targets -- -D warnings && bun test conformance"
+    "check": "bun check && bun lint --type-aware && bun fmt --check && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && bun test conformance"
   },
   "dependencies": {
     "@swc/wasm": "1.16.22",

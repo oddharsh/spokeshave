@@ -49,10 +49,7 @@ impl Compressor<'_> {
             if inner == NO_SCOPE {
                 continue;
             }
-            if touched_scopes
-                .iter()
-                .any(|&s| Self::is_descendant(scopes, inner, s) || Self::is_descendant(scopes, s, inner))
-            {
+            if touched_scopes.iter().any(|&s| Self::is_descendant(scopes, inner, s) || Self::is_descendant(scopes, s, inner)) {
                 continue;
             }
             let function = *self.ast.function(f);
@@ -191,8 +188,7 @@ impl Compressor<'_> {
                 // Single-param, single-read, immediately evaluated argument.
                 if params.len() == 1 && occs.len() == 1 && occs[0].scope == inner {
                     let target = targets[0];
-                    let unsafe_call_this = facts.callees[target.index()]
-                        && matches!(arg_expr, Expr::Member { .. } | Expr::Index { .. } | Expr::Chain(_));
+                    let unsafe_call_this = facts.callees[target.index()] && matches!(arg_expr, Expr::Member { .. } | Expr::Index { .. } | Expr::Chain(_));
                     let unresolved_arg = if let Expr::Ident(a_span) = arg_expr {
                         let u = unresolved_starts.get_or_insert_with(|| scopes.unresolved.iter().map(|u| u.span.start).collect());
                         u.contains(&a_span.start)
@@ -467,10 +463,8 @@ impl Compressor<'_> {
     /// True when a name declared in `inner` appears in `home` outside `inner`.
     fn declares_clash(&self, scopes: &Scopes, home: u32, inner: u32) -> bool {
         assert_ne!(inner, NO_SCOPE, "a function in the tree has a scope");
-        let names: FxHashSet<&str> = (0..scopes.symbol_scope.len())
-            .filter(|&s| scopes.symbol_scope[s] == inner)
-            .map(|s| scopes.symbol_decl[s].text(self.text))
-            .collect();
+        let names: FxHashSet<&str> =
+            (0..scopes.symbol_scope.len()).filter(|&s| scopes.symbol_scope[s] == inner).map(|s| scopes.symbol_decl[s].text(self.text)).collect();
         if names.is_empty() {
             return false;
         }

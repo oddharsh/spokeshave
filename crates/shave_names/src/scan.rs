@@ -27,7 +27,8 @@ pub fn is_name(b: u8) -> bool {
 pub fn is_js_space(c: char) -> bool {
     matches!(
         c,
-        '\t' | '\n' | '\u{000B}' | '\u{000C}' | '\r' | ' ' | '\u{00A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}'
+        '\t' | '\n' | '\u{000B}' | '\u{000C}' | '\r' | ' ' | '\u{00A0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}'
     )
 }
 
@@ -100,7 +101,9 @@ pub fn definitions(text: &str) -> Vec<(usize, usize)> {
     let mut i = 0;
     while let Some(at) = next_dash(bytes, i) {
         i = at + 1;
-        if at_boundary(bytes, at) && let Some(end) = name_at(bytes, at) {
+        if at_boundary(bytes, at)
+            && let Some(end) = name_at(bytes, at)
+        {
             let colon = skip_space(text, end);
             if colon < bytes.len() && bytes[colon] == b':' && !after_style_paren(text, at) {
                 out.push((at, end));
@@ -203,7 +206,9 @@ pub fn declarations(text: &str) -> Vec<((usize, usize), (usize, usize))> {
     let mut i = 0;
     while let Some(at) = next_dash(bytes, i) {
         i = at + 1;
-        if at_boundary(bytes, at) && let Some(end) = name_at(bytes, at) {
+        if at_boundary(bytes, at)
+            && let Some(end) = name_at(bytes, at)
+        {
             let colon = skip_space(text, end);
             if colon < bytes.len() && bytes[colon] == b':' && !after_style_paren(text, at) {
                 let mut stop = colon + 1;

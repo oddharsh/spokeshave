@@ -66,11 +66,7 @@ impl fmt::Debug for Options<'_> {
 
 pub fn minify(source: &str, options: &Options) -> Result<String, Vec<Diagnostic>> {
     if u32::try_from(source.len()).is_err() {
-        return Err(vec![Diagnostic::new(
-            format!("input is {} B, over the {} B limit: token offsets are u32; split the page", source.len(), u32::MAX),
-            0,
-            0,
-        )]);
+        return Err(vec![Diagnostic::new(format!("input is {} B, over the {} B limit: token offsets are u32; split the page", source.len(), u32::MAX), 0, 0)]);
     }
     let mut state = State {
         src: source,
@@ -119,10 +115,7 @@ fn hook_output_escapes(tag: &str, output: &str) -> Option<String> {
 
 #[inline]
 fn is_void(tag: &str) -> bool {
-    matches!(
-        tag,
-        "area" | "base" | "br" | "col" | "embed" | "hr" | "img" | "input" | "link" | "meta" | "source" | "track" | "wbr"
-    )
+    matches!(tag, "area" | "base" | "br" | "col" | "embed" | "hr" | "img" | "input" | "link" | "meta" | "source" | "track" | "wbr")
 }
 #[inline]
 fn is_raw(tag: &str) -> bool {
@@ -416,7 +409,10 @@ const BCLASS: [u8; 256] = {
         if b == b' ' as usize || b == b'\t' as usize || b == b'\n' as usize || b == b'\r' as usize || b == 0x0c {
             c |= C_COLLAPSE;
         }
-        let word = (b >= b'A' as usize && b <= b'Z' as usize) || (b >= b'a' as usize && b <= b'z' as usize) || (b >= b'0' as usize && b <= b'9' as usize) || b == b'_' as usize;
+        let word = (b >= b'A' as usize && b <= b'Z' as usize)
+            || (b >= b'a' as usize && b <= b'z' as usize)
+            || (b >= b'0' as usize && b <= b'9' as usize)
+            || b == b'_' as usize;
         if word {
             c |= C_WORD | C_NAME_REST;
         } else if b == b'-' as usize {
@@ -459,11 +455,7 @@ fn is_bare_char(c: char) -> bool {
 /// ASCII-lowercased, borrowed when the source is already lower case.
 #[inline]
 fn lower(s: &str) -> Cow<'_, str> {
-    if s.bytes().any(|b| b.is_ascii_uppercase()) {
-        Cow::Owned(s.to_ascii_lowercase())
-    } else {
-        Cow::Borrowed(s)
-    }
+    if s.bytes().any(|b| b.is_ascii_uppercase()) { Cow::Owned(s.to_ascii_lowercase()) } else { Cow::Borrowed(s) }
 }
 #[inline]
 fn byte_at(src: &[u8], i: usize) -> Option<u8> {
@@ -502,11 +494,7 @@ fn js_trim(s: &str) -> &str {
         end -= 1;
     }
     let s = &s[start..end];
-    if s.as_bytes().first().is_some_and(|&b| b >= 0x80) || s.as_bytes().last().is_some_and(|&b| b >= 0x80) {
-        s.trim_matches(is_ws)
-    } else {
-        s
-    }
+    if s.as_bytes().first().is_some_and(|&b| b >= 0x80) || s.as_bytes().last().is_some_and(|&b| b >= 0x80) { s.trim_matches(is_ws) } else { s }
 }
 #[inline]
 fn is_blank_info(s: &str) -> (bool, bool) {
@@ -901,11 +889,7 @@ fn scan_start<'a>(src: &'a str, bytes: &[u8], name_end: usize, attrs_buf: &mut V
         let name = &src[w..e];
         let mut v = skip_ws(src, bytes, e);
         if byte_at(bytes, v) != Some(b'=') {
-            attrs_buf.push(Attr {
-                name,
-                value: None,
-                value_at: e,
-            });
+            attrs_buf.push(Attr { name, value: None, value_at: e });
             p = e;
             continue;
         }
@@ -913,11 +897,7 @@ fn scan_start<'a>(src: &'a str, bytes: &[u8], name_end: usize, attrs_buf: &mut V
         match byte_at(bytes, v) {
             Some(q @ (b'"' | b'\'')) => {
                 let close = memchr(q, &bytes[v + 1..])? + v + 1;
-                attrs_buf.push(Attr {
-                    name,
-                    value: Some(&src[v + 1..close]),
-                    value_at: v + 1,
-                });
+                attrs_buf.push(Attr { name, value: Some(&src[v + 1..close]), value_at: v + 1 });
                 p = close + 1;
             }
             _ => {
@@ -940,11 +920,7 @@ fn scan_start<'a>(src: &'a str, bytes: &[u8], name_end: usize, attrs_buf: &mut V
                 if b == v {
                     return None;
                 }
-                attrs_buf.push(Attr {
-                    name,
-                    value: Some(&src[v..b]),
-                    value_at: v,
-                });
+                attrs_buf.push(Attr { name, value: Some(&src[v..b]), value_at: v });
                 p = b;
             }
         }
@@ -1064,11 +1040,7 @@ fn tighten_commas(s: &str) -> String {
 
 #[inline]
 fn lower_eq(v: &str, target: &str) -> bool {
-    if v.is_ascii() {
-        v.eq_ignore_ascii_case(target)
-    } else {
-        v.to_lowercase() == target
-    }
+    if v.is_ascii() { v.eq_ignore_ascii_case(target) } else { v.to_lowercase() == target }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1244,15 +1216,7 @@ impl<'a> State<'a> {
 
     #[inline]
     fn close(&mut self, tag: Slice) {
-        self.out.push(Tok {
-            s: Slice::Empty,
-            kind: Kind::Close,
-            tag,
-            parent: Slice::Empty,
-            parent_layout: false,
-            parent_block: false,
-            omitted: false,
-        });
+        self.out.push(Tok { s: Slice::Empty, kind: Kind::Close, tag, parent: Slice::Empty, parent_layout: false, parent_block: false, omitted: false });
         self.held = Some(self.out.len() - 1);
     }
 
@@ -1301,15 +1265,7 @@ impl<'a> State<'a> {
             };
             (s, Kind::Text)
         };
-        self.out.push(Tok {
-            s,
-            kind,
-            tag: Slice::Empty,
-            parent: top_slice,
-            parent_layout: top_layout,
-            parent_block: top_block,
-            omitted: false,
-        });
+        self.out.push(Tok { s, kind, tag: Slice::Empty, parent: top_slice, parent_layout: top_layout, parent_block: top_block, omitted: false });
         Ok(())
     }
 
@@ -1327,12 +1283,8 @@ impl<'a> State<'a> {
             }
             let c1 = byte_at(b, i + 1);
             if c1 == Some(b'!') {
-                let end = if b[i..].starts_with(b"<!--") {
-                    find(b, b"-->", i + 4).map(|e| e + 3)
-                } else {
-                    None
-                }
-                .or_else(|| memchr(b'>', &b[(i + 2).min(n)..]).map(|rel| (i + 2).min(n) + rel + 1));
+                let end = if b[i..].starts_with(b"<!--") { find(b, b"-->", i + 4).map(|e| e + 3) } else { None }
+                    .or_else(|| memchr(b'>', &b[(i + 2).min(n)..]).map(|rel| (i + 2).min(n) + rel + 1));
                 if let Some(end) = end {
                     let t = &src[i..end];
                     let start = i;
@@ -1401,11 +1353,7 @@ impl<'a> State<'a> {
                 if let Some((after, raw, self_close)) = scan_start(src, b, e, &mut self.attrs_buf) {
                     let tag = self.intern_tag(i + 1, e);
                     if self.tag_str(tag) == "constructor" {
-                        return Err(vec![Diagnostic::new(
-                            "<constructor> hits Object.prototype in the TS's OMIT_BEFORE table",
-                            i as u32,
-                            after as u32,
-                        )]);
+                        return Err(vec![Diagnostic::new("<constructor> hits Object.prototype in the TS's OMIT_BEFORE table", i as u32, after as u32)]);
                     }
                     let at = i;
                     i = after;
@@ -1479,15 +1427,7 @@ impl<'a> State<'a> {
 
                     let (parent, parent_layout, parent_block) = self.stack.last().copied().unwrap_or((Slice::Empty, true, true));
                     let kind = if void || foreign { Kind::Other } else { Kind::Open };
-                    self.out.push(Tok {
-                        s,
-                        kind,
-                        tag,
-                        parent,
-                        parent_layout,
-                        parent_block,
-                        omitted: false,
-                    });
+                    self.out.push(Tok { s, kind, tag, parent, parent_layout, parent_block, omitted: false });
                     if void || foreign {
                         continue;
                     }
@@ -1578,10 +1518,7 @@ impl<'a> State<'a> {
     /// sibling test reads `is_p_closer` instead. A closed dialog isn't drawn, so
     /// the space beside it still separates the words on either side.
     fn render(&self, omit_start_tags: bool) -> String {
-        let mut w = Writer {
-            html: String::with_capacity(self.src.len()),
-            pending: None,
-        };
+        let mut w = Writer { html: String::with_capacity(self.src.len()), pending: None };
         let src = self.src;
         let arena = &self.arena;
         let out = &self.out;
@@ -1623,9 +1560,7 @@ impl<'a> State<'a> {
                 let trim_start = match k.checked_sub(1).map(|p| &out[p]) {
                     None => tok.parent_block,
                     Some(prev) => match prev.kind {
-                        Kind::Open => {
-                            tok.parent_block && prev.tag.as_str(src, arena) == tok.parent.as_str(src, arena)
-                        }
+                        Kind::Open => tok.parent_block && prev.tag.as_str(src, arena) == tok.parent.as_str(src, arena),
                         Kind::Close => block_sibling(prev),
                         Kind::Text | Kind::Raw | Kind::Other => false,
                     },

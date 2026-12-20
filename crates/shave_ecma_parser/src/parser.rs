@@ -137,7 +137,25 @@ impl<'a> Parser<'a> {
             span_pool: Vec::with_capacity(source.len() / 256),
             ..Ast::default()
         };
-        Self { lexer, source, tok, prev_end: 0, ast, allow_in: true, in_async: false, fn_depth: 0, paren: None, async_call: None, expr_stack: Vec::new(), stmt_stack: Vec::new(), prop_stack: Vec::new(), declarator_stack: Vec::new(), quasi_stack: Vec::new(), op_stack: Vec::new(), failure: None }
+        Self {
+            lexer,
+            source,
+            tok,
+            prev_end: 0,
+            ast,
+            allow_in: true,
+            in_async: false,
+            fn_depth: 0,
+            paren: None,
+            async_call: None,
+            expr_stack: Vec::new(),
+            stmt_stack: Vec::new(),
+            prop_stack: Vec::new(),
+            declarator_stack: Vec::new(),
+            quasi_stack: Vec::new(),
+            op_stack: Vec::new(),
+            failure: None,
+        }
     }
 
     pub(crate) fn parse(mut self) -> Result<Ast, Vec<Diagnostic>> {
@@ -236,11 +254,7 @@ impl<'a> Parser<'a> {
 
     /// A semicolon, or a place automatic semicolon insertion puts one.
     fn semicolon(&mut self) -> R<()> {
-        if self.eat(Kind::Semi)? || self.at(Kind::RBrace) || self.at(Kind::Eof) || self.tok.newline_before {
-            Ok(())
-        } else {
-            Err(self.unexpected())
-        }
+        if self.eat(Kind::Semi)? || self.at(Kind::RBrace) || self.at(Kind::Eof) || self.tok.newline_before { Ok(()) } else { Err(self.unexpected()) }
     }
 
     /// The items pushed on `expr_stack` since height `base`, as a pooled list.
@@ -432,11 +446,8 @@ impl<'a> Parser<'a> {
                     return Err(self.fail(Diagnostic::new("return outside a function", self.tok.start, self.tok.end)));
                 }
                 self.bump()?;
-                let arg = if self.at(Kind::Semi) || self.at(Kind::RBrace) || self.at(Kind::Eof) || self.tok.newline_before {
-                    None
-                } else {
-                    Some(self.expression()?)
-                };
+                let arg =
+                    if self.at(Kind::Semi) || self.at(Kind::RBrace) || self.at(Kind::Eof) || self.tok.newline_before { None } else { Some(self.expression()?) };
                 self.semicolon()?;
                 Ok(self.stmt(Stmt::Return(arg), start))
             }

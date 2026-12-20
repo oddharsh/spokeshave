@@ -99,7 +99,9 @@ impl Compressor<'_> {
     fn short_number(&self, id: ExprId) -> Option<Expr> {
         match self.ast.expr(id) {
             Expr::Num(n) if n.text(self.text).len() <= CONSTANT_BYTES_MAX => Some(self.ast.expr(id)),
-            Expr::Unary(UnaryOp::Minus, n) if matches!(self.ast.expr(n), Expr::Num(s) if s.text(self.text).len() < CONSTANT_BYTES_MAX) => Some(self.ast.expr(id)),
+            Expr::Unary(UnaryOp::Minus, n) if matches!(self.ast.expr(n), Expr::Num(s) if s.text(self.text).len() < CONSTANT_BYTES_MAX) => {
+                Some(self.ast.expr(id))
+            }
             _ => None,
         }
     }

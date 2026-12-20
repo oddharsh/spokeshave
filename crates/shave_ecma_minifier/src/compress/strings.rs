@@ -28,16 +28,13 @@ impl Compressor<'_> {
                 let (l, r) = (self.ast.expr(left), self.ast.expr(right));
                 let candidate = matches!(
                     (l, r),
-                    (Expr::Str(_), Expr::Str(_))
-                        | (Expr::Binary(BinaryOp::Add, _, _), Expr::Str(_))
-                        | (Expr::Str(_), Expr::Binary(BinaryOp::Add, _, _))
+                    (Expr::Str(_), Expr::Str(_)) | (Expr::Binary(BinaryOp::Add, _, _), Expr::Str(_)) | (Expr::Str(_), Expr::Binary(BinaryOp::Add, _, _))
                 );
                 if !candidate {
                     continue;
                 }
-                let stmts = statements.get_or_insert_with(|| {
-                    self.ast.stmts.iter().filter_map(|&s| if let Stmt::Expr(e) = s { Some(e) } else { None }).collect()
-                });
+                let stmts =
+                    statements.get_or_insert_with(|| self.ast.stmts.iter().filter_map(|&s| if let Stmt::Expr(e) = s { Some(e) } else { None }).collect());
                 if stmts.contains(&id) {
                     continue;
                 }

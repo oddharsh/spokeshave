@@ -79,23 +79,10 @@ pub(crate) struct IndexedDecl<'a> {
 
 #[derive(Clone, Debug)]
 pub(crate) enum IndexedRule<'a> {
-    Style {
-        prelude: TokRange,
-        declarations: Vec<IndexedDecl<'a>>,
-    },
-    Group {
-        name: &'a str,
-        prelude: TokRange,
-        rules: Vec<IndexedRule<'a>>,
-    },
-    Keyframes {
-        name: Token<'a>,
-        frames: Vec<(TokRange, Vec<IndexedDecl<'a>>)>,
-    },
-    Property {
-        name: Token<'a>,
-        declarations: Vec<IndexedDecl<'a>>,
-    },
+    Style { prelude: TokRange, declarations: Vec<IndexedDecl<'a>> },
+    Group { name: &'a str, prelude: TokRange, rules: Vec<IndexedRule<'a>> },
+    Keyframes { name: Token<'a>, frames: Vec<(TokRange, Vec<IndexedDecl<'a>>)> },
+    Property { name: Token<'a>, declarations: Vec<IndexedDecl<'a>> },
 }
 
 pub(crate) struct IndexedSheet<'a> {
@@ -136,11 +123,7 @@ impl<'a> Parser<'a> {
         loop {
             self.skip_whitespace();
             let Some(token) = self.peek().copied() else {
-                return if top {
-                    Ok(rules)
-                } else {
-                    Err(refuse("block never closed", None))
-                };
+                return if top { Ok(rules) } else { Err(refuse("block never closed", None)) };
             };
             match token.kind {
                 Kind::RightBrace if !top => {
@@ -151,10 +134,7 @@ impl<'a> Parser<'a> {
                 _ => {
                     let prelude = self.prelude()?;
                     let declarations = self.declarations()?;
-                    rules.push(IndexedRule::Style {
-                        prelude,
-                        declarations,
-                    });
+                    rules.push(IndexedRule::Style { prelude, declarations });
                 }
             }
         }
@@ -175,22 +155,14 @@ impl<'a> Parser<'a> {
                     while start < end && self.tokens[start].is(Kind::Whitespace) {
                         start += 1;
                     }
-                    return Ok(TokRange {
-                        start: start as u32,
-                        end: end as u32,
-                    });
+                    return Ok(TokRange { start: start as u32, end: end as u32 });
                 }
                 Kind::Function | Kind::LeftParen | Kind::LeftBracket => depth += 1,
                 Kind::RightParen | Kind::RightBracket => {
-                    depth = depth
-                        .checked_sub(1)
-                        .ok_or_else(|| refuse("unbalanced bracket in a prelude", Some(&token)))?;
+                    depth = depth.checked_sub(1).ok_or_else(|| refuse("unbalanced bracket in a prelude", Some(&token)))?;
                 }
                 Kind::Semicolon | Kind::RightBrace | Kind::LeftBrace => {
-                    return Err(refuse(
-                        "statement at-rule or stray brace in a prelude",
-                        Some(&token),
-                    ));
+                    return Err(refuse("statement at-rule or stray brace in a prelude", Some(&token)));
                 }
                 _ => {}
             }
@@ -206,37 +178,21 @@ impl<'a> Parser<'a> {
         match name {
             "media" | "supports" | "starting-style" => {
                 if (name == "starting-style") != prelude.is_empty() {
-                    return Err(refuse(
-                        format!("@{name} with an unexpected prelude"),
-                        Some(&at),
-                    ));
+                    return Err(refuse(format!("@{name} with an unexpected prelude"), Some(&at)));
                 }
                 let rules = self.rules(false)?;
-                Ok(IndexedRule::Group {
-                    name,
-                    prelude,
-                    rules,
-                })
+                Ok(IndexedRule::Group { name, prelude, rules })
             }
             "keyframes" | "property" => {
                 let slice = &self.tokens[prelude.as_range()];
                 let [ident] = *slice else {
-                    return Err(refuse(
-                        format!("@{name} prelude is not one ident"),
-                        Some(&at),
-                    ));
+                    return Err(refuse(format!("@{name} prelude is not one ident"), Some(&at)));
                 };
                 if !ident.is(Kind::Ident) {
-                    return Err(refuse(
-                        format!("@{name} prelude is not one ident"),
-                        Some(&ident),
-                    ));
+                    return Err(refuse(format!("@{name} prelude is not one ident"), Some(&ident)));
                 }
                 if name == "property" {
-                    return Ok(IndexedRule::Property {
-                        name: ident,
-                        declarations: self.declarations()?,
-                    });
+                    return Ok(IndexedRule::Property { name: ident, declarations: self.declarations()? });
                 }
                 let mut frames = Vec::new();
                 loop {
@@ -244,10 +200,7 @@ impl<'a> Parser<'a> {
                     match self.peek() {
                         Some(t) if t.is(Kind::RightBrace) => {
                             self.at += 1;
-                            return Ok(IndexedRule::Keyframes {
-                                name: ident,
-                                frames,
-                            });
+                            return Ok(IndexedRule::Keyframes { name: ident, frames });
                         }
                         Some(_) => {
                             let selector = self.prelude()?;
@@ -275,10 +228,7 @@ impl<'a> Parser<'a> {
                 Kind::RightBrace => return Ok(declarations),
                 Kind::Ident => {}
                 _ => {
-                    return Err(refuse(
-                        "nested rule or stray token in a declaration block",
-                        Some(&token),
-                    ));
+                    return Err(refuse("nested rule or stray token in a declaration block", Some(&token)));
                 }
             }
             self.skip_whitespace();
@@ -296,9 +246,7 @@ impl<'a> Parser<'a> {
                     }
                     Kind::Function | Kind::LeftParen | Kind::LeftBracket => depth += 1,
                     Kind::RightParen | Kind::RightBracket => {
-                        depth = depth
-                            .checked_sub(1)
-                            .ok_or_else(|| refuse("unbalanced bracket in a value", Some(&t)))?;
+                        depth = depth.checked_sub(1).ok_or_else(|| refuse("unbalanced bracket in a value", Some(&t)))?;
                     }
                     _ => {}
                 }
@@ -336,10 +284,7 @@ impl<'a> Parser<'a> {
             let raw = &self.source[first.start as usize..last.end as usize];
             declarations.push(IndexedDecl {
                 name: token.text,
-                value: TokRange {
-                    start: val_start as u32,
-                    end: val_end as u32,
-                },
+                value: TokRange { start: val_start as u32, end: val_end as u32 },
                 raw,
                 important,
                 start: token.start,
@@ -350,31 +295,15 @@ impl<'a> Parser<'a> {
 
 pub(crate) fn parse_indexed(source: &str) -> Result<IndexedSheet<'_>, Diagnostic> {
     let tokens = tokenizer::tokenize(source)?;
-    let mut parser = Parser {
-        source,
-        tokens,
-        at: 0,
-    };
+    let mut parser = Parser { source, tokens, at: 0 };
     let rules = parser.rules(true)?;
-    Ok(IndexedSheet {
-        tokens: parser.tokens,
-        rules,
-    })
+    Ok(IndexedSheet { tokens: parser.tokens, rules })
 }
 
-fn materialize_decls<'a>(
-    tokens: &[Token<'a>],
-    decls: Vec<IndexedDecl<'a>>,
-) -> Vec<Declaration<'a>> {
+fn materialize_decls<'a>(tokens: &[Token<'a>], decls: Vec<IndexedDecl<'a>>) -> Vec<Declaration<'a>> {
     decls
         .into_iter()
-        .map(|d| Declaration {
-            name: d.name,
-            value: tokens[d.value.as_range()].to_vec(),
-            raw: d.raw,
-            important: d.important,
-            start: d.start,
-        })
+        .map(|d| Declaration { name: d.name, value: tokens[d.value.as_range()].to_vec(), raw: d.raw, important: d.important, start: d.start })
         .collect()
 }
 
@@ -382,38 +311,17 @@ fn materialize_rules<'a>(tokens: &[Token<'a>], rules: Vec<IndexedRule<'a>>) -> V
     rules
         .into_iter()
         .map(|r| match r {
-            IndexedRule::Style {
-                prelude,
-                declarations,
-            } => Rule::Style {
-                prelude: tokens[prelude.as_range()].to_vec(),
-                declarations: materialize_decls(tokens, declarations),
-            },
-            IndexedRule::Group {
-                name,
-                prelude,
-                rules,
-            } => Rule::Group {
-                name,
-                prelude: tokens[prelude.as_range()].to_vec(),
-                rules: materialize_rules(tokens, rules),
-            },
+            IndexedRule::Style { prelude, declarations } => {
+                Rule::Style { prelude: tokens[prelude.as_range()].to_vec(), declarations: materialize_decls(tokens, declarations) }
+            }
+            IndexedRule::Group { name, prelude, rules } => {
+                Rule::Group { name, prelude: tokens[prelude.as_range()].to_vec(), rules: materialize_rules(tokens, rules) }
+            }
             IndexedRule::Keyframes { name, frames } => Rule::Keyframes {
                 name,
-                frames: frames
-                    .into_iter()
-                    .map(|(sel, decls)| {
-                        (
-                            tokens[sel.as_range()].to_vec(),
-                            materialize_decls(tokens, decls),
-                        )
-                    })
-                    .collect(),
+                frames: frames.into_iter().map(|(sel, decls)| (tokens[sel.as_range()].to_vec(), materialize_decls(tokens, decls))).collect(),
             },
-            IndexedRule::Property { name, declarations } => Rule::Property {
-                name,
-                declarations: materialize_decls(tokens, declarations),
-            },
+            IndexedRule::Property { name, declarations } => Rule::Property { name, declarations: materialize_decls(tokens, declarations) },
         })
         .collect()
 }
@@ -429,34 +337,17 @@ mod tests {
 
     #[test]
     fn refusals() {
-        assert_eq!(
-            parse("@import 'a.css';").unwrap_err().message,
-            "statement at-rule or stray brace in a prelude"
-        );
-        assert_eq!(
-            parse("@font-face{src:x}").unwrap_err().message,
-            "unknown at-rule @font-face"
-        );
-        assert_eq!(
-            parse(".a{b{color:red}}").unwrap_err().message,
-            "declaration without a colon"
-        );
-        assert_eq!(
-            parse(".a{&:hover{color:red}}").unwrap_err().message,
-            "nested rule or stray token in a declaration block"
-        );
-        assert_eq!(
-            parse(".a{color:red").unwrap_err().message,
-            "declaration block never closed"
-        );
+        assert_eq!(parse("@import 'a.css';").unwrap_err().message, "statement at-rule or stray brace in a prelude");
+        assert_eq!(parse("@font-face{src:x}").unwrap_err().message, "unknown at-rule @font-face");
+        assert_eq!(parse(".a{b{color:red}}").unwrap_err().message, "declaration without a colon");
+        assert_eq!(parse(".a{&:hover{color:red}}").unwrap_err().message, "nested rule or stray token in a declaration block");
+        assert_eq!(parse(".a{color:red").unwrap_err().message, "declaration block never closed");
     }
 
     #[test]
     fn important_and_raw() {
         let rules = parse(".a{ --x : 1px  2px ; color: red ! important }").unwrap();
-        let Rule::Style { declarations, .. } = &rules[0] else {
-            panic!()
-        };
+        let Rule::Style { declarations, .. } = &rules[0] else { panic!() };
         assert_eq!(declarations[0].raw, "1px  2px");
         assert!(!declarations[0].important);
         assert_eq!(declarations[1].raw, "red");

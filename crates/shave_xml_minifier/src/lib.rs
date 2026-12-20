@@ -415,8 +415,7 @@ impl Printer {
             self.out.push_str(attribute.name);
             self.out.push('=');
             if self.rewrite_paths && attribute.name == "d" && local == "path" {
-                let data = path::minify(&attribute.value)
-                    .map_err(|message| Diagnostic::new(message, attribute.start as u32, attribute.end as u32))?;
+                let data = path::minify(&attribute.value).map_err(|message| Diagnostic::new(message, attribute.start as u32, attribute.end as u32))?;
                 self.attribute_value(&data);
             } else {
                 write_attribute_value(&mut self.out, &attribute.value);
