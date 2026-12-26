@@ -118,3 +118,23 @@ fn immediate_calls_preserve_receivers_and_missing_parameter_semantics() {
     assert!(compact("f((()=>obj.method)()())").contains("=>obj.method"));
     assert!(compact("f((async()=>new Set(xs))())").contains("async"));
 }
+
+#[test]
+fn dictionary_spelling_keeps_directives_and_literal_text() {
+    use shave_ecma_minifier::{Checked, compress::Choices};
+    let source = r#""use strict";f("hello","${x}","a`b","a\nb",{"not-a-key":"ok"});function keep(){return "yes"}"#;
+    let emit = |first| {
+        Checked::parse(source.to_owned(), SourceKind::Script).unwrap().emit(
+            0,
+            Choices { template_strings: true, functions_first: first, ..Default::default() },
+            None, None,
+        ).unwrap()
+    };
+    for first in [true, false] {
+        let code = emit(first);
+        assert!(code.starts_with(r#""use strict";"#), "{code}");
+        assert!(code.contains(r#"f(`hello`,"${x}","a`b","a\nb",{"not-a-key":`ok`})"#), "{code}");
+        assert_eq!(code.find("function keep").unwrap() < code.find("f(").unwrap(), first);
+        Checked::parse(code, SourceKind::Script).unwrap();
+    }
+}

@@ -107,7 +107,12 @@ for (const group of ["pd", "ad"]) {
     const path = deltaPath(cache, job);
     let size = current.length;
     if (mode === "train") {
-      const best = trainDelta(job, frame, names.DCZ_ZSTD_LEVEL);
+      const best = trainDelta(
+        job,
+        frame,
+        names.DCZ_ZSTD_LEVEL,
+        ref.length - names.DCZ_HEADER_BYTES,
+      );
       if (!existsSync(path)) writeFileSync(path, best, { flag: "wx" });
       else if (!best.equals(readFileSync(path)))
         throw new Error("conflicting frames " + file);

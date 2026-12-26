@@ -146,3 +146,43 @@ Shave builds used trained compression streams and BUILD_CACHE=0. Native
 included reading and printing the 321 inputs each run. The 59 ms difference
 between Shave builds is too small to establish a further speedup. These
 results do not measure a cold encoder search or an entirely Rust site build.
+
+## Native layout search
+
+On the same site snapshot, the next search also tries hoisted functions
+after the directive prologue and plain string expressions as templates.
+Both choices are opt-in. Static module names, property keys, directives,
+backslashes, backticks and interpolation markers keep their syntax. Nested
+inputs such as lwe/ask.js are matched to hashed assets by basename, then
+to updates by full dictionary digest.
+
+Run the dictionary trainer above with the release price encoder installed.
+It ranks candidates by the number of reference frames beaten, then tries
+more encoder settings on the shortlist. A candidate just over the cold
+budget can change infrequently used names within the native scope
+constraints. Run the full build after selecting plans. Only the resulting
+asset hashes give the final scores for importers. The recorded run also
+tried individual combinations of file plans and retained the measured
+manifest. Use empty compression directories when retraining. The expanded
+Zstandard search spends additional offline time on near misses.
+
+| Built inventory | Smaller | Tied | Larger | Bytes saved |
+| --------------- | ------: | ---: | -----: | ----------: |
+| Brotli          |     473 |    0 |      0 |      17,342 |
+| Page DCZ        |     690 |   10 |     78 |       3,524 |
+| Asset DCZ       |     348 |    0 |    159 |     -39,757 |
+
+Relative to 420b922, 150 updates became wins and 24 stopped winning
+(16 Lens Boot, seven Ask and one page). The delta check still exits 1.
+Across matched pairs the remaining overhead is 36,233 bytes. A further
+27 new updates totaling 27,566 bytes have no reference counterpart. The
+cold total is 165 bytes above 420b922. The 473-file comparison excludes
+the same five modeled representations as before.
+
+In six timed runs per configuration after a warmup, the median stock
+build took 4.109 s, native 420b922 took 3.565 s and the layout search
+picks took 3.385 s. These are same-session medians with BUILD_CACHE=0,
+including native printing and previously trained compression streams.
+They exclude training. The new runs ranged from 3.305 to 5.262 s.
+The build directories were also used for a local browser check during
+warmup and early timing, so small differences should be treated as noise.

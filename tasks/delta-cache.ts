@@ -30,7 +30,12 @@ export function cachedDelta(dir: string, job: Delta) {
   }
   return verifyDelta(job, frame);
 }
-export function trainDelta(job: Delta, initial: Buffer, level: number) {
+export function trainDelta(
+  job: Delta,
+  initial: Buffer,
+  level: number,
+  target = 0,
+) {
   let best = verifyDelta(job, initial);
   // The response length is already known at the build boundary. A streaming
   // decoder doesn't require the optional size field. Keep a standard frame.
@@ -56,6 +61,33 @@ export function trainDelta(job: Delta, initial: Buffer, level: number) {
           [c.ZSTD_c_minMatch]: n,
           [c.ZSTD_c_targetLength]: 1024,
         });
+  }
+  // A few bytes often separate alternate parses. Only spend more offline
+  // time when a different match cutoff can plausibly cross the target.
+  if (
+    target > 0 &&
+    best.length >= target &&
+    best.length - target <= 12 &&
+    best.length > 40
+  ) {
+    search: for (const n of [3, 4, 5, 6])
+      for (const strategy of [9, 8, 7, 6])
+        for (const length of [16, 48, 128, 512, 4096, 8, 64, 192, 384]) {
+          const options = {
+            [c.ZSTD_c_strategy]: strategy,
+            [c.ZSTD_c_minMatch]: n,
+            [c.ZSTD_c_targetLength]: length,
+          };
+          trial(options);
+          // Smaller match tables can avoid a costly short match on a tie.
+          if (
+            best.length >= target &&
+            best.length - target <= 2 &&
+            strategy === 9
+          )
+            trial({ ...options, [c.ZSTD_c_hashLog]: 11 });
+          if (best.length < target) break search;
+        }
   }
   return verifyDelta(job, best);
 }

@@ -44,6 +44,10 @@ pub struct Choices {
     pub keep_const: bool,
     pub compact_guards: bool,
     pub compact_expressions: bool,
+    /// Match dictionaries printed with no-substitution templates.
+    pub template_strings: bool,
+    /// When hoisting, put declarations immediately after the prologue.
+    pub functions_first: bool,
 }
 
 pub fn compress(ast: &mut Ast, text: &mut String) {
@@ -71,6 +75,23 @@ pub fn compress_with(ast: &mut Ast, text: &mut String, choices: Choices) {
     if choices.compact_expressions {
         c.compact_values();
         c.compact_calls();
+    }
+    if choices.template_strings {
+        // Only expression literals can change delimiters. Keep directives,
+        // keys and static module specifiers in their original grammar.
+        let statements: FxHashSet<_> = ast.stmts.iter().filter_map(|stmt| match *stmt {
+            Stmt::Expr(id) => Some(id),
+            _ => None,
+        }).collect();
+        for i in 0..ast.exprs.len() {
+            let Expr::Str(span) = ast.exprs[i] else { continue };
+            if statements.contains(&ExprId(i as u32)) { continue }
+            let body = Span::new(span.start + 1, span.end - 1);
+            let raw = body.text(text);
+            if raw.contains(['\\', '`']) || raw.contains("${") { continue }
+            let quasis = ast.push_spans(&[body]);
+            ast.exprs[i] = Expr::Template { quasis, exprs: List::EMPTY };
+        }
     }
 }
 
@@ -424,7 +445,11 @@ impl Compressor<'_> {
                 out.push(id);
                 self.merge_tail(&mut out, floor);
             }
-            out.extend(declared);
+            if self.choices.functions_first {
+                out.splice(floor..floor, declared);
+            } else {
+                out.extend(declared);
+            }
         }
         self.ast.push_stmts(&out)
     }
