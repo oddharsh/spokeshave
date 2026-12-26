@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { constants as c, zstdCompressSync } from "node:zlib";
 import { trainDelta } from "../delta-cache.ts";
+import { refineNames } from "./match.ts";
 import { brotli } from "./permute.ts";
 import type { Entry } from "../oracle/types.ts";
 
@@ -11,6 +12,7 @@ type PickPlan = {
   variant?: number;
   template_strings?: boolean;
   functions_first?: boolean;
+  literal_first?: boolean;
   compact_expressions?: boolean;
   allocation?: { source_hash: number; names: string[] };
 };
@@ -66,12 +68,15 @@ function* layouts(pick: PickPlan, templates: boolean) {
       19,
     ])) {
       for (const functions_first of variant & 1 ? [false] : [false, true]) {
-        yield {
-          variant,
-          template_strings,
-          functions_first,
-          compact_expressions: pick.compact_expressions,
-        };
+        for (const literal_first of [false, true])
+          for (const compact_expressions of [false, true])
+            yield {
+              variant,
+              template_strings,
+              functions_first,
+              literal_first,
+              compact_expressions,
+            };
       }
     }
   }
@@ -238,6 +243,84 @@ for (const entry of rows) {
       }
     }
   }
+  // Context votes can favor one generation of a script over all others.
+  // Search the original and strongest predicted layout against actual frames.
+  // The strongest win anchors the search while a missed dictionary varies.
+  function refine(plan: PickPlan) {
+    const trace: Trace = run(plan);
+    const wire = project(trace.code);
+    const margins = dictionaries.map(
+      ({ dictionary, target }) =>
+        zstdCompressSync(wire, {
+          dictionary,
+          params: {
+            [c.ZSTD_c_compressionLevel]: DCZ_ZSTD_LEVEL,
+            [c.ZSTD_c_contentSizeFlag]: 0,
+          },
+        }).length - target!,
+    );
+    const missed = margins
+      .map((margin, i) => ({ margin, i }))
+      .filter((x) => x.margin >= 0)
+      .sort((a, b) => a.margin - b.margin);
+    if (!missed.length) return;
+    const anchor = margins.indexOf(Math.min(...margins));
+    const [live, blocked]: [number[][], string[]] = run(plan, true);
+    for (const index of new Set([
+      0,
+      Math.floor(missed.length / 2),
+      missed.length - 1,
+    ])) {
+      const focus = missed[index]!.i;
+      const sample = new Set([focus, anchor]);
+      const alphabet =
+        dictionaries[focus]!.dictionary.toString().match(ids) ?? [];
+      const loss = (code: string) => {
+        const text = project(code);
+        let cost = 0;
+        for (const i of sample) {
+          const { dictionary, target } = dictionaries[i]!;
+          const gap =
+            zstdCompressSync(text, {
+              dictionary,
+              params: {
+                [c.ZSTD_c_compressionLevel]: 16,
+                [c.ZSTD_c_contentSizeFlag]: 0,
+              },
+            }).length - target!;
+          // Once ahead, prefer fixing a miss over adding more headroom.
+          cost += Math.max(-6, gap) + Math.min(0, gap) * 0.04;
+        }
+        return cost;
+      };
+      for (const names of refineNames(
+        trace.code,
+        trace.names,
+        live,
+        blocked,
+        alphabet,
+        loss,
+      )) {
+        const pick = {
+          ...plan,
+          allocation: { source_hash: trace.source_hash, names },
+        };
+        const next: Trace = run(pick);
+        if (tokens(next.code) !== tokens(initial.code)) continue;
+        const text = project(next.code);
+        candidates.push({ ...score(text, false), size: brotli(text), pick });
+      }
+    }
+  }
+  const strongest = candidates.reduce<(typeof candidates)[number] | undefined>(
+    (top, v) =>
+      !top || v.wins > top.wins || (v.wins === top.wins && v.size < top.size)
+        ? v
+        : top,
+    undefined,
+  );
+  refine(entry.pick ?? {});
+  if (strongest) refine(strongest.pick);
   // Shortlist by predicted wins first, then check actual frames on both
   // sides. A final whole-site rebuild still owns the importer URLs.
   candidates.sort(
@@ -268,29 +351,33 @@ for (const entry of rows) {
       .map(([, offsets], i) => ({ offsets, i }))
       .filter(({ offsets, i }) => offsets.length && names[i]!.length === 1)
       .sort((a, b) => a.offsets.length - b.offsets.length);
-    let budget = 900;
-    for (const { offsets, i } of order) {
-      for (const v of "etnrislaocudpmfhgbwvyxk") {
-        if (
-          v === names[i] ||
-          blocked.includes(v) ||
-          names.some(
-            (x, j) =>
-              x === v && live[i]!.some((scope) => live[j]!.includes(scope)),
+    let budget = 2600;
+    for (let pass = 0; pass < 3; pass++) {
+      const start = size;
+      for (const { offsets, i } of order) {
+        for (const v of "etnrislaocudpmfhgbwvyxk") {
+          if (
+            v === names[i] ||
+            blocked.includes(v) ||
+            names.some(
+              (x, j) =>
+                x === v && live[i]!.some((scope) => live[j]!.includes(scope)),
+            )
           )
-        )
-          continue;
-        for (const offset of offsets) bytes[offset] = v.charCodeAt(0);
-        const trial = price(project(bytes.toString()), cost);
-        if (trial < size) {
-          size = trial;
-          names[i] = v;
-          if (size < goal) return true;
-          break;
+            continue;
+          for (const offset of offsets) bytes[offset] = v.charCodeAt(0);
+          const trial = price(project(bytes.toString()), cost);
+          if (trial < size) {
+            size = trial;
+            names[i] = v;
+            if (size < goal) return true;
+            break;
+          }
+          for (const offset of offsets) bytes[offset] = names[i]!.charCodeAt(0);
+          if (--budget <= 0) return false;
         }
-        for (const offset of offsets) bytes[offset] = names[i]!.charCodeAt(0);
-        if (--budget <= 0) return false;
       }
+      if (size === start) break;
     }
     return false;
   }
@@ -300,12 +387,12 @@ for (const entry of rows) {
     const trace: Trace = run(candidate.pick);
     let text = project(trace.code);
     if (candidate.size >= goal) {
-      const costs = ["0.8", "0.9", "0.95", "1.01", "1.05", "1.1"];
+      const costs = ["0.8", "0.9", "0.95", "1", "1.01", "1.05", "1.1", "1.15"];
       const { cost, size } = costs
         .map((cost) => ({ cost, size: price(text, cost) }))
         .sort((a, b) => a.size - b.size)[0]!;
       if (size >= goal) {
-        if (polished || size > goal + 12 || candidate.wins <= best.wins)
+        if (polished || size > goal + 36 || candidate.wins <= best.wins)
           continue;
         polished = true;
         if (!polish(candidate.pick, trace, cost, size)) continue;

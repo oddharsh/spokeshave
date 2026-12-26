@@ -21,6 +21,9 @@ test("a trained delta needs the exact dictionary and target", () => {
     const best = trainDelta(job, baseline, 19);
     expect(best.length).toBeLessThan(baseline.length);
     expect(zstdDecompressSync(best, { dictionary })).toEqual(bytes);
+    const tied = trainDelta(job, best, 19, best.length);
+    expect(tied.length).toBeLessThanOrEqual(best.length);
+    expect(zstdDecompressSync(tied, { dictionary })).toEqual(bytes);
     const path = deltaPath(dir, job);
     writeFileSync(path, best);
     expect(cachedDelta(dir, job)).toEqual(best);

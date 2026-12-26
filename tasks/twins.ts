@@ -111,7 +111,7 @@ function search(bytes: Buffer, base: Buffer, target: number) {
     alternate("shave-price", "--short-distances", "0.8");
     if (best.length >= target && bytes.length <= 65520)
       alternate("shave-price", "--standard", "1.01");
-    for (const cost of ["0.8", "0.9", "0.95", "1.05", "1.1"])
+    for (const cost of ["0.8", "0.9", "0.95", "1.05", "1.1", "1.15"])
       alternate("shave-price", "--standard", cost);
   }
   return best;

@@ -39,9 +39,12 @@ export function trainDelta(
   let best = verifyDelta(job, initial);
   // The response length is already known at the build boundary. A streaming
   // decoder doesn't require the optional size field. Keep a standard frame.
-  const trial = (params: Record<number, number>) => {
+  const trial = (
+    params: Record<number, number>,
+    dictionary = job.dictionary,
+  ) => {
     const out = zstdCompressSync(job.bytes, {
-      dictionary: job.dictionary,
+      dictionary,
       params: {
         [c.ZSTD_c_compressionLevel]: level,
         [c.ZSTD_c_contentSizeFlag]: 0,
@@ -88,6 +91,28 @@ export function trainDelta(
             trial({ ...options, [c.ZSTD_c_hashLog]: 11 });
           if (best.length < target) break search;
         }
+  }
+  // A raw history match counts backwards from the end. Skipping a few
+  // leading bytes changes the encoder's hash table, but every distance
+  // still refers to the same bytes in the original history. The final
+  // verification always decodes with the complete advertised dictionary.
+  if (target > 0 && best.length === target && job.dictionary.length > 16) {
+    const formatted = (d: Uint8Array) =>
+      new DataView(d.buffer, d.byteOffset, 4).getUint32(0, true) === 0xec30a437;
+    if (!formatted(job.dictionary)) {
+      for (let skip = 1; skip <= 8 && best.length === target; skip++) {
+        const suffix = job.dictionary.subarray(skip);
+        if (!formatted(suffix))
+          trial(
+            {
+              [c.ZSTD_c_strategy]: 9,
+              [c.ZSTD_c_minMatch]: 3,
+              [c.ZSTD_c_targetLength]: 8,
+            },
+            suffix,
+          );
+      }
+    }
   }
   return verifyDelta(job, best);
 }

@@ -48,6 +48,8 @@ pub struct Choices {
     pub template_strings: bool,
     /// When hoisting, put declarations immediately after the prologue.
     pub functions_first: bool,
+    /// Put inert literal operands first in equality comparisons.
+    pub literal_first: bool,
 }
 
 pub fn compress(ast: &mut Ast, text: &mut String) {
@@ -75,6 +77,32 @@ pub fn compress_with(ast: &mut Ast, text: &mut String, choices: Choices) {
     if choices.compact_expressions {
         c.compact_values();
         c.compact_calls();
+    }
+    if choices.literal_first {
+        // Move only inert literals across the other evaluation. Equality
+        // has no left-to-right coercion of two objects, unlike comparison.
+        let undefined: FxHashSet<_> = shave_ecma_scope::analyze(ast, text)
+            .unresolved.iter()
+            .filter(|u| u.span.text(text) == "undefined")
+            .map(|u| u.span.start)
+            .collect();
+        let zero = Span::new(text.len() as u32, text.len() as u32 + 1);
+        text.push('0');
+        for i in 0..ast.exprs.len() {
+            let Expr::Binary(
+                op @ (BinaryOp::Eq | BinaryOp::NotEq | BinaryOp::StrictEq | BinaryOp::StrictNotEq),
+                a, b,
+            ) = ast.exprs[i] else { continue };
+            let value = match ast.expr(b) {
+                Expr::Ident(s) if undefined.contains(&s.start) => {
+                    let digit = ast.add_expr(Expr::Num(zero), Span::default());
+                    ast.add_expr(Expr::Unary(UnaryOp::Void, digit), Span::default())
+                }
+                Expr::Str(_) | Expr::Null | Expr::Num(_) => b,
+                _ => continue,
+            };
+            ast.exprs[i] = Expr::Binary(op, value, a);
+        }
     }
     if choices.template_strings {
         // Only expression literals can change delimiters. Keep directives,

@@ -104,6 +104,7 @@ pub struct Pick {
     pub compact_expressions: bool,
     pub template_strings: bool,
     pub functions_first: bool,
+    pub literal_first: bool,
     pub allocation: Option<Allocation>,
     pub sort_by_name: bool,
     pub quote_attributes: Vec<String>,
@@ -135,6 +136,7 @@ impl Pick {
             compact_expressions: self.compact_expressions,
             template_strings: self.template_strings,
             functions_first: self.functions_first,
+            literal_first: self.literal_first,
         })
     }
 }
@@ -183,7 +185,13 @@ fn merge(loaded: &[Loaded]) -> ProgramFacts {
 fn minify(kind: Kind, prepared: Prepared, program: &ProgramFacts, pick: &Pick) -> Result<String, Vec<Diagnostic>> {
     let source = match prepared {
         Prepared::Js(js) => {
-            if pick.variant == 0 && !pick.compact_expressions && !pick.template_strings && !pick.functions_first && pick.allocation.is_none() {
+            if pick.variant == 0
+                && !pick.compact_expressions
+                && !pick.template_strings
+                && !pick.functions_first
+                && !pick.literal_first
+                && pick.allocation.is_none()
+            {
                 return Ok(js.finish(program, pick.seed));
             }
             return js.emit(pick.seed, pick.choices()?, pick.allocation.as_ref().map(|a| a.names.as_slice()), None);

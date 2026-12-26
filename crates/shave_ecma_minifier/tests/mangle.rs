@@ -138,3 +138,21 @@ fn dictionary_spelling_keeps_directives_and_literal_text() {
         Checked::parse(code, SourceKind::Script).unwrap();
     }
 }
+
+#[test]
+fn literal_first_respects_shadowing_and_evaluation_order() {
+    use shave_ecma_minifier::{Checked, compress::Choices};
+    let emit = |source: &str| {
+        Checked::parse(source.to_owned(), SourceKind::Script).unwrap().emit(
+            0,
+            Choices { literal_first: true, ..Default::default() },
+            None, None,
+        ).unwrap()
+    };
+    assert_eq!(
+        emit(r#"f(read()===null,value!="abc",x===undefined,read()<3,left()==right())"#),
+        r#"f(null===read(),"abc"!=value,void 0===x,read()<3,left()==right());"#,
+    );
+    let shadow = emit("function kept(undefined){return x===undefined}");
+    assert!(shadow.contains("return x===") && !shadow.contains("void 0"), "{shadow}");
+}

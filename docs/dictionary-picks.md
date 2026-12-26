@@ -147,6 +147,49 @@ included reading and printing the 321 inputs each run. The 59 ms difference
 between Shave builds is too small to establish a further speedup. These
 results do not measure a cold encoder search or an entirely Rust site build.
 
+## Direct dictionary search
+
+For site 93f9ec808 the offline JS trainer now tries single-letter changes
+and swaps between overlapping bindings. It scores actual Zstandard frames
+against a missed dictionary and the best current margin. It samples the
+nearest, middle and largest misses and makes at most two passes per sample.
+The native compiler checks the selected allocation. The optional
+`literal_first` layout reverses equality with an inert string, number,
+null or unbound global undefined on the right. It leaves relational
+operators and shadowed undefined alone.
+
+The cold search also tries a 1.15 Brotli price multiplier. On exact
+Zstandard ties the encoder tries skipping up to eight leading bytes of
+raw history. Distances from the end still match. Decoding always uses
+the full advertised dictionary. Formatted dictionaries are excluded
+from this search.
+
+The measured manifest combines individually trained choices after
+rebuilding importers and pages. Running the JS trainer alone does not
+reproduce this selection. It contains no cached portfolio outputs.
+The same isolated site adapter handles inline transforms, two block
+function rewrites, class allocation and asset hashing as before.
+
+| Built inventory | Smaller | Tied | Larger | Bytes saved |
+| --------------- | ------: | ---: | -----: | ----------: |
+| Brotli          |     473 |    0 |      0 |      17,668 |
+| Page DCZ        |     673 |   24 |     81 |       3,390 |
+| Asset DCZ       |     411 |    0 |     96 |     -18,506 |
+
+Against 2b5e118, all 348 previous asset wins survived and 63 more
+won. Six pages started winning and 23 stopped. The strict delta check
+still exits 1 with 1,084 wins in 1,285 matched updates and 15,116 bytes
+of net overhead. Another 27 updates totaling 27,206 bytes have no
+baseline. Five modeled files have no reference Brotli representation.
+
+After one warmup and six rotating runs per configuration, median
+wall times were 7.770 s stock, 7.201 s with the 2b5e118 picks and
+6.670 s with the new picks. Both native runs use the same release
+printer and include the build with BUILD_CACHE=0 and trained compression
+frames. Offline training is excluded. The new range was 6.211 to
+8.298 s. All three builds slowed late in the run, so compare within
+this session and avoid extrapolating a precise speedup.
+
 ## Native layout search
 
 On the same site snapshot, the next search also tries hoisted functions
