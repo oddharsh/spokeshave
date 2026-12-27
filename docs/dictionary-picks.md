@@ -187,6 +187,27 @@ Both native timings include printing and the site build with
 BUILD_CACHE=0 and trained compression streams. The search and both
 offline training runs are excluded.
 
+## Resuming an offline search
+
+When comparing native plans on the same site snapshot, use a separate
+output directory and pass the previous compression directory after
+`resume`. For example, from the new replay site:
+
+```sh
+bun "$SHAVE/tasks/twins.ts" .replay/coverage.json .build/public .replay/br resume "$PREVIOUS/br" --all --price
+bun "$SHAVE/tasks/deltas.ts" .build/public .replay/bun-delta resume "$PREVIOUS/bun-delta"
+node "$SHAVE/tasks/deltas.ts" .build/public .replay/node-delta resume "$PREVIOUS/node-delta"
+```
+
+The same check and combine commands apply. Resume only reuses a verified
+compressed stream for identical target bytes and, for DCZ, the identical
+dictionary. A missing or larger stream triggers normal search. Invalid
+streams fail verification. The prior directory contains no JS or CSS
+compiler outputs. Use fresh training when changing encoder settings,
+versions or reference budgets, since a previously valid stream may no
+longer be the best choice. Use a separate prior directory for each
+encoder to keep their searches independent.
+
 ## Independent Zstandard training
 
 The Bun and Node versions of node:zlib can choose different parses of

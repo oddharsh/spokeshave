@@ -24,10 +24,12 @@ if (
   !cache ||
   (mode === "combine"
     ? sources.length < 2
-    : sources.length > 0 || (mode !== "train" && mode !== "check"))
+    : mode === "resume"
+      ? sources.length !== 1 || !sources[0]
+      : sources.length > 0 || (mode !== "train" && mode !== "check"))
 )
   throw new Error(
-    "usage: SITE=... bun tasks/deltas.ts candidate-public cache train|check|combine dir1 dir2 ...",
+    "usage: SITE=... bun tasks/deltas.ts candidate-public cache train|check|resume prior-dir|combine dir1 dir2 ...",
   );
 const names = await import(join(site, "src/worker/lib/dictionary-names.ts"));
 const base = join(site, ".build/public");
@@ -108,15 +110,20 @@ for (const group of ["pd", "ad"]) {
     const path = deltaPath(cache, job);
     let size = current.length;
     if (mode !== "check") {
+      const previous =
+        mode === "resume" ? cachedDelta(sources[0]!, job) : undefined;
+      if (previous) verifyDelta(job, frame);
       const best =
         mode === "combine"
           ? combineDeltas(job, frame, sources)
-          : trainDelta(
-              job,
-              frame,
-              names.DCZ_ZSTD_LEVEL,
-              ref.length - names.DCZ_HEADER_BYTES,
-            );
+          : previous && previous.length <= frame.length
+            ? previous
+            : trainDelta(
+                job,
+                frame,
+                names.DCZ_ZSTD_LEVEL,
+                ref.length - names.DCZ_HEADER_BYTES,
+              );
       if (!existsSync(path)) writeFileSync(path, best, { flag: "wx" });
       else if (!best.equals(readFileSync(path)))
         throw new Error("conflicting frames " + file);

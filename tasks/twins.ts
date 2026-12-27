@@ -5,19 +5,23 @@ import { join, extname } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { brotliCompressSync, constants as z } from "node:zlib";
 import type { Entry } from "./oracle/types.ts";
-const [manifest, root, cache, mode, scope, price] = process.argv.slice(2),
+const [manifest, root, cache, mode, ...args] = process.argv.slice(2),
+  prior = mode === "resume" ? args.shift() : undefined,
+  training = mode === "train" || mode === "resume",
+  [scope, price] = args,
   site = process.env.SITE;
 if (
-  (price !== undefined && (mode !== "train" || price !== "--price")) ||
+  (mode === "resume" && (!prior || prior.startsWith("--"))) ||
+  (price !== undefined && (!training || price !== "--price")) ||
   (scope !== undefined && scope !== "--all") ||
   !site ||
   !manifest ||
   !root ||
   !cache ||
-  !["train", "check", "q11"].includes(mode ?? "")
+  !["train", "resume", "check", "q11"].includes(mode ?? "")
 )
   throw new Error(
-    "usage: SITE=... bun tasks/twins.ts picks.json public-dir cache-dir train|check|q11 [--all [--price]]",
+    "usage: SITE=... bun tasks/twins.ts picks.json public-dir cache-dir train|check|q11|resume prior-dir [--all [--price]]",
   );
 const reference = join(site, ".build/public");
 const hash = (name: string) => name.replace(/\.[0-9a-f]{8}(?=\.[^.]+$)/, "");
@@ -121,7 +125,7 @@ function search(bytes: Buffer, base: Buffer, target: number, kind: string) {
   }
   return best;
 }
-if (mode === "train") mkdirSync(cache, { recursive: true });
+if (training) mkdirSync(cache, { recursive: true });
 const rows: (Pick<Entry, "kind" | "rel"> & { literal?: boolean })[] = (
   JSON.parse(readFileSync(manifest, "utf8")) as Entry[]
 ).map(({ rel, kind }) => ({ rel, kind }));
@@ -148,14 +152,16 @@ for (const { kind, rel, literal } of rows) {
   const target = (mode === "q11" ? encode(src) : existing(from, src)).length,
     base = existing(to, bytes);
   const path = twinPath(cache, bytes);
-  const b =
-    mode === "train"
-      ? verifyTwin(bytes, search(bytes, base, target, kind), rel)
-      : mode === "q11"
-        ? encode(bytes)
-        : cachedTwin(cache, bytes);
+  const previous = prior ? cachedTwin(prior, bytes) : undefined;
+  const b = training
+    ? previous && previous.length <= base.length
+      ? previous
+      : verifyTwin(bytes, search(bytes, base, target, kind), rel)
+    : mode === "q11"
+      ? encode(bytes)
+      : cachedTwin(cache, bytes);
   if (!b) throw new Error("missing cached twin " + rel);
-  if (mode === "train") {
+  if (training) {
     if (!existsSync(path)) writeFileSync(path, b, { flag: "wx" });
     else if (!readFileSync(path).equals(b))
       throw new Error("cache conflict " + rel);
