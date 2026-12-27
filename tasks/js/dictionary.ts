@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { constants as c, zstdCompressSync } from "node:zlib";
 import { trainDelta } from "../delta-cache.ts";
+import { refinedPrices } from "./prices.ts";
 import { refineNames } from "./match.ts";
 import { brotli } from "./permute.ts";
 import type { Entry } from "../oracle/types.ts";
@@ -330,11 +331,11 @@ for (const entry of rows) {
   // For a strong delta candidate a few bytes over the cold budget, try
   // changing the least used symbols first. Offsets are UTF-8 byte positions.
   // Only the native replay of the resulting allocation is scored for use.
-  function price(text: string, cost: string) {
+  function price(text: string, cost: string, mode = "--standard") {
     const result = Bun.spawnSync(
       [
         join(import.meta.dir, "../../target/release/examples/shave-price"),
-        "--standard",
+        mode,
         cost,
       ],
       { stdin: Buffer.from(text) },
@@ -342,6 +343,9 @@ for (const entry of rows) {
     if (!result.success || !result.stdout.length)
       throw Error("build the price encoder with bun tasks/price.ts");
     return result.stdout.length;
+  }
+  function fitsRefined(text: string) {
+    return refinedPrices.some((cost) => price(text, cost, "--refine") < goal);
   }
   function polish(pick: PickPlan, trace: Trace, cost: string, size: number) {
     const [live, blocked]: [number[][], string[]] = run(pick, true);
@@ -370,16 +374,15 @@ for (const entry of rows) {
           if (trial < size) {
             size = trial;
             names[i] = v;
-            if (size < goal) return true;
+            if (size < goal) return;
             break;
           }
           for (const offset of offsets) bytes[offset] = names[i]!.charCodeAt(0);
-          if (--budget <= 0) return false;
+          if (--budget <= 0) return;
         }
       }
       if (size === start) break;
     }
-    return false;
   }
   let best = before;
   let polished = false;
@@ -391,15 +394,15 @@ for (const entry of rows) {
       const { cost, size } = costs
         .map((cost) => ({ cost, size: price(text, cost) }))
         .sort((a, b) => a.size - b.size)[0]!;
-      if (size >= goal) {
+      if (size >= goal && !fitsRefined(text)) {
         if (polished || size > goal + 36 || candidate.wins <= best.wins)
           continue;
         polished = true;
-        if (!polish(candidate.pick, trace, cost, size)) continue;
+        polish(candidate.pick, trace, cost, size);
         const verified: Trace = run(candidate.pick);
         if (tokens(verified.code) !== tokens(initial.code)) continue;
         text = project(verified.code);
-        if (price(text, cost) >= goal) continue;
+        if (price(text, cost) >= goal && !fitsRefined(text)) continue;
       }
     }
     const actual = score(text, true);

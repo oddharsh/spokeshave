@@ -4,6 +4,7 @@ import { cachedTwin, twinPath, verifyTwin } from "./brotli-cache.ts";
 import { join, extname } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { brotliCompressSync, constants as z } from "node:zlib";
+import { refinedPrices } from "./js/prices.ts";
 import type { Entry } from "./oracle/types.ts";
 const [manifest, root, cache, mode, ...args] = process.argv.slice(2),
   prior = mode === "resume" ? args.shift() : undefined,
@@ -117,6 +118,9 @@ function search(bytes: Buffer, base: Buffer, target: number, kind: string) {
       alternate("shave-price", "--standard", "1.01");
     for (const cost of ["0.8", "0.9", "0.95", "1.05", "1.1", "1.15"])
       alternate("shave-price", "--standard", cost);
+    if (kind === "js")
+      for (const cost of refinedPrices)
+        alternate("shave-price", "--refine", cost);
     // Page URLs can move the best parse between the coarse price steps.
     // Restrict the additional offline encodes to staged HTML.
     if (kind === "html")

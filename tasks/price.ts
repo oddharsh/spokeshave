@@ -30,16 +30,23 @@ try {
   const file = join(dir, "src/enc/backward_references/hq.rs");
   const old = readFileSync(file, "utf8");
   const anchor = "for i in 0usize..704usize {";
-  if (old.split(anchor).length !== 2)
+  const passes = "for i in 0usize..2usize {";
+  if (old.split(anchor).length !== 2 || old.split(passes).length !== 2)
     throw new Error("unexpected literal cost model");
   writeFileSync(
     file,
-    old.replace(
-      anchor,
-      `let multiplier: floatX = std::env::args().nth(2).unwrap().parse().unwrap();
+    old
+      .replace(
+        passes,
+        `let rounds = if std::env::args().nth(1).as_deref() == Some("--refine") { 8 } else { 2 };
+      for i in 0usize..rounds {`,
+      )
+      .replace(
+        anchor,
+        `let multiplier: floatX = std::env::args().nth(2).unwrap().parse().unwrap();
         for price in &mut cost_literal { *price *= multiplier; }
         ${anchor}`,
-    ),
+      ),
   );
   copyFileSync(join(root, "Cargo.lock"), join(tmp, "Cargo.lock"));
   writeFileSync(
