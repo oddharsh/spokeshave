@@ -1,0 +1,1454 @@
+[
+  {
+    "rel": "hoist.js",
+    "kind": "js"
+  },
+  {
+    "rel": "webmcp.js",
+    "kind": "js"
+  },
+  {
+    "rel": "nav-run.js",
+    "kind": "js"
+  },
+  {
+    "rel": "nav-tray.js",
+    "kind": "js"
+  },
+  {
+    "rel": "nav-pipes.js",
+    "kind": "js"
+  },
+  {
+    "rel": "nav-tips.js",
+    "kind": "js"
+  },
+  {
+    "rel": "nav-sound.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-browser.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-reader.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-wire.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-tools.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-nlweb.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-markdown.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-panels.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-readiness.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-delta.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-vs.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-webmcp.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens.js",
+    "kind": "js"
+  },
+  {
+    "rel": "tooltip.js",
+    "kind": "js"
+  },
+  {
+    "rel": "infotip.js",
+    "kind": "js"
+  },
+  {
+    "rel": "garage/md-to-html.js",
+    "kind": "js"
+  },
+  {
+    "rel": "garage/av2-decode.js",
+    "kind": "js"
+  },
+  {
+    "rel": "dotfiles.js",
+    "kind": "js"
+  },
+  {
+    "rel": "nav.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lens-boot.js",
+    "kind": "js"
+  },
+  {
+    "rel": "serendipity.js",
+    "kind": "js"
+  },
+  {
+    "rel": "quiz.js",
+    "kind": "js"
+  },
+  {
+    "rel": "notepad.js",
+    "kind": "js"
+  },
+  {
+    "rel": "photos-view.js",
+    "kind": "js"
+  },
+  {
+    "rel": "whoareyou.js",
+    "kind": "js"
+  },
+  {
+    "rel": "lwe/ask.js",
+    "kind": "js"
+  },
+  {
+    "rel": "home-music.css",
+    "kind": "css"
+  },
+  {
+    "rel": "tooltip.css",
+    "kind": "css"
+  },
+  {
+    "rel": "nav-run.css",
+    "kind": "css"
+  },
+  {
+    "rel": "nav-tray.css",
+    "kind": "css"
+  },
+  {
+    "rel": "infotip.css",
+    "kind": "css"
+  },
+  {
+    "rel": "quiz.css",
+    "kind": "css"
+  },
+  {
+    "rel": "luna.css",
+    "kind": "css"
+  },
+  {
+    "rel": "lwe-base.css",
+    "kind": "css"
+  },
+  {
+    "rel": "prose.css",
+    "kind": "css"
+  },
+  {
+    "rel": "about.html",
+    "kind": "html"
+  },
+  {
+    "rel": "access/index.html",
+    "kind": "html"
+  },
+  {
+    "rel": "around.html",
+    "kind": "html"
+  },
+  {
+    "rel": "bot.html",
+    "kind": "html"
+  },
+  {
+    "rel": "coffee.html",
+    "kind": "html"
+  },
+  {
+    "rel": "contact.html",
+    "kind": "html"
+  },
+  {
+    "rel": "developers.html",
+    "kind": "html"
+  },
+  {
+    "rel": "dotfiles/index.html",
+    "kind": "html"
+  },
+  {
+    "rel": "friends/index.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/av2.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/chunks.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/cloudflare.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/coffee-races.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/compression.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/controls.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/dictionary.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/dyno.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/encoding.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/font-fallback.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/horizon.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/html-over-js.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/htmx.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/ig-prep.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/index.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/iroh.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/masonry.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/pqc.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/ranges.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/resample.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/round-trip.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/safari27.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/scroll.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/speculation.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/tooltips.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/useragent.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/vt-b.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/vt-check.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/wire.html",
+    "kind": "html"
+  },
+  {
+    "rel": "garage/workers.html",
+    "kind": "html"
+  },
+  {
+    "rel": "guestbook.html",
+    "kind": "html"
+  },
+  {
+    "rel": "inbox.html",
+    "kind": "html"
+  },
+  {
+    "rel": "index.html",
+    "kind": "html"
+  },
+  {
+    "rel": "ledger.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lens.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lens/census.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/dac.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/drivers.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/encoding.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/fhe.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/fuse.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/index.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/knots.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/lean.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/mpc.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/pcrypto.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/smoothing.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/tee.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/utf8.html",
+    "kind": "html"
+  },
+  {
+    "rel": "lwe/vigenere.html",
+    "kind": "html"
+  },
+  {
+    "rel": "now.html",
+    "kind": "html"
+  },
+  {
+    "rel": "photos.html",
+    "kind": "html"
+  },
+  {
+    "rel": "pixel-peeper/index.html",
+    "kind": "html"
+  },
+  {
+    "rel": "privacy.html",
+    "kind": "html"
+  },
+  {
+    "rel": "reading.html",
+    "kind": "html"
+  },
+  {
+    "rel": "restore.html",
+    "kind": "html"
+  },
+  {
+    "rel": "run.html",
+    "kind": "html"
+  },
+  {
+    "rel": "search.html",
+    "kind": "html"
+  },
+  {
+    "rel": "security.html",
+    "kind": "html"
+  },
+  {
+    "rel": "serendipity.html",
+    "kind": "html"
+  },
+  {
+    "rel": "serendipity/mcp-info.html",
+    "kind": "html"
+  },
+  {
+    "rel": "updates.html",
+    "kind": "html"
+  },
+  {
+    "rel": "whoareyou.html",
+    "kind": "html"
+  },
+  {
+    "rel": "writing/big-screens-and-small-screens.html",
+    "kind": "html"
+  },
+  {
+    "rel": "writing/colophon.html",
+    "kind": "html"
+  },
+  {
+    "rel": "writing/education-in-tech.html",
+    "kind": "html"
+  },
+  {
+    "rel": "writing/in-flux.html",
+    "kind": "html"
+  },
+  {
+    "rel": "writing/index.html",
+    "kind": "html"
+  },
+  {
+    "rel": ".well-known/agent-card.json",
+    "kind": "json"
+  },
+  {
+    "rel": ".well-known/agent-skills/index.json",
+    "kind": "json"
+  },
+  {
+    "rel": ".well-known/ard.json",
+    "kind": "json"
+  },
+  {
+    "rel": ".well-known/mcp/serendipity.json",
+    "kind": "json"
+  },
+  {
+    "rel": ".well-known/mcp/server-card.json",
+    "kind": "json"
+  },
+  {
+    "rel": ".well-known/poppy.json",
+    "kind": "json"
+  },
+  {
+    "rel": ".well-known/tdmrep.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/pixel-peeper-manifest.9645921c.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-av2.42c3561b.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-chunks.5667f610.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-cloudflare.45319e81.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-coffee-races.2725a680.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-compression.af76a0e4.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-controls.de0dbd88.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-dictionary.be200875.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-encoding.c5a5a2ba.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-font-fallback.aa3d0750.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-horizon.49013d9e.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-html-over-js.d1a27744.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-htmx.ced4556b.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-ig-prep.c7d1ab18.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-iroh.59a03e99.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-masonry.3c596d12.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-pqc.f81fa26b.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-ranges.d8876b0a.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-resample.699b8fa1.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-round-trip.329c6b3e.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-safari27.ac2e016d.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-scroll.c6df80f6.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-speculation.021eaba5.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-tooltips.be0fc432.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-useragent.c6f64377.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-wire.b70d2668.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-garage-workers.fe087f2d.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-dac.155d36ef.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-drivers.cd099951.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-encoding.0091d5aa.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-fhe.bc426f48.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-fuse.514325a1.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-knots.54baad48.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-lean.537a8d7a.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-mpc.2c4b853f.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-pcrypto.b9ccd94d.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-smoothing.1248b75f.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-tee.33f88a60.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-utf8.f1db99a9.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/quiz-lwe-vigenere.2753af31.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/speculation.33b8f215.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/alt.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/exif.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/fingerprints.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/hashes.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/histograms.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/manifest.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/L1000069_3.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/L1009919_2.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/L1009920.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500010.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500018.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500026.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500068.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500069.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500071.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500084.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500088.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500132.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500138.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500144.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500183.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT500189.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507333.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507343.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507345.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507348.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507361.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507386.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507390.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507399.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507415.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507445.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507469.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507488.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507494.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507495.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507510.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507517.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507521.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507524.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507525.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507527.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507763.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507768.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507772.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507794.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507801.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507831.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507836.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507839.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507842.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507846.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507847.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507876.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507939.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507940.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507945.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507955.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT507993.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508055.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508165.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508169.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508170.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508174.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508194.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508197.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508199.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508252.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508267.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508270.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508280.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508281.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508312.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508313.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508316.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508319.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508320.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508639.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508653.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508677.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508680.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508684.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508687.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508700.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508718.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508720.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508724.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508737.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508739.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508745.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508756.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508761.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508774.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508786.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508789.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508790.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508791.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508830.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508840.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508853.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508856.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508883.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508885.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508887.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508890.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508911.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508927.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508940.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508947.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508951.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508982.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508985.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT508987.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509031.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509032.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509063.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509085.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509104.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509227.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509239.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509269.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509271.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509276.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509278.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509295.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509315.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509333.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509334.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509337.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509338.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509346.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509349.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509352.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509362.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509375.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509388.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509391.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509446.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509455.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509488.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509491.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509500.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509509.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509534.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509535.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509540.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509554.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509698.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509720.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509721.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509779.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509782.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509786.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509794.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509804.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509809.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509814.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509824.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509832.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509839.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509848.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509869.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509872.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509880.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509890.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509892.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509965.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509970.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509986.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509987.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/meta/XT509996.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/metadata.json",
+    "kind": "json"
+  },
+  {
+    "rel": "images/semantics.json",
+    "kind": "json"
+  },
+  {
+    "rel": "openapi.json",
+    "kind": "json"
+  },
+  {
+    "rel": "pixel-peeper/ladder.json",
+    "kind": "json"
+  },
+  {
+    "rel": "resume.json",
+    "kind": "json"
+  },
+  {
+    "rel": "search-index.json",
+    "kind": "json"
+  },
+  {
+    "rel": "terms.json",
+    "kind": "json"
+  },
+  {
+    "rel": "writing/posts.json",
+    "kind": "json"
+  },
+  {
+    "rel": "a/icons.d89aee66.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "bimi.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "section-icons/around.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "section-icons/coffee.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "section-icons/dotfiles.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "section-icons/garage.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "section-icons/lens.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "section-icons/lwe.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "section-icons/music.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "section-icons/pixel-peeper.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "section-icons/reading.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "section-icons/serendipity.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "section-icons/writing.svg",
+    "kind": "svg"
+  },
+  {
+    "rel": "garage/feed.xml",
+    "kind": "xml"
+  },
+  {
+    "rel": "lwe/feed.xml",
+    "kind": "xml"
+  },
+  {
+    "rel": "sitemap-images.xml",
+    "kind": "xml"
+  },
+  {
+    "rel": "sitemap.xml",
+    "kind": "xml"
+  },
+  {
+    "rel": "writing/feed.xml",
+    "kind": "xml"
+  }
+]
