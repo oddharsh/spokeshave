@@ -42,10 +42,9 @@ function assets(dir: string) {
   return { byName, byHash };
 }
 const pages = new Map<string, string>();
-for (const path of new Bun.Glob("**/*.html").scanSync({
-  cwd: base,
-  dot: true,
-})) {
+// Both training runtimes need the same inventory, including dot directories.
+for (const path of readdirSync(base, { recursive: true, encoding: "utf8" })) {
+  if (!path.endsWith(".html")) continue;
   const slug = names.pageSlug(path);
   if (pages.has(slug)) throw new Error("ambiguous page " + slug);
   pages.set(slug, path);
