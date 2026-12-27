@@ -8,8 +8,7 @@ import {
   existsSync,
 } from "node:fs";
 import { join } from "node:path";
-import { brotliDecompressSync } from "node:zlib";
-import { createHash } from "node:crypto";
+import { dictionaries } from "./dictionaries.ts";
 import {
   cachedDelta,
   deltaPath,
@@ -24,16 +23,11 @@ if (!site || !root || !cache || (mode !== "train" && mode !== "check"))
   );
 const names = await import(join(site, "src/worker/lib/dictionary-names.ts"));
 const base = join(site, ".build/public");
-const digest = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
-const dicts = new Map<string, Buffer>();
-for (const dir of ["a-dict", "p-dict", "f-dict"]) {
-  const path = join(site, "src/dict", dir);
-  for (const file of readdirSync(path)) {
-    const bytes = readFileSync(join(path, file));
-    const dict = file.endsWith(".br") ? brotliDecompressSync(bytes) : bytes;
-    dicts.set(digest(dict), dict);
-  }
-}
+const dicts = dictionaries(join(site, "src/dict"), [
+  "a-dict",
+  "p-dict",
+  "f-dict",
+]);
 function assets(dir: string) {
   const byName = new Map<string, string>(),
     byHash = new Map<string, string>();

@@ -1,8 +1,8 @@
 # Native choices for site 93f9ec808
 
-These are the selected plans for the 1,084 dictionary and 473 Brotli wins
-in [Direct dictionary search](../../docs/dictionary-picks.md#direct-dictionary-search).
-Use the matching staged inputs from the local match-replay archive.
+These are the selected plans for the 1,104 dictionary and 473 Brotli wins
+in [Joint importer search](../../docs/dictionary-picks.md#joint-importer-search).
+Use the matching staged inputs from the local frames-replay archive.
 The site source, build adapter, input snapshots and encoded frames are
 outside this directory. No portfolio output is needed to print the plans.
 

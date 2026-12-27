@@ -147,6 +147,53 @@ included reading and printing the 321 inputs each run. The 59 ms difference
 between Shave builds is too small to establish a further speedup. These
 results do not measure a cold encoder search or an entirely Rust site build.
 
+## Joint importer search
+
+The Nav Pipes and Infotip changes both alter the URL of nav.js.
+A per-file decision loses this interaction. On a sample of 313 page
+updates the previous plans won 217 comparisons. Changing Nav Pipes
+alone won 204, changing Infotip alone won 196, and changing both won 234.
+
+Run the offline ranker from the Shave root with two native public
+trees from the same source revision and an earlier delta report.
+Use the headerless stdout of tasks/deltas.ts for PRIOR_REPORT.
+
+```sh
+SITE="$SITE" bun tasks/js/importers.ts "$PRIOR_PUBLIC" "$TRIAL_PUBLIC" \
+  "$PRIOR_REPORT" nav.js nav-pipes.js infotip.js
+```
+
+The ranker tests every subset of up to six direct imports. It uses the
+site's own hash function and scores projected page URLs against the
+decoded per-page dictionaries. It samples previous misses and wins of
+at most three bytes, skipping reference frames of 80 bytes or less.
+Those tiny frames mostly encode a single deletion. Three Zstandard
+match lengths keep ranking inexpensive. This is a heuristic for one
+importer, so the trial must keep the parent code and unrelated imports
+stable. Never serve projected bytes. Rebuild the selected plans and
+measure every actual output, including the omitted pages, family
+dictionaries, asset frames and cold Brotli streams.
+
+Only the two native binding plans changed relative to cf62850. The
+projected parent matched the rebuilt nav.js byte for byte. This run
+preserved all 411 previous asset wins, won another ten assets, gained
+20 pages and lost ten pages. The strict check exits 1 with 1,104 wins,
+nine ties and 172 larger updates. Matched updates cost 14,205 bytes
+more than stock. Another 27 updates totaling 27,544 bytes have no
+baseline. Five modeled files are excluded from the cold comparison.
+
+| Built inventory | Smaller | Tied | Larger | Bytes saved |
+| --------------- | ------: | ---: | -----: | ----------: |
+| Brotli          |     473 |    0 |      0 |      17,721 |
+| Page DCZ        |     683 |    9 |     86 |       3,646 |
+| Asset DCZ       |     421 |    0 |     86 |     -17,851 |
+
+After a warmup and six rotating runs per configuration, median wall
+times were 10.454 s stock, 9.715 s for the previous native choices and
+8.692 s using the joint choices. Both native runs include printing
+and use trained compression streams with BUILD_CACHE=0. Training
+and importer ranking happen offline and are excluded.
+
 ## Direct dictionary search
 
 For site 93f9ec808 the offline JS trainer now tries single-letter changes
