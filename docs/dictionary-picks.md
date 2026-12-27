@@ -147,6 +147,34 @@ included reading and printing the 321 inputs each run. The 59 ms difference
 between Shave builds is too small to establish a further speedup. These
 results do not measure a cold encoder search or an entirely Rust site build.
 
+## Independent Zstandard training
+
+The Bun and Node versions of node:zlib can choose different parses of
+the same bytes. To evaluate both, start with one isolated native build,
+use fresh directories and run the following from the replay site.
+SITE points at the stock site and SHAVE at the compiler checkout.
+
+```sh
+bun "$SHAVE/tasks/deltas.ts" .build/public .replay/bun-delta train
+node "$SHAVE/tasks/deltas.ts" .build/public .replay/node-delta train
+bun "$SHAVE/tasks/deltas.ts" .build/public .replay/delta combine .replay/bun-delta .replay/node-delta
+BUILD_CACHE=0 bun run build
+bun "$SHAVE/tasks/deltas.ts" .build/public .replay/delta check
+```
+
+Each delta invocation reports nonzero on any remaining tie or loss.
+Check for both group totals and 1,285 rows before continuing. The two
+training runs can proceed in parallel. Combine verifies the built
+frame and each candidate against the full dictionary and target,
+retains the shortest and keeps the first on equal lengths. A missing
+or invalid frame is an error. Node is only used offline. It must support
+native TypeScript and Zstandard dictionaries.
+
+With the 4091986 native choices on site 93f9ec808, Bun's Zstandard
+1.5.7 and Node's 1.6.0 together won 1,111 comparisons, up seven.
+Matched overhead fell from 14,205 to 5,835 bytes. Neither the target
+bytes nor the cold streams changed in that comparison.
+
 ## Joint importer search
 
 The Nav Pipes and Infotip changes both alter the URL of nav.js.

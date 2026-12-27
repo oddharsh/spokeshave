@@ -3,7 +3,12 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { zstdCompressSync, zstdDecompressSync } from "node:zlib";
-import { cachedDelta, deltaPath, trainDelta } from "../tasks/delta-cache.ts";
+import {
+  combineDeltas,
+  cachedDelta,
+  deltaPath,
+  trainDelta,
+} from "../tasks/delta-cache.ts";
 import { frozenOutput } from "../tasks/frozen.ts";
 
 test("a trained delta needs the exact dictionary and target", () => {
@@ -33,6 +38,35 @@ test("a trained delta needs the exact dictionary and target", () => {
     expect(() => cachedDelta(dir, job)).toThrow("different bytes");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("combining frames rejects missing or corrupt candidates even after a win", () => {
+  const dirs = [0, 1].map(() => mkdtempSync(join(tmpdir(), "shave-combine-")));
+  try {
+    const dictionary = Buffer.from("known dictionary history ".repeat(100));
+    const job = {
+      dictionary,
+      bytes: Buffer.concat([dictionary, Buffer.from("!")]),
+    };
+    const initial = zstdCompressSync(job.bytes);
+    const small = zstdCompressSync(job.bytes, {
+      dictionary,
+      params: { 200: 0 },
+    });
+    expect(small.length).toBeLessThan(initial.length);
+    const [a, b] = dirs.map((dir) => deltaPath(dir, job));
+    writeFileSync(a!, small);
+    expect(() => combineDeltas(job, initial, dirs)).toThrow("missing frame");
+    writeFileSync(b!, initial);
+    expect(combineDeltas(job, initial, dirs)).toEqual(small);
+    expect(combineDeltas(job, initial, [...dirs].reverse())).toEqual(small);
+    writeFileSync(
+      b!,
+      zstdCompressSync(Buffer.from("different bytes and not the expected job")),
+    );
+    expect(() => combineDeltas(job, initial, dirs)).toThrow("different bytes");
+  } finally {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
   }
 });
 test("a frozen transform misses on input or configuration drift", () => {

@@ -11,15 +11,23 @@ import { join } from "node:path";
 import { dictionaries } from "./dictionaries.ts";
 import {
   cachedDelta,
+  combineDeltas,
   deltaPath,
   trainDelta,
   verifyDelta,
 } from "./delta-cache.ts";
 const site = process.env.SITE;
-const [root, cache, mode] = process.argv.slice(2);
-if (!site || !root || !cache || (mode !== "train" && mode !== "check"))
+const [root, cache, mode, ...sources] = process.argv.slice(2);
+if (
+  !site ||
+  !root ||
+  !cache ||
+  (mode === "combine"
+    ? sources.length < 2
+    : sources.length > 0 || (mode !== "train" && mode !== "check"))
+)
   throw new Error(
-    "usage: SITE=... bun tasks/deltas.ts candidate-public cache train|check",
+    "usage: SITE=... bun tasks/deltas.ts candidate-public cache train|check|combine dir1 dir2 ...",
   );
 const names = await import(join(site, "src/worker/lib/dictionary-names.ts"));
 const base = join(site, ".build/public");
@@ -51,7 +59,7 @@ for (const path of readdirSync(base, { recursive: true, encoding: "utf8" })) {
 }
 const original = assets(base),
   built = assets(root);
-if (mode === "train") mkdirSync(cache, { recursive: true });
+if (mode !== "check") mkdirSync(cache, { recursive: true });
 for (const group of ["pd", "ad"]) {
   let count = 0,
     wins = 0,
@@ -99,13 +107,16 @@ for (const group of ["pd", "ad"]) {
     const frame = parse(current);
     const path = deltaPath(cache, job);
     let size = current.length;
-    if (mode === "train") {
-      const best = trainDelta(
-        job,
-        frame,
-        names.DCZ_ZSTD_LEVEL,
-        ref.length - names.DCZ_HEADER_BYTES,
-      );
+    if (mode !== "check") {
+      const best =
+        mode === "combine"
+          ? combineDeltas(job, frame, sources)
+          : trainDelta(
+              job,
+              frame,
+              names.DCZ_ZSTD_LEVEL,
+              ref.length - names.DCZ_HEADER_BYTES,
+            );
       if (!existsSync(path)) writeFileSync(path, best, { flag: "wx" });
       else if (!best.equals(readFileSync(path)))
         throw new Error("conflicting frames " + file);

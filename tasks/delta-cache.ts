@@ -30,6 +30,18 @@ export function cachedDelta(dir: string, job: Delta) {
   }
   return verifyDelta(job, frame);
 }
+// Compare independently trained frames only after checking every decoder
+// result, including candidates that cannot win. Keep the first on ties.
+export function combineDeltas(job: Delta, initial: Buffer, dirs: string[]) {
+  let best = verifyDelta(job, initial);
+  for (const dir of dirs) {
+    const candidate = cachedDelta(dir, job);
+    if (!candidate) throw new Error("missing frame " + deltaPath(dir, job));
+    if (candidate.length < best.length) best = candidate;
+  }
+  return best;
+}
+
 export function trainDelta(
   job: Delta,
   initial: Buffer,
