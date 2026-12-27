@@ -68,7 +68,7 @@ function existing(file: string, bytes: Buffer) {
   if (!existsSync(file + ".br")) return encode(bytes);
   return verifyTwin(bytes, readFileSync(file + ".br"), file);
 }
-function search(bytes: Buffer, base: Buffer, target: number) {
+function search(bytes: Buffer, base: Buffer, target: number, kind: string) {
   let best = base;
   const tryStream = (b: Buffer) => {
     if (b.length < best.length) best = b;
@@ -113,6 +113,11 @@ function search(bytes: Buffer, base: Buffer, target: number) {
       alternate("shave-price", "--standard", "1.01");
     for (const cost of ["0.8", "0.9", "0.95", "1.05", "1.1", "1.15"])
       alternate("shave-price", "--standard", cost);
+    // Page URLs can move the best parse between the coarse price steps.
+    // Restrict the additional offline encodes to staged HTML.
+    if (kind === "html")
+      for (const cost of ["1.2", "0.975", "1.025"])
+        alternate("shave-price", "--standard", cost);
   }
   return best;
 }
@@ -145,7 +150,7 @@ for (const { kind, rel, literal } of rows) {
   const path = twinPath(cache, bytes);
   const b =
     mode === "train"
-      ? verifyTwin(bytes, search(bytes, base, target), rel)
+      ? verifyTwin(bytes, search(bytes, base, target, kind), rel)
       : mode === "q11"
         ? encode(bytes)
         : cachedTwin(cache, bytes);

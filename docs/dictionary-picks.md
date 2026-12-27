@@ -147,6 +147,46 @@ included reading and printing the 321 inputs each run. The 59 ms difference
 between Shave builds is too small to establish a further speedup. These
 results do not measure a cold encoder search or an entirely Rust site build.
 
+## Page-aware naming
+
+Start with the 4091986 choices for site 93f9ec808. A one-byte name
+change in nav.js affects the URL embedded in 74 page inputs. The
+offline experiment screened native scope-compatible replacements for
+single-letter bindings with one to six occurrences. It sampled one
+miss per distinct reference size between 81 and 150 bytes. Among
+promising candidates that still beat the script's Brotli target, it
+compared page frames against 377 per-page dictionaries with reference
+sizes above 80 bytes and previous margins of four bytes or less.
+
+The selected plan changed binding 60 (zero-based) from f to p. Native
+replay validates the assignment and the site computes the actual URLs.
+The screen is a heuristic. Reproduce the selection with the checked-in
+plan and matching inputs, then train both Zstandard encoders as below.
+The staged HTML search also tries Brotli literal prices 1.2, 0.975 and
+1.025. These saved another 230 bytes over 28 pages in this run.
+
+| Built inventory | Smaller | Tied | Larger | Bytes saved |
+| --------------- | ------: | ---: | -----: | ----------: |
+| Brotli          |     473 |    0 |      0 |      17,830 |
+| Page DCZ        |     695 |    1 |     82 |       9,064 |
+| Asset DCZ       |     422 |    0 |     85 |     -14,786 |
+
+The delta check still exits 1. Relative to 4091986 with Bun alone,
+16 updates became strict wins and three stopped winning. Garage
+Controls and Tooltips each lost by two bytes and Round Trip tied.
+There are 1,117 wins across 1,285 paired updates and a net overhead
+of 5,722 bytes. Another 27 updates totaling 27,543 bytes have no
+baseline. Five modeled files have no stock Brotli stream. The new
+plan with only Bun won 1,112 pairs. The old plan with both encoders
+won 1,111. No cached portfolio output enters either native replay.
+
+One warmup followed by six rotating runs per build gave medians of
+7.339 s stock, 5.899 s with the previous native configuration and
+5.947 s with the new one. New runs ranged from 5.385 to 7.242 s.
+Both native timings include printing and the site build with
+BUILD_CACHE=0 and trained compression streams. The search and both
+offline training runs are excluded.
+
 ## Independent Zstandard training
 
 The Bun and Node versions of node:zlib can choose different parses of
