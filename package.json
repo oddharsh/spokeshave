@@ -13,6 +13,7 @@
     "./bun": "./src/bun-plugin.ts",
     "./oracle": "./src/oracle.ts",
     "./rename": "./src/rename.ts",
+    "./transport": "./src/transport.ts",
     "./classes": "./src/classes.ts",
     "./package.json": "./package.json"
   },

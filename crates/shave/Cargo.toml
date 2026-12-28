@@ -21,3 +21,4 @@ shave_xml_minifier = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
+brotli = { workspace = true }
