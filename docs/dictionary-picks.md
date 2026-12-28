@@ -147,6 +147,44 @@ included reading and printing the 321 inputs each run. The 59 ms difference
 between Shave builds is too small to establish a further speedup. These
 results do not measure a cold encoder search or an entirely Rust site build.
 
+## Eight-pass JavaScript search
+
+On site 93f9ec808, the new plans change three scripts relative to
+265af9a. Lens gained eight dictionary wins and Nav Tray gained eight.
+The navigation importer changed too. Eight pages stopped winning,
+including five updates for Garage Iroh. The selected combination
+improves the total number of wins and saves bytes on both pages and
+assets in aggregate against stock.
+
+The offline Brotli price encoder now offers an eight-pass parse.
+It re-estimates costs from the previous commands. The binding screen
+and final JS encoder both try literal multipliers 1.05 and 1.11.
+On the selected Lens output the two-pass and eight-pass encodes
+at 1.11 took 12,483 and 12,464 bytes respectively. The stock budget
+was 12,472 bytes. Rebuild the helper with `bun tasks/price.ts`
+before training. Native printing and repeat builds do no extra passes.
+
+| Built inventory | Smaller | Tied | Larger | Bytes saved |
+| --------------- | ------: | ---: | -----: | ----------: |
+| Brotli          |     473 |    0 |      0 |      17,974 |
+| Page DCZ        |     687 |    9 |     82 |       8,706 |
+| Asset DCZ       |     438 |    0 |     69 |       4,163 |
+
+The strict delta check still exits 1 with 1,125 wins in 1,285 pairs.
+The matched updates save 12,869 bytes in total. A further 27 updates
+totaling 27,212 bytes have no counterpart. Five modeled files without
+stock Brotli streams are excluded. The run resumed training from
+verified compression frames for unchanged inputs. No portfolio
+minifier outputs were reused. A fresh search can find different
+streams for those unchanged inputs.
+
+One warmup followed by six rotating runs per build gave medians of
+3.795 s stock, 3.191 s with the previous native configuration and
+3.056 s with the new one. New runs ranged from 2.943 to 4.310 s.
+Both native timings include printing and the site build with
+BUILD_CACHE=0 and trained compression streams. The search and both
+offline training runs are excluded.
+
 ## Page-aware naming
 
 Start with the 4091986 choices for site 93f9ec808. A one-byte name
