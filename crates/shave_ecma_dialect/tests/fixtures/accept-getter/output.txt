@@ -1,0 +1,4 @@
+accepted
+writes:
+reads:
+dynamic global read: no

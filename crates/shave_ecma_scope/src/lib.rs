@@ -661,7 +661,7 @@ impl<'a> Builder<'a> {
                         self.expr(key);
                     }
                     match self.ast.expr(prop.value) {
-                        Expr::Fn(f) if prop.kind == PropKind::Method => self.function(f, false),
+                        Expr::Fn(f) if matches!(prop.kind, PropKind::Method | PropKind::Get) => self.function(f, false),
                         _ => self.expr(prop.value),
                     }
                 }

@@ -15,9 +15,11 @@
     "./rename": "./src/rename.ts",
     "./transport": "./src/transport.ts",
     "./classes": "./src/classes.ts",
+    "./shave": "./src/shave.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
+    "build:wasm": "cargo build --release --target wasm32-unknown-unknown -p shave_wasm && cp target/wasm32-unknown-unknown/release/shave_wasm.wasm src/shave.wasm",
     "test": "bun test conformance",
     "check": "bun check && bun lint --type-aware && bun fmt --check && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && bun test conformance"
   },

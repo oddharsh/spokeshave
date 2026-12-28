@@ -1,1 +1,0 @@
-refused: getter or setter

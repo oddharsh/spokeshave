@@ -321,6 +321,8 @@ pub enum PropKind {
     Shorthand,
     /// `key() {}`, where `value` is an `Expr::Fn`.
     Method,
+    /// `get key() {}`, where `value` is an `Expr::Fn`.
+    Get,
     /// `...value`
     Spread,
 }

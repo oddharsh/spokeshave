@@ -297,6 +297,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "shave_wasm"
+version = "0.0.0"
+dependencies = [
+ "rustc-hash",
+ "serde",
+ "serde_json",
+ "shave_css_minifier",
+ "shave_diagnostics",
+ "shave_ecma_minifier",
+ "shave_html_minifier",
+ "shave_json_minifier",
+ "shave_names",
+ "shave_xml_minifier",
+]
+
+[[package]]
 name = "shave_xml_minifier"
 version = "0.0.0"
 dependencies = [

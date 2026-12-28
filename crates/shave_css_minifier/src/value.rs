@@ -101,6 +101,49 @@ pub(crate) fn piece<'a>(t: &Token<'a>) -> Piece<'a> {
     }
 }
 
+/// Decode safe CSS hex escapes (`\2713 `, `\25BE`) in a string token to raw
+/// UTF-8 (CSS Syntax Level 3 §4.3.7). Escapes that decode to control bytes,
+/// quotes or backslashes stay escaped verbatim.
+fn decode_css_string_escapes(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] != b'\\' {
+            let start = i;
+            i = memchr::memchr(b'\\', &bytes[i..]).map_or(bytes.len(), |o| i + o);
+            out.push_str(&text[start..i]);
+            continue;
+        }
+        let mut hex_end = i + 1;
+        while hex_end < bytes.len() && hex_end - (i + 1) < 6 && bytes[hex_end].is_ascii_hexdigit() {
+            hex_end += 1;
+        }
+        if hex_end > i + 1
+            && let Ok(code) = u32::from_str_radix(&text[i + 1..hex_end], 16)
+            && let Some(ch) = char::from_u32(code)
+            && code >= 0x20
+            && !matches!(ch, '"' | '\'' | '\\')
+        {
+            out.push(ch);
+            // CSS consumes one optional whitespace after a hex escape (`\r\n` counts as one).
+            i = if bytes.get(hex_end) == Some(&b'\r') && bytes.get(hex_end + 1) == Some(&b'\n') {
+                hex_end + 2
+            } else if bytes.get(hex_end).is_some_and(|b| matches!(b, b' ' | b'\t' | b'\n' | b'\r' | b'\x0c')) {
+                hex_end + 1
+            } else {
+                hex_end
+            };
+        } else {
+            // Keep non-hex or quote/backslash/control escape verbatim.
+            let end = (i + 2).min(bytes.len());
+            out.push_str(&text[i..end]);
+            i = end;
+        }
+    }
+    out
+}
+
 #[inline]
 fn write_piece(p: &Piece<'_>, out: &mut String) {
     if p.preformatted {
@@ -122,9 +165,10 @@ fn write_piece(p: &Piece<'_>, out: &mut String) {
             out.push_str(&p.text);
         }
         Kind::String => {
-            let q = if p.text.contains('"') && !p.text.contains('\'') { '\'' } else { '"' };
+            let decoded: Cow<'_, str> = if p.text.contains('\\') { Cow::Owned(decode_css_string_escapes(&p.text)) } else { Cow::Borrowed(&p.text) };
+            let q = if decoded.contains('"') && !decoded.contains('\'') { '\'' } else { '"' };
             out.push(q);
-            out.push_str(&p.text);
+            out.push_str(&decoded);
             out.push(q);
         }
         Kind::Url => {

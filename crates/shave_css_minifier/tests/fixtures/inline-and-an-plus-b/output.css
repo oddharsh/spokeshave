@@ -1,0 +1,1 @@
+.ph:nth-child(n+13){content-visibility:auto}.chip:before{content:"✓"}:root{--yp:"∀"}@container win (width<=560px){.body{display:block}}@scope(.a) to (.b){p{color:red}}@view-transition{navigation:auto}@counter-style step{system:extends decimal;prefix:"Step "}.wrap{color:red;.inner{display:flex}}

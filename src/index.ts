@@ -24,6 +24,7 @@ export const DEFAULT_PIPELINES: readonly Pipeline[] = [
   ["bun"],
   ["swc"],
   ["terser"],
+  ["shave"],
   ["oxc", "terser"],
   ["swc", "oxc"],
 ];

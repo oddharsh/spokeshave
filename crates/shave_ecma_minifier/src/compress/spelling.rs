@@ -157,7 +157,7 @@ impl Compressor<'_> {
         for index in 0..self.ast.props.len() {
             let prop = self.ast.props[index];
             let PropKey::Str(span) = prop.key else { continue };
-            assert!(matches!(prop.kind, PropKind::Init | PropKind::Method), "only a written-out key can be a string");
+            assert!(matches!(prop.kind, PropKind::Init | PropKind::Method | PropKind::Get), "only a written-out key can be a string");
             let inner = Span::new(span.start + 1, span.end - 1);
             if is_identifier_name(inner.text(self.text)) {
                 self.ast.props[index].key = PropKey::Ident(inner);

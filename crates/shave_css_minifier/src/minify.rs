@@ -47,6 +47,14 @@ fn selector<'a>(tokens: &[Token<'a>], pieces: &mut Vec<Piece<'a>>, out: &mut Str
             }
             continue;
         }
+        if t.kind == Kind::Number
+            && t.text.starts_with('+')
+            && pieces.iter().rev().find(|p| p.kind != Kind::Whitespace).is_some_and(|p| matches!(p.kind, Kind::Ident | Kind::Dimension))
+        {
+            // Keep `+` in `An+B` (`:nth-child(n+13)` -> `n+13`, never `n13`).
+            pieces.push(Piece::new(Kind::Number, format!("+{}", number(t.text))));
+            continue;
+        }
         pieces.push(piece(t));
     }
     // whitespace is the descendant combinator, so it goes only beside another
@@ -58,18 +66,19 @@ pub(crate) struct CustomMedia<'o> {
     pub query: Vec<Token<'o>>,
 }
 
-/// A media or supports prelude. In `@media` (`media` is `Some`), `(--name)`
-/// expands to its definition and a `min-`/`max-` feature becomes a range
-/// (`(width>=1024px)`). In `@supports`, a `selector()` argument prints as a
-/// selector, so its descendant spaces survive.
-fn condition<'a>(tokens: &[Token<'a>], media: Option<&[CustomMedia<'a>]>, out: &mut String) -> Result<(), Diagnostic> {
+/// A media, container or supports prelude. In `@media` (`media` is `Some`),
+/// `(--name)` expands to its definition. In `@media` and `@container`
+/// (`ranges` is true), `min-`/`max-` features become ranges (`(width>=1024px)`).
+/// In `@supports`, a `selector()` argument prints as a selector, so its
+/// descendant spaces survive.
+fn condition<'a>(tokens: &[Token<'a>], media: Option<&[CustomMedia<'a>]>, ranges: bool, out: &mut String) -> Result<(), Diagnostic> {
     let mut pieces: Vec<Piece<'a>> = Vec::with_capacity(tokens.len());
     let significant = |from: usize| tokens[from..].iter().position(|t| t.kind != Kind::Whitespace).map(|p| from + p);
     let mut i = 0;
     while i < tokens.len() {
         let t = &tokens[i];
         i += 1;
-        if media.is_none() && t.kind == Kind::Function && t.text == "selector" {
+        if media.is_none() && !ranges && t.kind == Kind::Function && t.text == "selector" {
             let close = value::matching_close(tokens, i - 1);
             let mut text = String::from("selector(");
             let mut sel_scratch = Vec::with_capacity(close - i);
@@ -79,11 +88,13 @@ fn condition<'a>(tokens: &[Token<'a>], media: Option<&[CustomMedia<'a>]>, out: &
             i = close + 1;
             continue;
         }
-        if let (Some(media), Kind::LeftParen) = (media, t.kind)
+        if t.kind == Kind::LeftParen
             && let Some(n) = significant(i).filter(|&n| tokens[n].kind == Kind::Ident)
         {
             let ident = tokens[n].text;
-            if ident.starts_with("--") {
+            if let Some(media) = media
+                && ident.starts_with("--")
+            {
                 let close = significant(n + 1).filter(|&c| tokens[c].kind == Kind::RightParen);
                 let (Some(close), Some(definition)) = (close, media.iter().find(|m| m.name == ident)) else {
                     return Err(Diagnostic::new(format!("custom media {ident} is not defined"), tokens[n].start, tokens[n].end));
@@ -92,19 +103,21 @@ fn condition<'a>(tokens: &[Token<'a>], media: Option<&[CustomMedia<'a>]>, out: &
                 i = close + 1;
                 continue;
             }
-            let range = match ident {
-                "min-width" => Some(("width", ">=")),
-                "max-width" => Some(("width", "<=")),
-                "min-height" => Some(("height", ">=")),
-                "max-height" => Some(("height", "<=")),
-                _ => None,
-            };
-            if let (Some((feature, op)), Some(colon)) = (range, significant(n + 1).filter(|&c| tokens[c].kind == Kind::Colon)) {
-                pieces.push(piece(t));
-                pieces.push(Piece::new(Kind::Ident, feature));
-                pieces.push(Piece::new(Kind::Delim, op));
-                i = colon + 1;
-                continue;
+            if ranges {
+                let range = match ident {
+                    "min-width" => Some(("width", ">=")),
+                    "max-width" => Some(("width", "<=")),
+                    "min-height" => Some(("height", ">=")),
+                    "max-height" => Some(("height", "<=")),
+                    _ => None,
+                };
+                if let (Some((feature, op)), Some(colon)) = (range, significant(n + 1).filter(|&c| tokens[c].kind == Kind::Colon)) {
+                    pieces.push(piece(t));
+                    pieces.push(Piece::new(Kind::Ident, feature));
+                    pieces.push(Piece::new(Kind::Delim, op));
+                    i = colon + 1;
+                    continue;
+                }
             }
         }
         pieces.push(piece(t));
@@ -112,6 +125,28 @@ fn condition<'a>(tokens: &[Token<'a>], media: Option<&[CustomMedia<'a>]>, out: &
     // `and`, `or` and `not` keep their spaces: `and(` would be a function
     join(&pieces, out, |p| matches!(p.kind, Kind::Comma | Kind::Colon) || p.is_delim('<') || p.is_delim('>') || p.is_delim('='));
     Ok(())
+}
+
+/// A `@scope` prelude: parenthesized selector lists separated by `to`.
+fn scope_prelude<'a>(tokens: &[Token<'a>], out: &mut String) {
+    let mut pieces: Vec<Piece<'a>> = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+    while i < tokens.len() {
+        let t = &tokens[i];
+        i += 1;
+        if t.kind == Kind::LeftParen {
+            let close = value::matching_close(tokens, i - 1);
+            let mut text = String::from("(");
+            let mut sel_scratch = Vec::with_capacity(close - i);
+            selector(&tokens[i..close], &mut sel_scratch, &mut text);
+            text.push(')');
+            pieces.push(Piece::new(Kind::Ident, text));
+            i = close + 1;
+            continue;
+        }
+        pieces.push(piece(t));
+    }
+    join(&pieces, out, |_| false);
 }
 
 /// A style rule printed as its selector and its block, so neighbours can be
@@ -215,17 +250,40 @@ impl<'m, 'a> Printer<'m, 'a> {
     pub fn rules(&mut self, rules: &[IndexedRule<'a>], out: &mut String) -> Result<(), Diagnostic> {
         let mut pending: Vec<StyleRule> = Vec::new();
         for rule in rules {
-            let IndexedRule::Style { prelude, declarations } = rule else {
+            let IndexedRule::Style { prelude, declarations, nested } = rule else {
                 flush(&mut pending, out);
                 self.rule(rule, out)?;
                 continue;
             };
-            if declarations.is_empty() {
+            if declarations.is_empty() && nested.is_empty() {
                 continue;
             }
             let prelude_tokens = &self.tokens[prelude.as_range()];
             let mut s = String::with_capacity(prelude_tokens.len() * 4);
             selector(prelude_tokens, &mut self.pieces, &mut s);
+            if !nested.is_empty() {
+                flush(&mut pending, out);
+                let mut inner = String::new();
+                self.rules(nested, &mut inner)?;
+                if declarations.is_empty() && inner.is_empty() {
+                    continue;
+                }
+                out.push_str(&s);
+                if declarations.is_empty() {
+                    out.push('{');
+                    out.push_str(&inner);
+                    out.push('}');
+                } else {
+                    self.print_block(declarations, |_| Context::Property, out);
+                    if !inner.is_empty() {
+                        out.pop();
+                        out.push(';');
+                        out.push_str(&inner);
+                        out.push('}');
+                    }
+                }
+                continue;
+            }
             let is_mergeable = mergeable(prelude_tokens);
             if let Some(last) = pending.last_mut()
                 && last.selector == s
@@ -267,7 +325,16 @@ impl<'m, 'a> Printer<'m, 'a> {
                 out.push_str(name);
                 if !prelude.is_empty() {
                     let mut cond = String::new();
-                    condition(&self.tokens[prelude.as_range()], (*name == "media").then_some(self.media), &mut cond)?;
+                    if *name == "scope" {
+                        scope_prelude(&self.tokens[prelude.as_range()], &mut cond);
+                    } else {
+                        condition(
+                            &self.tokens[prelude.as_range()],
+                            (*name == "media").then_some(self.media),
+                            matches!(*name, "media" | "container"),
+                            &mut cond,
+                        )?;
+                    }
                     // `@media(width<=520px)` needs no space before `(`; `@media print` does.
                     if !cond.starts_with('(') {
                         out.push(' ');
@@ -308,6 +375,16 @@ impl<'m, 'a> Printer<'m, 'a> {
                     },
                     out,
                 );
+            }
+            IndexedRule::CounterStyle { name, declarations } => {
+                out.push_str("@counter-style ");
+                out.push_str(name.text);
+                self.print_block(declarations, |_| Context::Descriptor, out);
+            }
+            IndexedRule::Descriptors { name, declarations } => {
+                out.push('@');
+                out.push_str(name);
+                self.print_block(declarations, |_| Context::Descriptor, out);
             }
         }
         Ok(())
