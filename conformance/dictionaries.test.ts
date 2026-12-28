@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliCompressSync } from "node:zlib";
@@ -10,7 +10,11 @@ test("rank and replay use the full decoded dictionary digest", () => {
   try {
     const page = Buffer.from("<title>example</title>");
     const script = Buffer.from("example()");
-    writeFileSync(join(root, "page.html.br"), brotliCompressSync(page));
+    mkdirSync(join(root, "previous"));
+    writeFileSync(
+      join(root, "previous", "page.dict.br"),
+      brotliCompressSync(page),
+    );
     writeFileSync(join(root, "module.js"), script);
     const loaded = dictionaries(root, ["."]);
     expect(loaded.size).toBe(2);

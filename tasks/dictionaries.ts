@@ -8,8 +8,14 @@ export function dictionaries(root: string, dirs: string[]) {
   const dicts = new Map<string, Buffer>();
   for (const dir of dirs) {
     const path = join(root, dir);
-    for (const file of readdirSync(path)) {
-      const bytes = readFileSync(join(path, file));
+    // f-dict/previous holds the dictionary replaced on the last roll.
+    for (const entry of readdirSync(path, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      if (!entry.isFile()) continue;
+      const file = entry.name;
+      const bytes = readFileSync(join(entry.parentPath, file));
       const dict = file.endsWith(".br") ? brotliDecompressSync(bytes) : bytes;
       dicts.set(digest(dict), dict);
     }
