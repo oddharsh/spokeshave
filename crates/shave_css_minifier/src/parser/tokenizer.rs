@@ -112,13 +112,27 @@ pub fn tokenize(source: &str) -> Result<Vec<Token<'_>>, Diagnostic> {
                 (Kind::Whitespace, start, i)
             }
             b'"' | b'\'' => {
-                let Some(close) = memchr::memchr3(b, b'\\', b'\n', &bytes[i + 1..]) else {
-                    return Err(refuse("unterminated string", i, bytes.len()));
+                let mut scan = i + 1;
+                let close = loop {
+                    let Some(offset) = memchr::memchr3(b, b'\\', b'\n', &bytes[scan..]) else {
+                        return Err(refuse("unterminated string", i, bytes.len()));
+                    };
+                    let hit = scan + offset;
+                    match bytes[hit] {
+                        c if c == b => break hit,
+                        b'\n' => return Err(refuse("escape or newline in a string", hit, hit + 1)),
+                        b'\\' => {
+                            let Some(&escaped) = bytes.get(hit + 1) else {
+                                return Err(refuse("unterminated string", i, bytes.len()));
+                            };
+                            if matches!(escaped, b'\n' | b'\r' | b'\x0c') {
+                                return Err(refuse("escape or newline in a string", hit, hit + 1));
+                            }
+                            scan = hit + 2;
+                        }
+                        _ => unreachable!(),
+                    }
                 };
-                let close = i + 1 + close;
-                if bytes[close] != b {
-                    return Err(refuse("escape or newline in a string", close, close + 1));
-                }
                 i = close + 1;
                 (Kind::String, start + 1, close)
             }
@@ -276,7 +290,9 @@ mod tests {
     fn refusals() {
         assert_eq!(tokenize("a\\b").unwrap_err().message, "escape outside a string");
         assert_eq!(tokenize("1e3").unwrap_err().message, "number with an exponent");
-        assert_eq!(tokenize("'a\\'b'").unwrap_err().message, "escape or newline in a string");
+        assert_eq!(tokenize("'a\nb'").unwrap_err().message, "escape or newline in a string");
+        assert_eq!(tokenize("'a\\\nb'").unwrap_err().message, "escape or newline in a string");
+        assert_eq!(kinds("'\\2713 '"), vec![(Kind::String, "\\2713 ", "")]);
         assert_eq!(tokenize("/* x").unwrap_err().message, "unterminated comment");
         // `1em` is a dimension, never an exponent
         assert_eq!(kinds("1em"), vec![(Kind::Dimension, "1", "em")]);

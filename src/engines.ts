@@ -15,6 +15,7 @@ import { minify as swcMinify } from "@swc/wasm";
 import { minifySync as oxcMinify } from "oxc-minify";
 import type { MinifyOptions as OxcOptions } from "oxc-minify";
 import { minify as terserMinify } from "terser";
+import { minifyJs as shaveMinifyJs, shaveVersion } from "./shave.ts";
 
 export type SourceKind = "script" | "module";
 
@@ -31,7 +32,7 @@ export type EngineInput = {
   toplevel: boolean;
 };
 
-export type EngineName = "oxc" | "bun" | "swc" | "terser";
+export type EngineName = "oxc" | "bun" | "swc" | "terser" | "shave";
 
 export type Engine = {
   name: EngineName;
@@ -124,7 +125,19 @@ const terser: Engine = {
   },
 };
 
-export const ENGINES: Record<EngineName, Engine> = { oxc, bun, swc, terser };
+const shave: Engine = {
+  name: "shave",
+  run: async (input) =>
+    shaveMinifyJs(input.code, { module: input.kind === "module" }),
+};
+
+export const ENGINES: Record<EngineName, Engine> = {
+  oxc,
+  bun,
+  swc,
+  terser,
+  shave,
+};
 
 // Which pinned version of each engine is running, for cache keys and reports.
 export const engineVersions = async (): Promise<Record<EngineName, string>> => {
@@ -136,5 +149,6 @@ export const engineVersions = async (): Promise<Record<EngineName, string>> => {
     bun: Bun.version,
     swc: await read("@swc/wasm"),
     terser: await read("terser"),
+    shave: shaveVersion(),
   };
 };

@@ -1,0 +1,22 @@
+[package]
+name = "shave_wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rustc-hash.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+shave_css_minifier.workspace = true
+shave_diagnostics.workspace = true
+shave_ecma_minifier.workspace = true
+shave_html_minifier.workspace = true
+shave_json_minifier.workspace = true
+shave_names.workspace = true
+shave_xml_minifier.workspace = true

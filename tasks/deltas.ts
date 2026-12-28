@@ -1,5 +1,6 @@
 // Use the site's wire format and dictionary names. Compare every reference
 // delta to the same logical target and *full* dictionary digest.
+import { createHash } from "node:crypto";
 import {
   readFileSync,
   readdirSync,
@@ -38,6 +39,13 @@ const dicts = dictionaries(join(site, "src/dict"), [
   "p-dict",
   "f-dict",
 ]);
+// A build that rotates the page-family dictionary writes the fresh dict under
+// .build/public/a/, not src/dict/f-dict, until dict:roll commits it.
+for (const file of readdirSync(join(base, "a"))) {
+  if (!file.endsWith(".dict")) continue;
+  const dict = readFileSync(join(base, "a", file));
+  dicts.set(createHash("sha256").update(dict).digest("hex"), dict);
+}
 function assets(dir: string) {
   const byName = new Map<string, string>(),
     byHash = new Map<string, string>();
@@ -93,7 +101,17 @@ for (const group of ["pd", "ad"]) {
       if (!key || !name) throw new Error("missing asset " + file);
       from = "a/" + original.byName.get(key);
       to = "a/" + name;
-      target = names.shellDeltaName(names.parseShellAsset(name), tag);
+      const parsed =
+        names.parseShellAsset(name) ??
+        (names.parseFamilyDictionary(name)
+          ? {
+              base: "page-family",
+              hash8: names.parseFamilyDictionary(name),
+              ext: "dict",
+            }
+          : null);
+      if (!parsed) throw new Error("unparsed shell asset " + name);
+      target = names.shellDeltaName(parsed, tag);
     }
     const bytes = readFileSync(join(root, to)),
       job = { bytes, dictionary };

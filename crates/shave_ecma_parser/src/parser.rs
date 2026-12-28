@@ -1320,19 +1320,26 @@ impl<'a> Parser<'a> {
         }
         // `get x() {}`, `set x(v) {}` and `async x() {}`: a word, then a key.
         let mut is_async = false;
+        let mut is_get = false;
         if self.at(Kind::Ident) && matches!(self.text(self.tok), "get" | "set" | "async") {
             let next = self.peek();
             let key_follows = !next.newline_before || self.text(self.tok) != "async";
             let key_follows = key_follows && !matches!(next.kind, Kind::LParen | Kind::Comma | Kind::Colon | Kind::RBrace | Kind::Eq);
             if key_follows {
-                if self.text(self.tok) != "async" {
-                    return Err(self.refuse("getter or setter", self.tok.start, next.end));
+                match self.text(self.tok) {
+                    "set" => return Err(self.refuse("getter or setter", self.tok.start, next.end)),
+                    "get" => {
+                        self.bump()?;
+                        is_get = true;
+                    }
+                    _ => {
+                        self.bump()?;
+                        if self.at(Kind::Star) {
+                            return Err(self.refuse("generator", self.tok.start, self.tok.end));
+                        }
+                        is_async = true;
+                    }
                 }
-                self.bump()?;
-                if self.at(Kind::Star) {
-                    return Err(self.refuse("generator", self.tok.start, self.tok.end));
-                }
-                is_async = true;
             }
         }
         let key_tok = self.tok;
@@ -1340,9 +1347,9 @@ impl<'a> Parser<'a> {
         if self.at(Kind::LParen) {
             let f = self.function_rest(start, None, is_async)?;
             let value = self.expr(Expr::Fn(f), start);
-            return Ok(Prop { kind: PropKind::Method, key, value });
+            return Ok(Prop { kind: if is_get { PropKind::Get } else { PropKind::Method }, key, value });
         }
-        if is_async {
+        if is_async || is_get {
             return Err(self.unexpected());
         }
         if self.eat(Kind::Colon)? {

@@ -775,10 +775,12 @@ impl<S: Sink> Printer<'_, S> {
                 self.expr(prop.value, prec::ASSIGN);
             }
             PropKind::Spread => self.expr(prop.value, prec::ASSIGN),
-            PropKind::Method => {
+            PropKind::Method | PropKind::Get => {
                 let Expr::Fn(f) = self.ast.expr(prop.value) else { unreachable!("a method's value is a function") };
                 let function = *self.ast.function(f);
-                if function.is_async {
+                if prop.kind == PropKind::Get {
+                    self.push("get");
+                } else if function.is_async {
                     self.push("async");
                 }
                 self.prop_key(prop.key);
